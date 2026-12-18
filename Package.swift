@@ -30,8 +30,12 @@ let package = Package(
             name: "Mac2MQTTDaemon",
             dependencies: [
                 "CocoaMQTT",
-                "Yams"
+                "Yams",
+                "Mac2MQTTKeychain"
             ]
+        ),
+        .target(
+            name: "Mac2MQTTKeychain"
         ),
         .target(
             name: "Mac2MQTTNowPlaying",
@@ -40,7 +44,8 @@ let package = Package(
         .executableTarget(
             name: "Mac2MQTTControl",
             dependencies: [
-                "Yams"
+                "Yams",
+                "Mac2MQTTKeychain"
             ]
         )
     ]

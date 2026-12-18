@@ -75,7 +75,7 @@ From version 0.13 the menu bar app checks for new versions itself: shortly after
 
 Coming from 0.12 or older, update once by hand (replace the app, launch it, **Restart Service**) – after that it is automatic.
 
-## Configuration (`~/mac2mqtt/mac2mqtt.yaml`)
+## Configuration (`~/Library/Application Support/Mac2MQTT/mac2mqtt.yaml`)
 
 ```yaml
 computerName: "my-macbook"
@@ -98,6 +98,8 @@ intervals:
   mediaSeconds: 1
 ```
 
+**Password:** The menu bar app stores the MQTT password in the login keychain (item `Mac2MQTT`), not in this file; an existing password is moved there when the app starts. Without the app you can still set `password` here – a value in the file takes precedence over the keychain. Access goes through `/usr/bin/security`, so other programs running as your user can read the item too. On the network only `useTLS: true` protects the password.
+
 The menu bar app writes this file for you; you only need to edit it by hand when running without the app.
 
 ## Build as a drag & drop .app
@@ -112,8 +114,8 @@ The app is then at `dist/Mac2MQTT.app` – drag it to *Applications*. The icon i
 
 On the first **Start Service** in the menu bar the app does everything itself:
 
-- installs `mac2mqttd` to `~/mac2mqtt/`
-- creates `~/mac2mqtt/mac2mqtt.yaml` (if missing)
+- installs `mac2mqttd` to `~/Library/Application Support/Mac2MQTT/`
+- creates `~/Library/Application Support/Mac2MQTT/mac2mqtt.yaml` (if missing)
 - creates and starts the `launchd` LaunchAgent
 
 ## Build (development)
@@ -126,13 +128,13 @@ Binaries are then in `./.build/release/mac2mqttd` and `./.build/release/mac2mqtt
 
 ## Manual setup without the app
 
-1. Create a working folder: `mkdir -p ~/mac2mqtt`
+1. Create a working folder: `mkdir -p "$HOME/Library/Application Support/Mac2MQTT"`
 2. Copy daemon and config:
 
    ```bash
-   cp ./.build/release/mac2mqttd ~/mac2mqtt/
-   cp ./mac2mqtt.yaml.example ~/mac2mqtt/mac2mqtt.yaml
-   chmod +x ~/mac2mqtt/mac2mqttd
+   cp ./.build/release/mac2mqttd "$HOME/Library/Application Support/Mac2MQTT/"
+   cp ./mac2mqtt.yaml.example "$HOME/Library/Application Support/Mac2MQTT/mac2mqtt.yaml"
+   chmod +x "$HOME/Library/Application Support/Mac2MQTT/mac2mqttd"
    ```
 
 3. Edit `mac2mqtt.yaml`.
@@ -162,7 +164,7 @@ launchctl bootout gui/$(id -u)/com.example.mac2mqttd
 ### Test run without launchd
 
 ```bash
-~/mac2mqtt/mac2mqttd --config ~/mac2mqtt/mac2mqtt.yaml
+"$HOME/Library/Application Support/Mac2MQTT/mac2mqttd" --config "$HOME/Library/Application Support/Mac2MQTT/mac2mqtt.yaml"
 ```
 
 ### Menu bar app without a bundle

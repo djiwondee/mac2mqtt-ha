@@ -4,6 +4,7 @@ import CoreGraphics
 import Darwin
 import Foundation
 import IOKit
+import Mac2MQTTKeychain
 import ObjectiveC
 import Yams
 
@@ -33,6 +34,9 @@ struct AppConfig: Decodable {
     let topics: Topics
     let intervals: Intervals
 }
+
+/// Ordner für Dienst, Now-Playing-Helfer, Config und Sperrdatei.
+let supportDir = "\(NSHomeDirectory())/Library/Application Support/Mac2MQTT"
 
 enum ShellError: Error {
     case failed(String)
@@ -256,7 +260,7 @@ final class NowPlayingMonitor: @unchecked Sendable {
         let name = "libMac2MQTTNowPlaying.dylib"
         var dirs: [String] = []
         if let exe = Bundle.main.executableURL?.resolvingSymlinksInPath().deletingLastPathComponent().path { dirs.append(exe) }
-        dirs.append("\(NSHomeDirectory())/mac2mqtt")
+        dirs.append(supportDir)
         return dirs.map { "\($0)/\(name)" }.first { fm.fileExists(atPath: $0) }
     }
 
@@ -764,7 +768,7 @@ final class Daemon: NSObject, CocoaMQTTDelegate, @unchecked Sendable {
         "\(config.topics.base)/\(config.computerName)"
     }
 
-    init(config: AppConfig) {
+    init(config: AppConfig, password: String?) {
         self.config = config
         self.mqtt = CocoaMQTT(clientID: "mac2mqttd-\(config.computerName)-\(UUID().uuidString.prefix(8))",
                               host: config.mqtt.host,
@@ -772,7 +776,7 @@ final class Daemon: NSObject, CocoaMQTTDelegate, @unchecked Sendable {
         super.init()
 
         mqtt.username = config.mqtt.username
-        mqtt.password = config.mqtt.password
+        mqtt.password = password
         mqtt.keepAlive = config.mqtt.keepAliveSeconds
         mqtt.enableSSL = config.mqtt.useTLS
         mqtt.autoReconnect = true
@@ -1121,19 +1125,61 @@ func loadConfig() throws -> AppConfig {
     if let index = args.firstIndex(of: "--config"), args.indices.contains(index + 1) {
         configPath = args[index + 1]
     } else {
-        configPath = "\(NSHomeDirectory())/mac2mqtt/mac2mqtt.yaml"
+        configPath = "\(supportDir)/mac2mqtt.yaml"
     }
 
     let content = try String(contentsOfFile: configPath, encoding: .utf8)
     return try YAMLDecoder().decode(AppConfig.self, from: content)
 }
 
+/// Sorgt dafür, dass der Dienst pro Benutzer nur einmal läuft (sonst würde jeder Befehl doppelt ausgeführt).
+/// Die Sperre gehört dem Prozess: macOS gibt sie beim Beenden frei, auch nach einem Absturz.
+/// Von launchd gestartet wird gewartet, bis die andere Instanz endet – ein Abbruch würde wegen
+/// KeepAlive nur ständige Neustarts auslösen. Von Hand gestartet beendet sich der Dienst sofort.
+func acquireSingleInstanceLock() {
+    try? FileManager.default.createDirectory(atPath: supportDir, withIntermediateDirectories: true)
+    let path = "\(supportDir)/mac2mqttd.lock"
+    // O_CLOEXEC: Kindprozesse (perl-Helfer) dürfen die Sperre nicht erben.
+    let fd = open(path, O_CREAT | O_RDWR | O_CLOEXEC, 0o600)
+    guard fd >= 0 else {
+        logMessage("Sperrdatei \(path) nicht nutzbar (\(String(cString: strerror(errno)))), starte ohne Schutz gegen Doppelstart")
+        return
+    }
+    // fd bleibt absichtlich offen, solange der Prozess läuft.
+    if flock(fd, LOCK_EX | LOCK_NB) == 0 { return }
+    guard errno == EWOULDBLOCK else {
+        logMessage("Sperre fehlgeschlagen (\(String(cString: strerror(errno)))), starte ohne Schutz gegen Doppelstart")
+        return
+    }
+    guard getppid() == 1 else {
+        logMessage("mac2mqttd läuft bereits, dieser Start wird beendet.")
+        exit(0)
+    }
+    logMessage("mac2mqttd läuft bereits, warte auf das Ende der anderen Instanz ...")
+    while flock(fd, LOCK_EX) != 0 && errno == EINTR {}
+}
+
+/// YAML-Fehler zitieren die fehlerhafte Zeile – die könnte das Passwort enthalten und gehört nicht ins Log.
+func startupErrorText(_ error: Error) -> String {
+    if let error = error as? KeychainError { return error.errorDescription ?? "Schlüsselbund" }
+    guard case DecodingError.dataCorrupted(let context) = error else { return "\(error)" }
+    if case YamlError.parser(_, let problem, let mark, _)? = context.underlyingError as? YamlError {
+        return "mac2mqtt.yaml ist ungültig (Zeile \(mark.line)): \(problem)"
+    }
+    return "mac2mqtt.yaml ist ungültig"
+}
+
 do {
     let config = try loadConfig()
-    let daemon = Daemon(config: config)
+    acquireSingleInstanceLock()
+    // Ein Passwort in der Config hat Vorrang (Betrieb ohne App), sonst gilt der Schlüsselbund.
+    // Ist er nicht lesbar, endet der Dienst mit Fehler; launchd startet ihn neu (KeepAlive).
+    let configPassword = config.mqtt.password ?? ""
+    let password = try configPassword.isEmpty ? MQTTPassword.read() : configPassword
+    let daemon = Daemon(config: config, password: password)
     daemon.start()
     dispatchMain()
 } catch {
-    fputs("Startup error: \(error)\n", stderr)
+    fputs("Startup error: \(startupErrorText(error))\n", stderr)
     exit(1)
 }

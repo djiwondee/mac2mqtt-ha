@@ -1,5 +1,6 @@
 import AppKit
 import Foundation
+import Mac2MQTTKeychain
 import Yams
 
 struct AppConfig: Codable {
@@ -31,7 +32,9 @@ struct AppConfig: Codable {
 
 enum Paths {
     static let home = NSHomeDirectory()
-    static let appDir = "\(home)/mac2mqtt"
+    static let appDir = "\(home)/Library/Application Support/Mac2MQTT"
+    /// Früherer Ablageort, wird beim Start der App einmalig umgezogen.
+    static let legacyDir = "\(home)/mac2mqtt"
     static let daemonPath = "\(appDir)/mac2mqttd"
     static let nowPlayingLibName = "libMac2MQTTNowPlaying.dylib"
     static let configPath = "\(appDir)/mac2mqtt.yaml"
@@ -104,12 +107,16 @@ func installBundledRuntimeIfNeeded() -> String? {
         }
 
         if !fm.fileExists(atPath: Paths.configPath) {
-            if let bundledConfig = bundledResourcePath("mac2mqtt.yaml.example"), fm.fileExists(atPath: bundledConfig) {
+            let legacyConfig = "\(Paths.legacyDir)/mac2mqtt.yaml"
+            if fm.fileExists(atPath: legacyConfig) {
+                try fm.copyItem(atPath: legacyConfig, toPath: Paths.configPath)
+            } else if let bundledConfig = bundledResourcePath("mac2mqtt.yaml.example"), fm.fileExists(atPath: bundledConfig) {
                 try fm.copyItem(atPath: bundledConfig, toPath: Paths.configPath)
             } else {
                 let yaml = try YAMLEncoder().encode(defaultConfig())
                 try yaml.write(toFile: Paths.configPath, atomically: true, encoding: .utf8)
             }
+            restrictConfigPermissions()
         }
     } catch {
         return "Runtime-Installation fehlgeschlagen: \(error.localizedDescription)"
@@ -141,10 +148,42 @@ func saveConfig(_ config: AppConfig) -> String? {
     do {
         let yaml = try YAMLEncoder().encode(config)
         try yaml.write(toFile: Paths.configPath, atomically: true, encoding: .utf8)
+        restrictConfigPermissions()
         return nil
     } catch {
         return "Config konnte nicht gespeichert werden: \(error.localizedDescription)"
     }
+}
+
+/// Config nur für den eigenen Benutzer lesbar machen.
+func restrictConfigPermissions() {
+    try? FileManager.default.setAttributes([.posixPermissions: 0o600], ofItemAtPath: Paths.configPath)
+}
+
+/// Passwort in den Schlüsselbund, der Rest in die YAML. Scheitert der Schlüsselbund, bleibt die YAML unverändert.
+func saveSettings(_ config: AppConfig) -> String? {
+    do {
+        if let password = config.mqtt.password, !password.isEmpty {
+            try MQTTPassword.save(password)
+        } else {
+            try MQTTPassword.delete()
+        }
+    } catch {
+        return "Passwort konnte nicht gespeichert werden: \(error.localizedDescription)"
+    }
+    var stored = config
+    stored.mqtt.password = nil
+    return saveConfig(stored)
+}
+
+/// Übernimmt einmalig ein Klartext-Passwort aus der YAML in den Schlüsselbund – erst wenn der
+/// installierte Dienst aktuell ist, denn ältere Versionen lesen nur die YAML.
+func movePasswordToKeychainIfNeeded() -> String? {
+    let config = loadConfig()
+    guard let password = config.mqtt.password, !password.isEmpty,
+          let bundledDaemon = bundledResourcePath("mac2mqttd"),
+          !filesDiffer(bundledDaemon, Paths.daemonPath) else { return nil }
+    return saveSettings(config)
 }
 
 func writeLaunchAgentPlist() -> String? {
@@ -188,6 +227,39 @@ func serviceState() -> Bool {
     return code == 0 && !out.isEmpty
 }
 
+/// Zieht eine Installation aus ~/mac2mqtt nach Application Support um: kopieren, LaunchAgent umstellen,
+/// Dienst (falls er lief) neu starten. Alte Dateien werden erst gelöscht, wenn alles geklappt hat.
+func migrateLegacyInstallIfNeeded() -> String? {
+    let fm = FileManager.default
+    let legacyConfig = "\(Paths.legacyDir)/mac2mqtt.yaml"
+    let legacyDaemon = "\(Paths.legacyDir)/mac2mqttd"
+    guard fm.fileExists(atPath: legacyConfig) || fm.fileExists(atPath: legacyDaemon),
+          let bundledDaemon = bundledResourcePath("mac2mqttd"), fm.fileExists(atPath: bundledDaemon) else { return nil }
+
+    if let error = installBundledRuntimeIfNeeded() { return error }
+
+    if fm.fileExists(atPath: Paths.plistPath) {
+        let wasLoaded = serviceState()
+        if let error = writeLaunchAgentPlist() { return error }
+        if wasLoaded {
+            let domain = "gui/\(getuid())"
+            _ = run("/bin/launchctl", ["bootout", "\(domain)/com.example.mac2mqttd"])
+            // bootout kehrt evtl. zurück, bevor der Dienst beendet ist; bootstrap würde dann scheitern.
+            for _ in 0..<50 where serviceState() { usleep(100_000) }
+            let (code, out) = run("/bin/launchctl", ["bootstrap", domain, Paths.plistPath])
+            guard code == 0 else { return "Dienst konnte nach dem Umzug nicht gestartet werden: \(out)" }
+        }
+    }
+
+    // Nur eigene Dateien löschen; die alte Config nur, wenn sie unverändert übernommen wurde.
+    for name in ["mac2mqttd", Paths.nowPlayingLibName, "mac2mqttd.lock"] {
+        try? fm.removeItem(atPath: "\(Paths.legacyDir)/\(name)")
+    }
+    if !filesDiffer(legacyConfig, Paths.configPath) { try? fm.removeItem(atPath: legacyConfig) }
+    rmdir(Paths.legacyDir)   // löscht den Ordner nur, wenn er leer ist
+    return nil
+}
+
 @MainActor
 final class AppDelegate: NSObject, NSApplicationDelegate {
     private var statusItem: NSStatusItem!
@@ -201,9 +273,15 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
 
     func applicationDidFinishLaunching(_ notification: Notification) {
         ensureBaseFiles()
-        syncRuntimeIfBundleChanged()
+        let migrationError = migrateLegacyInstallIfNeeded()
+        if migrationError == nil { syncRuntimeIfBundleChanged() }
         buildMenu()
         refreshStateTitle()
+        if let migrationError {
+            showAlert("Umzug nach Application Support fehlgeschlagen", migrationError)
+        } else if let error = movePasswordToKeychainIfNeeded() {
+            showAlert("Passwort wurde nicht in den Schlüsselbund übernommen", error)
+        }
         // Automatisch nach Updates suchen: kurz nach dem Start, danach alle 24 Stunden
         if Updater.isEnabled {
             DispatchQueue.main.asyncAfter(deadline: .now() + 15) { [weak self] in self?.checkForUpdates(interactive: false) }
@@ -342,9 +420,16 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     }
 
     @objc private func openSettings() {
-        let cfg = loadConfig()
+        var cfg = loadConfig()
+        if (cfg.mqtt.password ?? "").isEmpty {
+            do { cfg.mqtt.password = try MQTTPassword.read() } catch {
+                // Nicht mit leerem Feld öffnen: Speichern würde das Passwort sonst löschen.
+                showAlert("Passwort nicht lesbar", error.localizedDescription)
+                return
+            }
+        }
         let vc = SettingsViewController(config: cfg) { [weak self] newConfig in
-            if let error = saveConfig(newConfig) {
+            if let error = saveSettings(newConfig) {
                 self?.showAlert("Fehler", error)
                 return
             }
