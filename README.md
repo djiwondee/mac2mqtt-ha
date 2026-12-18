@@ -106,6 +106,8 @@ intervals:
 
 **Password:** The menu bar app stores the MQTT password in the login keychain (item `Mac2MQTT`), not in this file; an existing password is moved there when the app starts. Without the app you can still set `password` here – a value in the file takes precedence over the keychain. Access goes through `/usr/bin/security`, so other programs running as your user can read the item too. On the network only `useTLS: true` protects the password.
 
+**TLS:** With `useTLS: true` the broker needs a certificate that this Mac trusts and that is issued for exactly the name entered as `host`; otherwise the daemon does not connect. The broker must support TLS 1.2, and the port is usually 8883.
+
 The menu bar app writes this file for you; you only need to edit it by hand when running without the app.
 
 ## Build as a drag & drop .app

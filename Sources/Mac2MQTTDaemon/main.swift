@@ -825,6 +825,11 @@ final class Daemon: NSObject, CocoaMQTTDelegate, @unchecked Sendable {
         mqtt.password = password
         mqtt.keepAlive = config.mqtt.keepAliveSeconds
         mqtt.enableSSL = config.mqtt.useTLS
+        if config.mqtt.useTLS {
+            // Ohne diesen Namen prüft die Bibliothek nicht, ob das Zertifikat zum Broker gehört,
+            // und schickt ihn auch nicht mit (SNI), was manche Cloud-Broker verlangen.
+            mqtt.sslSettings = [kCFStreamSSLPeerName as String: config.mqtt.host as NSString]
+        }
         // Der Dienst verbindet selbst neu (siehe connect()): Die Bibliothek bemerkt tote Verbindungen
         // nicht und gibt nach einer Ablehnung durch den Broker ganz auf.
         mqtt.autoReconnect = false

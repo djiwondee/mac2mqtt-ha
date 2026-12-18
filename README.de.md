@@ -65,6 +65,8 @@ intervals:
 
 **Passwort:** Die Menüleisten-App speichert das MQTT-Passwort im Login-Schlüsselbund (Eintrag `Mac2MQTT`), nicht in dieser Datei; ein vorhandenes Passwort zieht beim Start der App dorthin um. Ohne die App kannst du `password` weiterhin hier setzen – ein Wert in der Datei hat Vorrang vor dem Schlüsselbund. Der Zugriff läuft über `/usr/bin/security`, deshalb können auch andere Programme unter deinem Benutzer den Eintrag lesen. Im Netzwerk schützt nur `useTLS: true` das Passwort.
 
+**TLS:** Mit `useTLS: true` braucht der Broker ein Zertifikat, dem dieser Mac vertraut und das genau auf den unter `host` eingetragenen Namen ausgestellt ist; sonst verbindet sich der Dienst nicht. Der Broker muss TLS 1.2 unterstützen, der Port ist meist 8883.
+
 Die Menüleisten-App schreibt diese Datei für dich; von Hand bearbeiten ist nur nötig, wenn du ohne App arbeitest.
 
 
