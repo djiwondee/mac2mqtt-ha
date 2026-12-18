@@ -273,9 +273,8 @@ func migrateLegacyInstallIfNeeded() -> String? {
 }
 
 @MainActor
-final class AppDelegate: NSObject, NSApplicationDelegate {
+final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
     private var statusItem: NSStatusItem!
-    private var monitorTimer: Timer?
     private var settingsWindow: NSWindow?
     private var logsWindow: NSWindow?
     private var updateTimer: Timer?
@@ -298,11 +297,6 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         DispatchQueue.main.asyncAfter(deadline: .now() + 15) { [weak self] in self?.checkForUpdates(interactive: false) }
         updateTimer = Timer.scheduledTimer(withTimeInterval: 24 * 3600, repeats: true) { [weak self] _ in
             Task { @MainActor in self?.checkForUpdates(interactive: false) }
-        }
-        monitorTimer = Timer.scheduledTimer(withTimeInterval: 4, repeats: true) { [weak self] _ in
-            Task { @MainActor in
-                self?.refreshStateTitle()
-            }
         }
     }
 
@@ -332,7 +326,13 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         menu.addItem(NSMenuItem(title: String(localized: "Quit"), action: #selector(quitApp), keyEquivalent: "q"))
 
         menu.items.forEach { $0.target = self }
+        menu.delegate = self
         statusItem.menu = menu
+    }
+
+    /// Der Status ist nur im offenen Menü zu sehen, also reicht eine Abfrage beim Öffnen.
+    func menuWillOpen(_ menu: NSMenu) {
+        refreshStateTitle()
     }
 
     private func makeMenuBarIcon() -> NSImage {
