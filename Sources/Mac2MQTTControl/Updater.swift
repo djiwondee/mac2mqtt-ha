@@ -4,13 +4,15 @@ import Foundation
 /// Neueste Version aus den GitHub-Releases.
 struct ReleaseInfo: Sendable {
     let version: String
-    let zipURL: URL
+    /// nil, wenn das Release kein Mac2MQTT.zip enthält; nur für die Installation nötig.
+    let zipURL: URL?
     let pageURL: URL
     let notes: String
 }
 
 enum UpdateError: LocalizedError {
     case noZip
+    case installDisabled
     case badResponse(Int)
     case invalidBundle(String)
     case installFailed(String)
@@ -18,6 +20,7 @@ enum UpdateError: LocalizedError {
     var errorDescription: String? {
         switch self {
         case .noZip: return String(localized: "The release does not contain Mac2MQTT.zip.")
+        case .installDisabled: return String(localized: "This build does not install updates itself.")
         case .badResponse(let code): return String(localized: "GitHub responded with status \(code).")
         case .invalidBundle(let why): return String(localized: "The downloaded app is invalid: \(why)")
         case .installFailed(let why): return String(localized: "Installation failed: \(why)")
@@ -30,14 +33,20 @@ enum UpdateError: LocalizedError {
 /// beendet ist, ersetzt das Bundle und startet es neu. Die neue App bringt beim Start den Dienst
 /// (mac2mqttd + Now-Playing-Helfer) selbst auf ihren Stand (siehe syncRuntimeIfBundleChanged).
 enum Updater {
-    /// Eigener Build: keine Update-Suche, sonst würde das Original-Release diese App ersetzen.
-    static let isEnabled = false
+    /// Eigener Build: nur auf neue Original-Versionen hinweisen. Mit true würde das Original-Release
+    /// diese App ersetzen.
+    static let installsUpdates = false
+    /// Original-Version, auf der dieser Build beruht. Beim Übernehmen einer neueren mit anpassen.
+    static let upstreamVersion = "0.13.1"
     static let repo = "dr-apple/mac2mqtt"
     static let assetName = "Mac2MQTT.zip"
 
     static var currentVersion: String {
         Bundle.main.infoDictionary?["CFBundleShortVersionString"] as? String ?? "0"
     }
+
+    /// Womit das neueste Release verglichen wird.
+    static var referenceVersion: String { installsUpdates ? currentVersion : upstreamVersion }
 
     /// "0.13" > "0.12", "0.12.1" > "0.12"; ein führendes "v" wird ignoriert.
     static func isNewer(_ candidate: String, than current: String) -> Bool {
@@ -64,9 +73,8 @@ enum Updater {
         let json = try JSONSerialization.jsonObject(with: data) as? [String: Any] ?? [:]
         let tag = json["tag_name"] as? String ?? "0"
         let assets = json["assets"] as? [[String: Any]] ?? []
-        guard let zip = assets.first(where: { ($0["name"] as? String) == assetName }),
-              let urlString = zip["browser_download_url"] as? String,
-              let url = URL(string: urlString) else { throw UpdateError.noZip }
+        let zip = assets.first { ($0["name"] as? String) == assetName }
+        let url = (zip?["browser_download_url"] as? String).flatMap(URL.init(string:))
         let page = URL(string: json["html_url"] as? String ?? "https://github.com/\(repo)/releases")!
         return ReleaseInfo(version: tag, zipURL: url, pageURL: page, notes: json["body"] as? String ?? "")
     }
@@ -74,11 +82,13 @@ enum Updater {
     /// Lädt, prüft und installiert die Version. Beendet bei Erfolg diese App (das Skript startet die neue).
     @MainActor
     static func install(_ release: ReleaseInfo) async throws {
+        guard installsUpdates else { throw UpdateError.installDisabled }
+        guard let zipURL = release.zipURL else { throw UpdateError.noZip }
         let fm = FileManager.default
         let work = fm.temporaryDirectory.appendingPathComponent("mac2mqtt-update-\(UUID().uuidString)")
         try fm.createDirectory(at: work, withIntermediateDirectories: true)
 
-        let (downloaded, response) = try await URLSession.shared.download(from: release.zipURL)
+        let (downloaded, response) = try await URLSession.shared.download(from: zipURL)
         let status = (response as? HTTPURLResponse)?.statusCode ?? 0
         guard status == 200 else { throw UpdateError.badResponse(status) }
         let zip = work.appendingPathComponent(assetName)

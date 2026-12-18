@@ -295,11 +295,9 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
             showAlert(String(localized: "The password was not moved to the keychain"), error)
         }
         // Automatisch nach Updates suchen: kurz nach dem Start, danach alle 24 Stunden
-        if Updater.isEnabled {
-            DispatchQueue.main.asyncAfter(deadline: .now() + 15) { [weak self] in self?.checkForUpdates(interactive: false) }
-            updateTimer = Timer.scheduledTimer(withTimeInterval: 24 * 3600, repeats: true) { [weak self] _ in
-                Task { @MainActor in self?.checkForUpdates(interactive: false) }
-            }
+        DispatchQueue.main.asyncAfter(deadline: .now() + 15) { [weak self] in self?.checkForUpdates(interactive: false) }
+        updateTimer = Timer.scheduledTimer(withTimeInterval: 24 * 3600, repeats: true) { [weak self] _ in
+            Task { @MainActor in self?.checkForUpdates(interactive: false) }
         }
         monitorTimer = Timer.scheduledTimer(withTimeInterval: 4, repeats: true) { [weak self] _ in
             Task { @MainActor in
@@ -324,11 +322,9 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         menu.addItem(NSMenuItem(title: String(localized: "Settings"), action: #selector(openSettings), keyEquivalent: ","))
         menu.addItem(NSMenuItem(title: String(localized: "Logs"), action: #selector(openLogs), keyEquivalent: "l"))
         menu.addItem(.separator())
-        if Updater.isEnabled {
-            let update = NSMenuItem(title: String(localized: "Check for Updates …"), action: #selector(updateMenuClicked), keyEquivalent: "u")
-            menu.addItem(update)
-            updateMenuItem = update
-        }
+        let update = NSMenuItem(title: String(localized: "Check for Updates …"), action: #selector(updateMenuClicked), keyEquivalent: "u")
+        menu.addItem(update)
+        updateMenuItem = update
         let version = NSMenuItem(title: String(localized: "Version \(Updater.currentVersion)"), action: nil, keyEquivalent: "")
         version.isEnabled = false
         menu.addItem(version)
@@ -505,7 +501,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
 
     @objc private func updateMenuClicked() {
         if let release = availableRelease {
-            askToInstall(release)
+            offer(release)
         } else {
             checkForUpdates(interactive: true)
         }
@@ -513,25 +509,29 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
 
     /// interactive = vom Menü ausgelöst (dann auch „aktuell“/Fehler melden).
     private func checkForUpdates(interactive: Bool) {
-        guard Updater.isEnabled, !updateBusy else { return }
+        guard !updateBusy else { return }
         updateBusy = true
         Task { @MainActor in
             defer { updateBusy = false }
             do {
                 let release = try await Updater.fetchLatest()
-                guard Updater.isNewer(release.version, than: Updater.currentVersion) else {
+                guard Updater.isNewer(release.version, than: Updater.referenceVersion) else {
                     availableRelease = nil
                     updateMenuItem?.title = String(localized: "Check for Updates …")
-                    if interactive { showAlert(String(localized: "No update"), String(localized: "Mac2MQTT \(Updater.currentVersion) is up to date.")) }
+                    if interactive { showAlert(String(localized: "No update"), Updater.installsUpdates
+                        ? String(localized: "Mac2MQTT \(Updater.currentVersion) is up to date.")
+                        : String(localized: "There is no newer original version. This build is based on \(Updater.upstreamVersion).")) }
                     return
                 }
                 availableRelease = release
-                updateMenuItem?.title = String(localized: "Install update \(release.version) …")
+                updateMenuItem?.title = Updater.installsUpdates
+                    ? String(localized: "Install update \(release.version) …")
+                    : String(localized: "View new original version \(release.version) …")
                 // Automatisch nur einmal pro Version nachfragen
                 let key = "updateAskedVersion"
                 if interactive || UserDefaults.standard.string(forKey: key) != release.version {
                     UserDefaults.standard.set(release.version, forKey: key)
-                    askToInstall(release)
+                    offer(release)
                 }
             } catch {
                 if interactive { showAlert(String(localized: "Update check failed"), error.localizedDescription) }
@@ -539,11 +539,29 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         }
     }
 
+    private func offer(_ release: ReleaseInfo) {
+        if Updater.installsUpdates { askToInstall(release) } else { showNewVersion(release) }
+    }
+
+    private func shortNotes(_ release: ReleaseInfo) -> String {
+        release.notes.count > 900 ? String(release.notes.prefix(900)) + " …" : release.notes
+    }
+
+    /// Nur Hinweis: öffnet auf Wunsch die Release-Seite, lädt und installiert nichts.
+    private func showNewVersion(_ release: ReleaseInfo) {
+        let alert = NSAlert()
+        alert.messageText = String(localized: "The original Mac2MQTT \(release.version) is available")
+        alert.informativeText = String(localized: "This is your own build, based on \(Updater.upstreamVersion). It is not updated automatically.\n\n\(shortNotes(release))")
+        alert.addButton(withTitle: String(localized: "View Release"))
+        alert.addButton(withTitle: String(localized: "Later"))
+        NSApp.activate(ignoringOtherApps: true)
+        if alert.runModal() == .alertFirstButtonReturn { NSWorkspace.shared.open(release.pageURL) }
+    }
+
     private func askToInstall(_ release: ReleaseInfo) {
         let alert = NSAlert()
         alert.messageText = String(localized: "Mac2MQTT \(release.version) is available")
-        let notes = release.notes.count > 900 ? String(release.notes.prefix(900)) + " …" : release.notes
-        alert.informativeText = String(localized: "Installed: \(Updater.currentVersion)\n\n\(notes)\n\nThe app will be replaced and restarted; the service is then updated automatically.")
+        alert.informativeText = String(localized: "Installed: \(Updater.currentVersion)\n\n\(shortNotes(release))\n\nThe app will be replaced and restarted; the service is then updated automatically.")
         alert.addButton(withTitle: String(localized: "Install"))
         alert.addButton(withTitle: String(localized: "Later"))
         alert.addButton(withTitle: String(localized: "View Release"))

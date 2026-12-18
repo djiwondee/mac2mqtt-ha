@@ -30,9 +30,13 @@ Modernisierte Swift-Version von [`mac2mqtt`](https://github.com/bessarabov/mac2m
 
 ## Updates
 
-Ab Version 0.13 sucht die Menüleisten-App selbst nach neuen Versionen: kurz nach dem Start und danach alle 24 Stunden (oder sofort über **Nach Updates suchen …**). Gibt es ein neues Release, fragt sie einmal nach; **Installieren** lädt `Mac2MQTT.zip` von GitHub, ersetzt die App, startet sie neu und bringt den Dienst (`mac2mqttd` und den Now-Playing-Helfer) automatisch auf den neuen Stand. Die installierte Version steht im Menü.
+Dieser Build weist nur auf neue Versionen des [Originals](https://github.com/dr-apple/mac2mqtt) hin: Er fragt kurz nach dem Start und danach alle 24 Stunden bei GitHub nach (oder sofort über **Nach Updates suchen …**). Eine neue Version meldet er einmal, mit Link zur Release-Seite; heruntergeladen oder installiert wird nichts. Verglichen wird mit der Original-Version, auf der dieser Build beruht, nicht mit seiner eigenen Versionsnummer (steht im Menü).
 
-Von 0.12 oder älter einmal von Hand aktualisieren (App ersetzen, starten, **Dienst neu starten**) – danach geht es automatisch.
+So übernimmst du eine neue Original-Version:
+
+1. `git fetch origin` und `git merge origin/main`
+2. `upstreamVersion` in `Sources/Mac2MQTTControl/Updater.swift` auf die neue Version setzen
+3. `./build-app.sh` ausführen und die App ersetzen – den Dienst aktualisiert sie beim Start selbst
 
 ## Konfiguration (`~/Library/Application Support/Mac2MQTT/mac2mqtt.yaml`)
 

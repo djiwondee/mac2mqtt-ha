@@ -71,9 +71,13 @@ Topic scheme: `<base>/<computerName>/status/...` and `<base>/<computerName>/comm
 
 ## Updates
 
-From version 0.13 the menu bar app checks for new versions itself: shortly after launch and then every 24 hours (or right away via **Check for Updates …**). When a new release is available it asks once; **Install** downloads `Mac2MQTT.zip` from GitHub, replaces the app, relaunches it and brings the service (`mac2mqttd` and the Now Playing helper) up to date automatically. The installed version is shown in the menu.
+This build only tells you about new versions of the [original](https://github.com/dr-apple/mac2mqtt): it asks GitHub shortly after launch and then every 24 hours (or right away via **Check for Updates …**). A new version is announced once, with a link to the release page; nothing is downloaded or installed. The comparison uses the original version this build is based on, not its own version number (shown in the menu).
 
-Coming from 0.12 or older, update once by hand (replace the app, launch it, **Restart Service**) – after that it is automatic.
+To bring in a new original version:
+
+1. `git fetch origin` and `git merge origin/main`
+2. Set `upstreamVersion` in `Sources/Mac2MQTTControl/Updater.swift` to the new version
+3. Run `./build-app.sh` and replace the app – on launch it updates the service by itself
 
 ## Configuration (`~/Library/Application Support/Mac2MQTT/mac2mqtt.yaml`)
 
