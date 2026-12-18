@@ -88,7 +88,9 @@ mqtt:
   host: "192.168.1.10"
   port: 1883
   username: "mac2mqtt"
-  password: "secret"
+  # The app stores the password in the login keychain, not here.
+  # Only set it when running without the app; it then takes precedence:
+  # password: "secret"
   useTLS: false
   keepAliveSeconds: 30
 

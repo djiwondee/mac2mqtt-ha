@@ -47,7 +47,9 @@ mqtt:
   host: "192.168.1.10"
   port: 1883
   username: "mac2mqtt"
-  password: "geheim"
+  # Das Passwort speichert die App im Login-Schlüsselbund, nicht hier.
+  # Nur beim Betrieb ohne App setzen; es hat dann Vorrang:
+  # password: "geheim"
   useTLS: false
   keepAliveSeconds: 30
 

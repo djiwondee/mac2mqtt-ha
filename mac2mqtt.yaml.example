@@ -4,7 +4,9 @@ mqtt:
   host: "127.0.0.1"
   port: 1883
   username: null
-  password: null
+  # The app stores the password in the login keychain, not here.
+  # Only set it when running without the app; it then takes precedence:
+  # password: "secret"
   useTLS: false
   keepAliveSeconds: 30
 
