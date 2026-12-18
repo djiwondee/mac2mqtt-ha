@@ -221,10 +221,27 @@ func writeLaunchAgentPlist() -> String? {
     }
 }
 
-func serviceState() -> Bool {
-    let uid = String(getuid())
-    let (code, out) = run("/bin/launchctl", ["print", "gui/\(uid)/com.example.mac2mqttd"])
-    return code == 0 && !out.isEmpty
+enum ServiceState {
+    case stopped      // nicht in launchd geladen
+    case notRunning   // geladen, aber der Prozess läuft nicht (z. B. Absturz beim Start)
+    case running
+}
+
+func serviceState() -> ServiceState {
+    let (code, out) = run("/bin/launchctl", ["print", "gui/\(getuid())/com.example.mac2mqttd"])
+    guard code == 0 else { return .stopped }
+    return out.contains("\n\tstate = running") ? .running : .notRunning
+}
+
+/// Lädt den Dienst (neu) in launchd; RunAtLoad startet ihn dabei. Gibt bei Misserfolg den Fehlertext zurück.
+func loadService() -> String? {
+    let domain = "gui/\(getuid())"
+    _ = run("/bin/launchctl", ["bootout", "\(domain)/com.example.mac2mqttd"])
+    // bootout kehrt evtl. zurück, bevor der Dienst beendet ist; bootstrap würde dann scheitern.
+    for _ in 0..<50 where serviceState() != .stopped { usleep(100_000) }
+    _ = run("/bin/launchctl", ["enable", "\(domain)/com.example.mac2mqttd"])
+    let (code, out) = run("/bin/launchctl", ["bootstrap", domain, Paths.plistPath])
+    return code == 0 ? nil : out.trimmingCharacters(in: .whitespacesAndNewlines)
 }
 
 /// Zieht eine Installation aus ~/mac2mqtt nach Application Support um: kopieren, LaunchAgent umstellen,
@@ -239,15 +256,10 @@ func migrateLegacyInstallIfNeeded() -> String? {
     if let error = installBundledRuntimeIfNeeded() { return error }
 
     if fm.fileExists(atPath: Paths.plistPath) {
-        let wasLoaded = serviceState()
+        let wasLoaded = serviceState() != .stopped
         if let error = writeLaunchAgentPlist() { return error }
-        if wasLoaded {
-            let domain = "gui/\(getuid())"
-            _ = run("/bin/launchctl", ["bootout", "\(domain)/com.example.mac2mqttd"])
-            // bootout kehrt evtl. zurück, bevor der Dienst beendet ist; bootstrap würde dann scheitern.
-            for _ in 0..<50 where serviceState() { usleep(100_000) }
-            let (code, out) = run("/bin/launchctl", ["bootstrap", domain, Paths.plistPath])
-            guard code == 0 else { return "Dienst konnte nach dem Umzug nicht gestartet werden: \(out)" }
+        if wasLoaded, let error = loadService() {
+            return "Dienst konnte nach dem Umzug nicht gestartet werden: \(error)"
         }
     }
 
@@ -387,7 +399,11 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     }
 
     private func refreshStateTitle() {
-        setStatus(serviceState() ? "running" : "stopped")
+        switch serviceState() {
+        case .running: setStatus("running")
+        case .notRunning: setStatus("not running – see Logs")
+        case .stopped: setStatus("stopped")
+        }
     }
 
     @objc private func startService() {
@@ -399,13 +415,19 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
             showAlert("Fehler", err)
             return
         }
-        let uid = String(getuid())
-        _ = run("/bin/launchctl", ["bootout", "gui/\(uid)/com.example.mac2mqttd"])
-        _ = run("/bin/launchctl", ["bootstrap", "gui/\(uid)", Paths.plistPath])
-        _ = run("/bin/launchctl", ["enable", "gui/\(uid)/com.example.mac2mqttd"])
-        let (_, out) = run("/bin/launchctl", ["kickstart", "-k", "gui/\(uid)/com.example.mac2mqttd"])
-        refreshStateTitle()
-        if !out.isEmpty { print(out) }
+        if let error = loadService() {
+            refreshStateTitle()
+            showAlert("Dienst konnte nicht gestartet werden", error)
+            return
+        }
+        // Ein Absturz direkt nach dem Start (z. B. ungültige Config) zeigt sich erst kurz danach.
+        Task { @MainActor in
+            try? await Task.sleep(for: .seconds(2))
+            refreshStateTitle()
+            if serviceState() == .notRunning {
+                showAlert("Dienst läuft nicht", "mac2mqttd wurde gestartet, hat sich aber sofort wieder beendet. Die Ursache steht im Menü unter „Logs“.")
+            }
+        }
     }
 
     @objc private func stopService() {
@@ -429,11 +451,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
             }
         }
         let vc = SettingsViewController(config: cfg) { [weak self] newConfig in
-            if let error = saveSettings(newConfig) {
-                self?.showAlert("Fehler", error)
-                return
-            }
-            self?.showAlert("Gespeichert", "Konfiguration wurde gespeichert.")
+            self?.settingsSaved(newConfig)
         }
         let window = NSWindow(contentViewController: vc)
         window.title = "mac2mqtt Settings"
@@ -442,6 +460,28 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         window.center()
         window.makeKeyAndOrderFront(nil)
         settingsWindow = window
+    }
+
+    private func settingsSaved(_ config: AppConfig) {
+        if let error = saveSettings(config) {
+            showAlert("Fehler", error)
+            return
+        }
+        // Ohne LaunchAgent wurde der Dienst auf diesem Mac noch nie eingerichtet.
+        if FileManager.default.fileExists(atPath: Paths.plistPath) {
+            showAlert("Gespeichert", "Konfiguration wurde gespeichert.")
+        } else if askToStartService() {
+            startService()
+        }
+    }
+
+    private func askToStartService() -> Bool {
+        let alert = NSAlert()
+        alert.messageText = "Dienst jetzt starten?"
+        alert.informativeText = "Die Konfiguration wurde gespeichert. Erst der Dienst verbindet diesen Mac mit dem MQTT-Broker; er startet danach bei jeder Anmeldung automatisch."
+        alert.addButton(withTitle: "Dienst starten")
+        alert.addButton(withTitle: "Später")
+        return alert.runModal() == .alertFirstButtonReturn
     }
 
     @objc private func openLogs() {

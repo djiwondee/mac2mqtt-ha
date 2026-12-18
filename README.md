@@ -23,7 +23,7 @@ A modernised Swift version of [`mac2mqtt`](https://github.com/bessarabov/mac2mqt
 
 1. Download the latest version from [Releases](https://github.com/dr-apple/mac2mqtt/releases) or build it yourself (see below) and drag `Mac2MQTT.app` to *Applications*.
 2. Launch it → menu bar icon → **Settings**: enter MQTT host, user, password and computer name.
-3. **Start Service** – done. The topics appear in MQTT under `mac2mqtt/<computerName>/…`.
+3. After the first save the app offers to start the service (or use **Start Service** in the menu) – done. The topics appear in MQTT under `mac2mqtt/<computerName>/…`.
 4. In Home Assistant install the [Mac2MQTT for Home Assistant](https://github.com/dr-apple/mac2mqtt-for-home-assistant) integration – you get one device per Mac with all entities.
 
 ![Example: watching the status topics and sending commands](docs/images/mqtt-topics.svg)
