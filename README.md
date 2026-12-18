@@ -110,7 +110,12 @@ cd mac2mqtt
 ./build-app.sh
 ```
 
-The app is then at `dist/Mac2MQTT.app` – drag it to *Applications*. The icon is set automatically.
+This builds one app per processor, on any Mac:
+
+- Intel: `dist/Intel/Mac2MQTT.app`
+- Apple Silicon: `dist/AppleSilicon/Mac2MQTT.app`
+
+Drag the one matching your Mac to *Applications*. The icon is set automatically.
 
 On the first **Start Service** in the menu bar the app does everything itself:
 

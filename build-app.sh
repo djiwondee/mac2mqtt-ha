@@ -2,19 +2,23 @@
 set -euo pipefail
 
 APP_NAME="Mac2MQTT.app"
-APP_DIR="./dist/${APP_NAME}"
 ICONSET_DIR="./dist/Mac2MQTT.iconset"
 ICON_PNG="./dist/icon-1024.png"
 ICON_SWIFT="./dist/render-icon.swift"
+ICNS="./dist/AppIcon.icns"
 BUILD_DIR="${MAC2MQTT_BUILD_DIR:-/tmp/mac2mqtt-main-build}"
 
-echo "Building release binaries..."
-swift build -c release --scratch-path "${BUILD_DIR}"
+# Je Prozessor eine eigene App; beide lassen sich auf jedem Mac bauen.
+typeset -A OUTPUT_DIRS=(x86_64 "./dist/Intel" arm64 "./dist/AppleSilicon")
 
-echo "Creating app bundle..."
+# Erst alles bauen: schlägt ein Build fehl, bleibt das bisherige dist erhalten.
+for ARCH in x86_64 arm64; do
+  echo "Building release binaries (${ARCH})..."
+  swift build -c release --arch "${ARCH}" --scratch-path "${BUILD_DIR}"
+done
+
 rm -rf "./dist"
-mkdir -p "${APP_DIR}/Contents/MacOS"
-mkdir -p "${APP_DIR}/Contents/Resources"
+mkdir -p "./dist"
 
 echo "Rendering app icon..."
 cat > "${ICON_SWIFT}" <<'EOF'
@@ -87,12 +91,20 @@ sips -z 256 256   "${ICON_PNG}" --out "${ICONSET_DIR}/icon_128x128@2x.png" >/dev
 sips -z 256 256   "${ICON_PNG}" --out "${ICONSET_DIR}/icon_256x256.png" >/dev/null
 sips -z 512 512   "${ICON_PNG}" --out "${ICONSET_DIR}/icon_256x256@2x.png" >/dev/null
 sips -z 512 512   "${ICON_PNG}" --out "${ICONSET_DIR}/icon_512x512.png" >/dev/null
-iconutil -c icns "${ICONSET_DIR}" -o "${APP_DIR}/Contents/Resources/AppIcon.icns"
+iconutil -c icns "${ICONSET_DIR}" -o "${ICNS}"
 
-cp "${BUILD_DIR}/release/mac2mqtt-ui" "${APP_DIR}/Contents/MacOS/mac2mqtt-ui"
-cp "${BUILD_DIR}/release/mac2mqttd" "${APP_DIR}/Contents/Resources/mac2mqttd"
-cp "${BUILD_DIR}/release/libMac2MQTTNowPlaying.dylib" "${APP_DIR}/Contents/Resources/libMac2MQTTNowPlaying.dylib"
+# Schleifenkörper nicht eingerückt: das Heredoc-Ende (EOF) muss am Zeilenanfang stehen.
+for ARCH in x86_64 arm64; do
+APP_DIR="${OUTPUT_DIRS[$ARCH]}/${APP_NAME}"
+BIN_DIR="$(swift build -c release --arch "${ARCH}" --scratch-path "${BUILD_DIR}" --show-bin-path)"
+
+echo "Creating app bundle (${ARCH})..."
+mkdir -p "${APP_DIR}/Contents/MacOS" "${APP_DIR}/Contents/Resources"
+cp "${BIN_DIR}/mac2mqtt-ui" "${APP_DIR}/Contents/MacOS/mac2mqtt-ui"
+cp "${BIN_DIR}/mac2mqttd" "${APP_DIR}/Contents/Resources/mac2mqttd"
+cp "${BIN_DIR}/libMac2MQTTNowPlaying.dylib" "${APP_DIR}/Contents/Resources/libMac2MQTTNowPlaying.dylib"
 cp "./mac2mqtt.yaml.example" "${APP_DIR}/Contents/Resources/mac2mqtt.yaml.example"
+cp "${ICNS}" "${APP_DIR}/Contents/Resources/AppIcon.icns"
 chmod +x "${APP_DIR}/Contents/MacOS/mac2mqtt-ui"
 chmod +x "${APP_DIR}/Contents/Resources/mac2mqttd"
 
@@ -132,5 +144,12 @@ VERSION="$(tr -d '[:space:]' < ./VERSION)"
 /usr/libexec/PlistBuddy -c "Set :CFBundleShortVersionString ${VERSION}" "${APP_DIR}/Contents/Info.plist"
 /usr/libexec/PlistBuddy -c "Set :CFBundleVersion ${VERSION}" "${APP_DIR}/Contents/Info.plist"
 
+for BINARY in MacOS/mac2mqtt-ui Resources/mac2mqttd Resources/libMac2MQTTNowPlaying.dylib; do
+  FOUND="$(lipo -archs "${APP_DIR}/Contents/${BINARY}")"
+  [[ "${FOUND}" == "${ARCH}" ]] || { echo "${APP_DIR}: ${BINARY} ist ${FOUND} statt ${ARCH}" >&2; exit 1; }
+done
 echo "Done: ${APP_DIR}"
-echo "Now drag ${APP_NAME} into Applications."
+done
+rm "${ICNS}"
+
+echo "Now drag the matching ${APP_NAME} into Applications (Intel: dist/Intel, Apple Silicon: dist/AppleSilicon)."

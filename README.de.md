@@ -111,11 +111,12 @@ cd mac2mqtt
 ./build-app.sh
 ```
 
-Danach liegt die App hier:
+Das erzeugt auf jedem Mac je eine App pro Prozessor:
 
-`dist/Mac2MQTT.app`
+- Intel: `dist/Intel/Mac2MQTT.app`
+- Apple Silicon: `dist/AppleSilicon/Mac2MQTT.app`
 
-Die App dann einfach nach `Programme` ziehen.
+Die zum eigenen Mac passende App dann einfach nach `Programme` ziehen.
 Das Finder-/Remote-Symbol wird dabei automatisch als App-Icon gesetzt.
 
 Beim ersten `Start Service` in der Menu-Bar macht die App alles selbst:
