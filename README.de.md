@@ -67,6 +67,8 @@ intervals:
 
 **TLS:** Mit `useTLS: true` braucht der Broker ein Zertifikat, dem dieser Mac vertraut und das genau auf den unter `host` eingetragenen Namen ausgestellt ist; sonst verbindet sich der Dienst nicht. Der Broker muss TLS 1.2 unterstützen, der Port ist meist 8883.
 
+Die Intervalle legen fest, wie oft der Zustand geprüft wird. Änderungen werden sofort gesendet, unveränderte Werte etwa einmal pro Minute.
+
 Die Menüleisten-App schreibt diese Datei für dich; von Hand bearbeiten ist nur nötig, wenn du ohne App arbeitest.
 
 

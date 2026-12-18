@@ -108,6 +108,8 @@ intervals:
 
 **TLS:** With `useTLS: true` the broker needs a certificate that this Mac trusts and that is issued for exactly the name entered as `host`; otherwise the daemon does not connect. The broker must support TLS 1.2, and the port is usually 8883.
 
+The intervals set how often the state is checked. Changes are sent right away, unchanged values about once a minute.
+
 The menu bar app writes this file for you; you only need to edit it by hand when running without the app.
 
 ## Build as a drag & drop .app

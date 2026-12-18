@@ -1,9 +1,13 @@
 import AppKit
+import AudioToolbox
 import CocoaMQTT
+import CoreAudio
 import CoreGraphics
 import Darwin
 import Foundation
 import IOKit
+import IOKit.ps
+import IOKit.pwr_mgt
 import Mac2MQTTKeychain
 import Network
 import Yams
@@ -88,14 +92,45 @@ func runProcess(_ launchPath: String, _ args: [String]) throws -> String {
     return output
 }
 
-func currentVolume() throws -> Int {
-    let output = try runProcess("/usr/bin/osascript", ["-e", "output volume of (get volume settings)"])
-    return Int(output) ?? 0
+// Abfragen laufen im Sekundentakt und deshalb direkt über Systemaufrufe: Ein Programmstart
+// (osascript, pmset) kostet dafür ein Vielfaches an CPU-Zeit.
+
+private func audioProperty<T: BitwiseCopyable>(_ object: AudioObjectID, _ selector: AudioObjectPropertySelector,
+                              _ scope: AudioObjectPropertyScope, _ initial: T) -> T? {
+    var address = AudioObjectPropertyAddress(mSelector: selector, mScope: scope, mElement: kAudioObjectPropertyElementMain)
+    var value = initial
+    var size = UInt32(MemoryLayout<T>.size)
+    return AudioObjectGetPropertyData(object, &address, 0, nil, &size, &value) == noErr ? value : nil
 }
 
-func isMuted() throws -> Bool {
-    let output = try runProcess("/usr/bin/osascript", ["-e", "output muted of (get volume settings)"])
-    return output.lowercased() == "true"
+/// CoreAudio meldet Änderungen (z. B. Kopfhörer eingesteckt) sonst über die Haupt-Run-Loop. Die läuft
+/// im Dienst nicht (dispatchMain), und er bliebe am alten Ausgabegerät hängen. NULL = eigener Thread.
+func useOwnThreadForAudioNotifications() {
+    var address = AudioObjectPropertyAddress(mSelector: kAudioHardwarePropertyRunLoop,
+                                             mScope: kAudioObjectPropertyScopeGlobal,
+                                             mElement: kAudioObjectPropertyElementMain)
+    var runLoop: UnsafeRawPointer?
+    let status = AudioObjectSetPropertyData(AudioObjectID(kAudioObjectSystemObject), &address, 0, nil,
+                                            UInt32(MemoryLayout<UnsafeRawPointer?>.size), &runLoop)
+    if status != noErr { logMessage("Audio notifications could not be set up (\(status))", .warning) }
+}
+
+private func defaultOutputDevice() -> AudioObjectID? {
+    audioProperty(AudioObjectID(kAudioObjectSystemObject), kAudioHardwarePropertyDefaultOutputDevice,
+                  kAudioObjectPropertyScopeGlobal, AudioObjectID(kAudioObjectUnknown))
+}
+
+/// 0, wenn sich die Lautstärke des Ausgabegeräts nicht regeln lässt (z. B. HDMI).
+func currentVolume() -> Int {
+    guard let device = defaultOutputDevice(),
+          let volume = audioProperty(device, kAudioHardwareServiceDeviceProperty_VirtualMainVolume,
+                                     kAudioObjectPropertyScopeOutput, Float32(0)) else { return 0 }
+    return Int((volume * 100).rounded())
+}
+
+func isMuted() -> Bool {
+    guard let device = defaultOutputDevice() else { return false }
+    return audioProperty(device, kAudioDevicePropertyMute, kAudioObjectPropertyScopeOutput, UInt32(0)) == 1
 }
 
 func setVolume(_ value: Int) throws {
@@ -107,7 +142,7 @@ func setMuted(_ value: Bool) throws {
     let script = value ? "set volume with output muted" : "set volume without output muted"
     for attempt in 1...2 {
         _ = try runProcess("/usr/bin/osascript", ["-e", script])
-        if (try? isMuted()) == value { return }
+        if isMuted() == value { return }
         logMessage("Mute: state is not \(value) after attempt \(attempt), retrying", .warning)
         Thread.sleep(forTimeInterval: 0.2)
     }
@@ -249,13 +284,16 @@ final class MediaRemote: @unchecked Sendable {
     }
 
     func isMediaPlaybackActiveByAssertions() -> Bool? {
-        guard let output = try? runProcess("/usr/bin/pmset", ["-g", "assertions"]) else {
-            return nil
-        }
+        var result: Unmanaged<CFDictionary>?
+        guard IOPMCopyAssertionsByProcess(&result) == kIOReturnSuccess,
+              let byProcess = result?.takeRetainedValue() as? [NSNumber: [[String: Any]]] else { return nil }
 
         // Nur echte „Playing audio“-Zusicherungen von Apps (Browser, Player).
         // "resources: audio-out" (coreaudiod) und "Video Wake Lock" bleiben oft stehen, obwohl nichts läuft.
-        return output.lowercased().contains("named: \"playing audio\"")
+        return byProcess.values.joined().contains { assertion in
+            (assertion[kIOPMAssertionNameKey] as? String)?.lowercased() == "playing audio" &&
+                (assertion[kIOPMAssertionLevelKey] as? Int) != Int(kIOPMAssertionLevelOff)
+        }
     }
 }
 
@@ -357,50 +395,28 @@ func parseMediaPlaybackCommand(_ payload: String) -> MediaPlaybackCommand? {
     }
 }
 
-func batteryPercent() throws -> Int? {
-    let output = try runProcess("/usr/bin/pmset", ["-g", "batt"])
-    if !hasBattery(pmsetOutput: output) {
-        return nil
+/// Ladestand und Stromquelle; nil auf Macs ohne eingebauten Akku.
+func batteryStatus() -> (percent: Int, powerSource: String)? {
+    let info = IOPSCopyPowerSourcesInfo().takeRetainedValue()
+    let sources = (IOPSCopyPowerSourcesList(info).takeRetainedValue() as [CFTypeRef]).compactMap {
+        IOPSGetPowerSourceDescription(info, $0)?.takeUnretainedValue() as? [String: Any]
     }
-
-    let regex = try NSRegularExpression(pattern: "(\\d+)%")
-    let nsString = output as NSString
-    let range = NSRange(location: 0, length: nsString.length)
-    if let match = regex.firstMatch(in: output, range: range),
-       match.numberOfRanges > 1 {
-        return Int(nsString.substring(with: match.range(at: 1)))
-    }
-    return nil
+    return batteryStatus(sources: sources, providing: IOPSGetProvidingPowerSourceType(info)?.takeUnretainedValue() as String?)
 }
 
-func hasBattery(pmsetOutput: String? = nil) -> Bool {
-    let output = pmsetOutput ?? ((try? runProcess("/usr/bin/pmset", ["-g", "batt"])) ?? "")
-    return output.localizedCaseInsensitiveContains("InternalBattery") &&
-        output.localizedCaseInsensitiveContains("present: true")
-}
+func batteryStatus(sources: [[String: Any]], providing: String?) -> (percent: Int, powerSource: String)? {
+    guard let battery = sources.first(where: {
+        $0[kIOPSTypeKey] as? String == kIOPSInternalBatteryType && $0[kIOPSIsPresentKey] as? Bool == true
+    }), let current = battery[kIOPSCurrentCapacityKey] as? Int,
+          let maximum = battery[kIOPSMaxCapacityKey] as? Int, maximum > 0 else { return nil }
 
-func powerSource() throws -> String? {
-    let output = try runProcess("/usr/bin/pmset", ["-g", "batt"])
-    if !hasBattery(pmsetOutput: output) {
-        return nil
+    let source: String
+    switch providing {
+    case kIOPMBatteryPowerKey?: source = "battery"
+    case kIOPMACPowerKey?: source = "ac_power"
+    default: source = (providing ?? "").lowercased().replacingOccurrences(of: " ", with: "_")
     }
-
-    let regex = try NSRegularExpression(pattern: "Now drawing from '([^']+)'")
-    let nsString = output as NSString
-    let range = NSRange(location: 0, length: nsString.length)
-    guard let match = regex.firstMatch(in: output, range: range),
-          match.numberOfRanges > 1 else {
-        return nil
-    }
-
-    let source = nsString.substring(with: match.range(at: 1)).lowercased()
-    if source.contains("battery") {
-        return "battery"
-    }
-    if source.contains("ac power") {
-        return "ac_power"
-    }
-    return source.replacingOccurrences(of: " ", with: "_")
+    return (Int((Double(current) / Double(maximum) * 100).rounded()), source)
 }
 
 func sleepMac() throws {
@@ -520,7 +536,7 @@ func speakWithMediaPauseAndMuteRestore(_ text: String) throws {
 
     let wasPlaying = currentMediaPlaying() == true
     let playingPID = currentNowPlayingPID()
-    let wasMuted = (try? isMuted()) ?? false
+    let wasMuted = isMuted()
 
     if wasPlaying {
         _ = MediaRemote.shared.send(.pause)
@@ -734,6 +750,8 @@ final class Daemon: NSObject, CocoaMQTTDelegate, @unchecked Sendable {
     private var lastDisplayState: Bool?
     private var lastDisplayChangedAt = Date()
     private var clearedBatteryStatus = false
+    private static let repeatInterval: TimeInterval = 59   // knapp unter 60, damit Minuten-Timer nicht aussetzen
+    private var lastPublished: [String: (value: String, time: Date)] = [:]
     private var clearedRemovedStatusTopics = false
 
     // Verbindungsüberwachung. Alles hier läuft auf der Main-Queue, wie auch die MQTT-Rückrufe.
@@ -781,6 +799,7 @@ final class Daemon: NSObject, CocoaMQTTDelegate, @unchecked Sendable {
     func start() {
         setbuf(stdout, nil)
         registerLockNotifications()
+        useOwnThreadForAudioNotifications()
         nowPlaying.onChange = { [weak self] _ in
             guard let self else { return }
             self.workQueue.async { self.publishMediaPlaybackStatus() }
@@ -863,23 +882,30 @@ final class Daemon: NSObject, CocoaMQTTDelegate, @unchecked Sendable {
         DistributedNotificationCenter.default().removeObserver(self)
     }
 
+    /// Sendet alles, auch Unverändertes: nach dem Verbinden und nach jedem Befehl.
     private func publishStatus() {
-        do {
-            publishStatusTopic("alive", "true")
-            publishStatusTopic("volume", String(try currentVolume()))
-            publishStatusTopic("mute", String(try isMuted()))
-            clearRemovedStatusTopics()
-            publishBatteryStatus()
-            publishDisplayStatus()
-            publishLockStatus()
-            // Immer senden: Änderungen während einer toten Verbindung sind nie angekommen.
-            publishMediaPlaybackStatus(force: true)
-        } catch {
-            logMessage("Status update error: \(error)", .error)
-        }
+        lastPublished.removeAll()
+        publishStatusTopic("alive", "true")
+        publishVolumeStatus()
+        clearRemovedStatusTopics()
+        publishBatteryStatus()
+        publishDisplayStatus()
+        publishLockStatus()
+        // Immer senden: Änderungen während einer toten Verbindung sind nie angekommen.
+        publishMediaPlaybackStatus(force: true)
     }
 
+    private func publishVolumeStatus() {
+        publishStatusTopic("volume", String(currentVolume()))
+        publishStatusTopic("mute", String(isMuted()))
+    }
+
+    /// Änderungen sofort, unveränderte Werte höchstens einmal pro Minute. Nur auf der workQueue aufrufen.
     private func publishStatusTopic(_ suffix: String, _ value: String) {
+        let now = Date()
+        if let last = lastPublished[suffix], last.value == value,
+           (0..<Self.repeatInterval).contains(now.timeIntervalSince(last.time)) { return }
+        lastPublished[suffix] = (value, now)
         mqtt.publish("\(baseTopic)/status/\(suffix)", withString: value, qos: .qos0, retained: true)
     }
 
@@ -896,24 +922,17 @@ final class Daemon: NSObject, CocoaMQTTDelegate, @unchecked Sendable {
     }
 
     private func publishBatteryStatus() {
-        do {
-            guard hasBattery() else {
-                if !clearedBatteryStatus {
-                    clearRetainedStatusTopic("battery")
-                    clearRetainedStatusTopic("power_source")
-                    clearedBatteryStatus = true
-                }
-                return
+        guard let battery = batteryStatus() else {
+            if !clearedBatteryStatus {
+                clearRetainedStatusTopic("battery")
+                clearRetainedStatusTopic("power_source")
+                clearedBatteryStatus = true
             }
-
-            clearedBatteryStatus = false
-            if let percent = try batteryPercent() {
-                publishStatusTopic("battery", String(percent))
-                publishStatusTopic("power_source", try powerSource() ?? "")
-            }
-        } catch {
-            logMessage("Battery status error: \(error)", .error)
+            return
         }
+        clearedBatteryStatus = false
+        publishStatusTopic("battery", String(battery.percent))
+        publishStatusTopic("power_source", battery.powerSource)
     }
 
     private func publishLockStatus() {
@@ -921,16 +940,14 @@ final class Daemon: NSObject, CocoaMQTTDelegate, @unchecked Sendable {
     }
 
     private func publishMediaPlaybackStatus() {
-        guard let isPlaying = currentMediaPlayingState() else { return }
-        guard lastMediaPlayingState != isPlaying else { return }
-        lastMediaPlayingState = isPlaying
-        publishStatusTopic("media_playing", String(isPlaying))
+        publishMediaPlaybackStatus(force: false)
     }
 
     private func publishMediaPlaybackStatus(force: Bool) {
         guard let isPlaying = currentMediaPlayingState() else { return }
         if !force && lastMediaPlayingState == isPlaying { return }
         lastMediaPlayingState = isPlaying
+        lastPublished["media_playing"] = nil
         publishStatusTopic("media_playing", String(isPlaying))
     }
 
@@ -990,13 +1007,7 @@ final class Daemon: NSObject, CocoaMQTTDelegate, @unchecked Sendable {
         let volumeTimer = DispatchSource.makeTimerSource(queue: workQueue)
         volumeTimer.schedule(deadline: .now(), repeating: config.intervals.volumeSeconds)
         volumeTimer.setEventHandler { [weak self] in
-            guard let self else { return }
-            do {
-                self.publishStatusTopic("volume", String(try currentVolume()))
-                self.publishStatusTopic("mute", String(try isMuted()))
-            } catch {
-                logMessage("Volume poll error: \(error)", .error)
-            }
+            self?.publishVolumeStatus()
         }
         volumeTimer.resume()
         self.volumeTimer = volumeTimer
