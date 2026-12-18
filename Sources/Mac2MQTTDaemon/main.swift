@@ -787,7 +787,8 @@ final class Daemon: NSObject, CocoaMQTTDelegate, @unchecked Sendable {
         setbuf(stdout, nil)
         registerLockNotifications()
         nowPlaying.onChange = { [weak self] _ in
-            self?.workQueue.async { self?.publishMediaPlaybackStatus() }
+            guard let self else { return }
+            self.workQueue.async { self.publishMediaPlaybackStatus() }
         }
         nowPlaying.start()
         currentMediaPlaying = { [weak self] in self?.combinedMediaPlaying() }
