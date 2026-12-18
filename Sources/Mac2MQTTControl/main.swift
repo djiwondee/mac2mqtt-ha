@@ -436,8 +436,9 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     }
 
     @objc private func openSettings() {
-        if let settingsWindow, settingsWindow.isVisible {
-            settingsWindow.makeKeyAndOrderFront(nil)
+        // Auch im Dock abgelegt gilt als offen, sonst gingen die Eingaben verloren.
+        if let settingsWindow, settingsWindow.isVisible || settingsWindow.isMiniaturized {
+            bringToFront(settingsWindow)
             return
         }
         var cfg = loadConfig()
@@ -457,8 +458,19 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         window.setContentSize(NSSize(width: 540, height: 420))
         window.styleMask = [.titled, .closable, .miniaturizable]
         window.center()
-        window.makeKeyAndOrderFront(nil)
+        bringToFront(window)
         settingsWindow = window
+    }
+
+    /// Reine Menüleisten-Apps werden beim Klick ins Menü nicht aktiv: Ohne activate
+    /// öffnet sich das Fenster hinter der App, die gerade vorne ist.
+    private func bringToFront(_ window: NSWindow) {
+        window.collectionBehavior.insert(.moveToActiveSpace)
+        if window.isMiniaturized { window.deminiaturize(nil) }
+        NSApp.activate(ignoringOtherApps: true)
+        window.makeKeyAndOrderFront(nil)
+        // Greift auch, wenn macOS die Aktivierung verzögert oder ablehnt.
+        window.orderFrontRegardless()
     }
 
     private func save(_ config: AppConfig) {
@@ -482,10 +494,15 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         alert.informativeText = String(localized: "The configuration has been saved. This Mac is only connected to the MQTT broker while the service is running; from then on it starts automatically at every login.")
         alert.addButton(withTitle: String(localized: "Start Service"))
         alert.addButton(withTitle: String(localized: "Later"))
+        NSApp.activate(ignoringOtherApps: true)
         return alert.runModal() == .alertFirstButtonReturn
     }
 
     @objc private func openLogs() {
+        if let logsWindow, logsWindow.isVisible || logsWindow.isMiniaturized {
+            bringToFront(logsWindow)
+            return
+        }
         let vc = LogsViewController()
         let window = NSWindow(contentViewController: vc)
         window.isReleasedWhenClosed = false
@@ -493,7 +510,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         window.setContentSize(NSSize(width: 820, height: 500))
         window.styleMask = [.titled, .closable, .miniaturizable, .resizable]
         window.center()
-        window.makeKeyAndOrderFront(nil)
+        bringToFront(window)
         logsWindow = window
     }
 
@@ -589,6 +606,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         alert.messageText = title
         alert.informativeText = message
         alert.alertStyle = .informational
+        NSApp.activate(ignoringOtherApps: true)
         alert.runModal()
     }
 }
