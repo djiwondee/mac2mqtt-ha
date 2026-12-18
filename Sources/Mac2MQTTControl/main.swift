@@ -205,9 +205,11 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         buildMenu()
         refreshStateTitle()
         // Automatisch nach Updates suchen: kurz nach dem Start, danach alle 24 Stunden
-        DispatchQueue.main.asyncAfter(deadline: .now() + 15) { [weak self] in self?.checkForUpdates(interactive: false) }
-        updateTimer = Timer.scheduledTimer(withTimeInterval: 24 * 3600, repeats: true) { [weak self] _ in
-            Task { @MainActor in self?.checkForUpdates(interactive: false) }
+        if Updater.isEnabled {
+            DispatchQueue.main.asyncAfter(deadline: .now() + 15) { [weak self] in self?.checkForUpdates(interactive: false) }
+            updateTimer = Timer.scheduledTimer(withTimeInterval: 24 * 3600, repeats: true) { [weak self] _ in
+                Task { @MainActor in self?.checkForUpdates(interactive: false) }
+            }
         }
         monitorTimer = Timer.scheduledTimer(withTimeInterval: 4, repeats: true) { [weak self] _ in
             Task { @MainActor in
@@ -232,9 +234,11 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         menu.addItem(NSMenuItem(title: "Settings", action: #selector(openSettings), keyEquivalent: ","))
         menu.addItem(NSMenuItem(title: "Logs", action: #selector(openLogs), keyEquivalent: "l"))
         menu.addItem(.separator())
-        let update = NSMenuItem(title: "Nach Updates suchen …", action: #selector(updateMenuClicked), keyEquivalent: "u")
-        menu.addItem(update)
-        updateMenuItem = update
+        if Updater.isEnabled {
+            let update = NSMenuItem(title: "Nach Updates suchen …", action: #selector(updateMenuClicked), keyEquivalent: "u")
+            menu.addItem(update)
+            updateMenuItem = update
+        }
         let version = NSMenuItem(title: "Version \(Updater.currentVersion)", action: nil, keyEquivalent: "")
         version.isEnabled = false
         menu.addItem(version)
@@ -376,7 +380,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
 
     /// interactive = vom Menü ausgelöst (dann auch „aktuell“/Fehler melden).
     private func checkForUpdates(interactive: Bool) {
-        guard !updateBusy else { return }
+        guard Updater.isEnabled, !updateBusy else { return }
         updateBusy = true
         Task { @MainActor in
             defer { updateBusy = false }

@@ -30,6 +30,8 @@ enum UpdateError: LocalizedError {
 /// beendet ist, ersetzt das Bundle und startet es neu. Die neue App bringt beim Start den Dienst
 /// (mac2mqttd + Now-Playing-Helfer) selbst auf ihren Stand (siehe syncRuntimeIfBundleChanged).
 enum Updater {
+    /// Eigener Build: keine Update-Suche, sonst würde das Original-Release diese App ersetzen.
+    static let isEnabled = false
     static let repo = "dr-apple/mac2mqtt"
     static let assetName = "Mac2MQTT.zip"
 
