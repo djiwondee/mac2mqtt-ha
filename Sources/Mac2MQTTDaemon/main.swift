@@ -6,7 +6,6 @@ import Foundation
 import IOKit
 import Mac2MQTTKeychain
 import Network
-import ObjectiveC
 import Yams
 
 struct AppConfig: Decodable {
@@ -268,7 +267,6 @@ final class NowPlayingMonitor: @unchecked Sendable {
     private var state: Bool?
     private var pid: Int32?
     private var lastUpdate = Date.distantPast
-    private var stopped = false
     private var failures = 0
     var onChange: ((Bool) -> Void)?
 
@@ -314,8 +312,7 @@ final class NowPlayingMonitor: @unchecked Sendable {
         }
         p.terminationHandler = { [weak self] _ in
             guard let self else { return }
-            self.lock.lock(); let stop = self.stopped; self.failures += 1; let f = self.failures; self.lock.unlock()
-            if stop { return }
+            self.lock.lock(); self.failures += 1; let f = self.failures; self.lock.unlock()
             logMessage("Now Playing: helper exited, restarting in \(min(60, 2 * f)) s", .warning)
             DispatchQueue.global().asyncAfter(deadline: .now() + .seconds(min(60, 2 * f))) { self.start() }
         }
@@ -326,11 +323,6 @@ final class NowPlayingMonitor: @unchecked Sendable {
         } catch {
             logMessage("Now Playing: start failed: \(error)", .error)
         }
-    }
-
-    func stop() {
-        lock.lock(); stopped = true; let p = process; lock.unlock()
-        p?.terminate()
     }
 
     private func consume(_ data: Data) {
@@ -619,59 +611,6 @@ struct AppLaunchRequest {
     let bundleID: String?
 }
 
-struct InstalledApp {
-    let name: String
-    let path: String
-    let bundleID: String?
-}
-
-func installedApps() -> [InstalledApp] {
-    let fm = FileManager.default
-    let paths = [
-        "/Applications",
-        "/System/Applications",
-        "\(NSHomeDirectory())/Applications"
-    ]
-    var seen = Set<String>()
-
-    let apps = paths.flatMap { directory -> [InstalledApp] in
-        guard let enumerator = fm.enumerator(atPath: directory) else { return [] }
-        var found: [InstalledApp] = []
-
-        for case let item as String in enumerator {
-            guard item.hasSuffix(".app") else { continue }
-            if item.dropLast(4).contains(".app/") { continue }
-
-            let path = "\(directory)/\(item)"
-            guard !seen.contains(path) else { continue }
-            seen.insert(path)
-
-            let url = URL(fileURLWithPath: path)
-            let name = URL(fileURLWithPath: item).deletingPathExtension().lastPathComponent
-            let bundleID = Bundle(url: url)?.bundleIdentifier
-            found.append(InstalledApp(name: name, path: path, bundleID: bundleID))
-            enumerator.skipDescendants()
-        }
-
-        return found
-    }
-
-    return apps.sorted { $0.name.localizedCaseInsensitiveCompare($1.name) == .orderedAscending }
-}
-
-func appNames() -> [String] {
-    var seen = Set<String>()
-    return installedApps().compactMap { app in
-        guard !seen.contains(app.name) else { return nil }
-        seen.insert(app.name)
-        return app.name
-    }
-}
-
-func screenSaverNames() -> [String] {
-    installedScreenSavers().map(\.name)
-}
-
 func appLaunchRequest(from payload: String) -> AppLaunchRequest? {
     let trimmed = payload.trimmingCharacters(in: .whitespacesAndNewlines)
     guard !trimmed.isEmpty else { return nil }
@@ -792,7 +731,6 @@ final class Daemon: NSObject, CocoaMQTTDelegate, @unchecked Sendable {
     private var lastMediaPlayingState: Bool?
     private var mediaOverrideUntil: Date?
     private var mediaOverrideState: Bool?
-    private var suppressAssertionPlayingUntil: Date?
     private var lastDisplayState: Bool?
     private var lastDisplayChangedAt = Date()
     private var clearedBatteryStatus = false
@@ -1004,7 +942,6 @@ final class Daemon: NSObject, CocoaMQTTDelegate, @unchecked Sendable {
         mediaOverrideUntil = nil
         mediaOverrideState = nil
 
-        suppressAssertionPlayingUntil = nil
         return combinedMediaPlaying()
     }
 
@@ -1021,7 +958,6 @@ final class Daemon: NSObject, CocoaMQTTDelegate, @unchecked Sendable {
             guard let self else { return }
             self.mediaOverrideState = isPlaying
             self.mediaOverrideUntil = Date().addingTimeInterval(duration)
-            self.suppressAssertionPlayingUntil = isPlaying ? nil : Date().addingTimeInterval(duration)
             self.publishMediaPlaybackStatus(force: true)
         }
     }
