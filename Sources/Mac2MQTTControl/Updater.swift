@@ -17,10 +17,10 @@ enum UpdateError: LocalizedError {
 
     var errorDescription: String? {
         switch self {
-        case .noZip: return "Im Release fehlt Mac2MQTT.zip."
-        case .badResponse(let code): return "GitHub antwortet mit Status \(code)."
-        case .invalidBundle(let why): return "Heruntergeladene App ist ungültig: \(why)"
-        case .installFailed(let why): return "Installation fehlgeschlagen: \(why)"
+        case .noZip: return String(localized: "The release does not contain Mac2MQTT.zip.")
+        case .badResponse(let code): return String(localized: "GitHub responded with status \(code).")
+        case .invalidBundle(let why): return String(localized: "The downloaded app is invalid: \(why)")
+        case .installFailed(let why): return String(localized: "Installation failed: \(why)")
         }
     }
 }
@@ -86,30 +86,30 @@ enum Updater {
 
         let unpacked = work.appendingPathComponent("neu")
         let (code, out) = run("/usr/bin/ditto", ["-x", "-k", zip.path, unpacked.path])
-        guard code == 0 else { throw UpdateError.installFailed("Entpacken: \(out)") }
+        guard code == 0 else { throw UpdateError.installFailed(String(localized: "Unpacking: \(out)")) }
         let newApp = unpacked.appendingPathComponent("Mac2MQTT.app")
 
         // Prüfen: gleiche App, neuere Version, Dienst und Helfer enthalten
         guard let info = NSDictionary(contentsOf: newApp.appendingPathComponent("Contents/Info.plist")) else {
-            throw UpdateError.invalidBundle("Info.plist fehlt")
+            throw UpdateError.invalidBundle(String(localized: "\("Info.plist") is missing"))
         }
         guard info["CFBundleIdentifier"] as? String == Bundle.main.bundleIdentifier else {
-            throw UpdateError.invalidBundle("andere Bundle-ID")
+            throw UpdateError.invalidBundle(String(localized: "different bundle ID"))
         }
         let newVersion = info["CFBundleShortVersionString"] as? String ?? "0"
         guard isNewer(newVersion, than: currentVersion) else {
-            throw UpdateError.invalidBundle("Version \(newVersion) ist nicht neuer als \(currentVersion)")
+            throw UpdateError.invalidBundle(String(localized: "version \(newVersion) is not newer than \(currentVersion)"))
         }
         for file in ["Contents/MacOS/mac2mqtt-ui", "Contents/Resources/mac2mqttd"] {
             guard fm.fileExists(atPath: newApp.appendingPathComponent(file).path) else {
-                throw UpdateError.invalidBundle("\(file) fehlt")
+                throw UpdateError.invalidBundle(String(localized: "\(file) is missing"))
             }
         }
         _ = run("/usr/bin/xattr", ["-dr", "com.apple.quarantine", newApp.path])
 
         let target = Bundle.main.bundleURL.resolvingSymlinksInPath()
         guard fm.isWritableFile(atPath: target.deletingLastPathComponent().path) else {
-            throw UpdateError.installFailed("Keine Schreibrechte für \(target.deletingLastPathComponent().path)")
+            throw UpdateError.installFailed(String(localized: "No write permission for \(target.deletingLastPathComponent().path)"))
         }
 
         // Austausch erst, wenn diese App beendet ist; bei Fehler alte App zurücklegen.

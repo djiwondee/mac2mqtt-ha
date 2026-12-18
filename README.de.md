@@ -22,8 +22,8 @@ Modernisierte Swift-Version von [`mac2mqtt`](https://github.com/bessarabov/mac2m
 ## Schnellstart
 
 1. Neueste Version unter [Releases](https://github.com/dr-apple/mac2mqtt/releases) laden oder selbst bauen (siehe unten) und `Mac2MQTT.app` nach „Programme“ ziehen.
-2. App starten → Menüleisten-Symbol → **Settings**: MQTT-Host, Benutzer, Passwort und Computername eintragen.
-3. Nach dem ersten Speichern bietet die App an, den Dienst zu starten (oder im Menü **Start Service**) – fertig. In MQTT erscheinen die Topics unter `mac2mqtt/<computerName>/…`.
+2. App starten → Menüleisten-Symbol → **Einstellungen**: MQTT-Host, Benutzer, Passwort und Computername eintragen.
+3. Nach dem ersten Speichern bietet die App an, den Dienst zu starten (oder im Menü **Dienst starten**) – fertig. In MQTT erscheinen die Topics unter `mac2mqtt/<computerName>/…`.
 4. In Home Assistant die Integration [Mac2MQTT für Home Assistant](https://github.com/dr-apple/mac2mqtt-for-home-assistant) installieren – dann gibt es pro Mac ein Gerät mit allen Entitäten.
 
 ![Beispiel: Status-Topics mitlesen und Befehle senden](docs/images/mqtt-topics.svg)
@@ -32,7 +32,7 @@ Modernisierte Swift-Version von [`mac2mqtt`](https://github.com/bessarabov/mac2m
 
 Ab Version 0.13 sucht die Menüleisten-App selbst nach neuen Versionen: kurz nach dem Start und danach alle 24 Stunden (oder sofort über **Nach Updates suchen …**). Gibt es ein neues Release, fragt sie einmal nach; **Installieren** lädt `Mac2MQTT.zip` von GitHub, ersetzt die App, startet sie neu und bringt den Dienst (`mac2mqttd` und den Now-Playing-Helfer) automatisch auf den neuen Stand. Die installierte Version steht im Menü.
 
-Von 0.12 oder älter einmal von Hand aktualisieren (App ersetzen, starten, **Restart Service**) – danach geht es automatisch.
+Von 0.12 oder älter einmal von Hand aktualisieren (App ersetzen, starten, **Dienst neu starten**) – danach geht es automatisch.
 
 ## Konfiguration (`~/Library/Application Support/Mac2MQTT/mac2mqtt.yaml`)
 
@@ -119,7 +119,7 @@ Das erzeugt auf jedem Mac je eine App pro Prozessor:
 Die zum eigenen Mac passende App dann einfach nach `Programme` ziehen.
 Das Finder-/Remote-Symbol wird dabei automatisch als App-Icon gesetzt.
 
-Beim ersten `Start Service` in der Menu-Bar macht die App alles selbst:
+Beim ersten `Dienst starten` in der Menu-Bar macht die App alles selbst:
 
 - installiert `mac2mqttd` nach `~/Library/Application Support/Mac2MQTT/`
 - legt `~/Library/Application Support/Mac2MQTT/mac2mqtt.yaml` an (falls nicht vorhanden)
@@ -194,9 +194,11 @@ cd mac2mqtt
 
 Dann in der Menu-Bar:
 
-- `Settings` für MQTT-Host, Topics und Poll-Intervalle
-- `Start Service` / `Stop Service` / `Restart Service`
-- `Logs` für stdout/stderr vom Daemon
+- `Einstellungen` für MQTT-Host, Topics und Poll-Intervalle
+- `Dienst starten` / `Dienst stoppen` / `Dienst neu starten`
+- `Logs` für das Protokoll des Dienstes (`~/Library/Logs/mac2mqttd.log`), eine Zeile pro Ereignis im syslog-Stil: `2026-01-31T12:00:00+01:00 mein-mac mac2mqttd[123] <Notice>: Connected to MQTT`
+
+Die App folgt der Systemsprache: Deutsch, sonst Englisch (Übersetzungen liegen in `Localization/`). Das Log ist immer Englisch. Ohne App-Bundle gestartet, ist auch die Oberfläche Englisch.
 
 ## Optional: UI als .app Bundle bauen
 
@@ -256,8 +258,8 @@ data:
 |---|---|
 | Keine Topics im Broker | In der Menüleiste **Logs** öffnen – meist falscher Host oder falsche Zugangsdaten. |
 | Lautstärke/Medien reagieren nicht | macOS fragt beim ersten Mal nach Automations-/Bedienungshilfen-Rechten – zulassen. |
-| `media_playing` stimmt nicht / Play setzt falsche App fort | Seit macOS 15.4 sperrt Apple „Now Playing“ für fremde Programme. mac2mqttd fragt es deshalb über `/usr/bin/perl` mit `libMac2MQTTNowPlaying.dylib` (liegt neben `mac2mqttd`) ab. In den Logs muss „Now Playing: Helfer gestartet“ stehen. |
-| Dienst startet nach Neustart nicht | `launchctl print gui/$(id -u)/com.example.mac2mqttd` prüfen bzw. in der App erneut **Start Service**. |
+| `media_playing` stimmt nicht / Play setzt falsche App fort | Seit macOS 15.4 sperrt Apple „Now Playing“ für fremde Programme. mac2mqttd fragt es deshalb über `/usr/bin/perl` mit `libMac2MQTTNowPlaying.dylib` (liegt neben `mac2mqttd`) ab. In den Logs muss „Now Playing: helper started“ stehen. |
+| Dienst startet nach Neustart nicht | `launchctl print gui/$(id -u)/com.example.mac2mqttd` prüfen bzw. in der App erneut **Dienst starten**. |
 
 ## Lizenz
 

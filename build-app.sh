@@ -105,6 +105,7 @@ cp "${BIN_DIR}/mac2mqttd" "${APP_DIR}/Contents/Resources/mac2mqttd"
 cp "${BIN_DIR}/libMac2MQTTNowPlaying.dylib" "${APP_DIR}/Contents/Resources/libMac2MQTTNowPlaying.dylib"
 cp "./mac2mqtt.yaml.example" "${APP_DIR}/Contents/Resources/mac2mqtt.yaml.example"
 cp "${ICNS}" "${APP_DIR}/Contents/Resources/AppIcon.icns"
+cp -R ./Localization/*.lproj "${APP_DIR}/Contents/Resources/"
 chmod +x "${APP_DIR}/Contents/MacOS/mac2mqtt-ui"
 chmod +x "${APP_DIR}/Contents/Resources/mac2mqttd"
 

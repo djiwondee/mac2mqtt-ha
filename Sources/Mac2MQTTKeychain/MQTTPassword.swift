@@ -1,6 +1,7 @@
 import Foundation
 
 /// Fehler enthalten bewusst nie das Passwort oder die Rohausgabe von `security`.
+/// Übersetzt wird nur in der App; der Dienst hat keine Sprachdateien und protokolliert daher Englisch.
 public enum KeychainError: LocalizedError {
     case toolFailed(String, Int32)
     case unreadable
@@ -8,9 +9,9 @@ public enum KeychainError: LocalizedError {
 
     public var errorDescription: String? {
         switch self {
-        case .toolFailed(let action, let code): return "Schlüsselbund: \(action) fehlgeschlagen (Code \(code))."
-        case .unreadable: return "Schlüsselbund: Antwort nicht lesbar."
-        case .verifyFailed: return "Schlüsselbund: Passwort wurde nicht korrekt gespeichert."
+        case .toolFailed(let action, let code): return String(localized: "Keychain: “\(action)” failed (code \(code)).")
+        case .unreadable: return String(localized: "Keychain: the response could not be read.")
+        case .verifyFailed: return String(localized: "Keychain: the password was not stored correctly.")
         }
     }
 }
@@ -28,7 +29,7 @@ public enum MQTTPassword {
         // -g statt -w: -w gibt Nicht-ASCII-Passwörter als Hex aus, ohne das kenntlich zu machen.
         let (code, output) = try security(["find-generic-password", "-s", service, "-a", account, "-g"])
         if code == notFound { return nil }
-        guard code == 0 else { throw KeychainError.toolFailed("Lesen", code) }
+        guard code == 0 else { throw KeychainError.toolFailed(String(localized: "read"), code) }
         return try parse(output)
     }
 
@@ -36,14 +37,14 @@ public enum MQTTPassword {
         // Über stdin, damit das Passwort nicht in der Prozessliste steht; Hex erspart das Quoting.
         let hex = password.utf8.map { String(format: "%02x", $0) }.joined()
         let (code, _) = try security(["-i"], input: "add-generic-password -U -s \(service) -a \(account) -X \(hex)\n")
-        guard code == 0 else { throw KeychainError.toolFailed("Speichern", code) }
+        guard code == 0 else { throw KeychainError.toolFailed(String(localized: "save"), code) }
         // `security -i` meldet Fehler einzelner Befehle nicht zuverlässig, daher zurücklesen.
         guard try read() == password else { throw KeychainError.verifyFailed }
     }
 
     public static func delete() throws {
         let (code, _) = try security(["delete-generic-password", "-s", service, "-a", account])
-        guard code == 0 || code == notFound else { throw KeychainError.toolFailed("Löschen", code) }
+        guard code == 0 || code == notFound else { throw KeychainError.toolFailed(String(localized: "delete"), code) }
     }
 
     /// Zeile `password: "abc"` oder, bei Sonderzeichen, `password: 0xC3A4  "\303\244"`.

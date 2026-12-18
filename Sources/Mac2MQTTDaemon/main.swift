@@ -42,8 +42,24 @@ enum ShellError: Error {
     case failed(String)
 }
 
-func logMessage(_ message: String) {
-    print(message)
+enum LogLevel: String {
+    case notice = "Notice", warning = "Warning", error = "Error"
+}
+
+/// Kurzer Rechnername. gethostname statt ProcessInfo.hostName, weil das im DNS nachfragen kann.
+let logHost: String = {
+    var buffer = [CChar](repeating: 0, count: 256)
+    guard gethostname(&buffer, buffer.count - 1) == 0 else { return "localhost" }
+    let name = String(decoding: buffer.prefix { $0 != 0 }.map(UInt8.init(bitPattern:)), as: UTF8.self)
+    return String(name.prefix { $0 != "." })
+}()
+
+/// Eine Zeile pro Ereignis im Stil von syslog:
+/// 2026-01-31T12:00:00+01:00 rechner mac2mqttd[123] <Notice>: Text
+func logMessage(_ message: String, _ level: LogLevel = .notice) {
+    let time = Date().ISO8601Format(.init(timeZoneSeparator: .colon, timeZone: .current))
+    let text = message.split(whereSeparator: \.isNewline).joined(separator: " ")
+    print("\(time) \(logHost) mac2mqttd[\(getpid())] <\(level.rawValue)>: \(text)")
     fflush(stdout)
 }
 
@@ -92,10 +108,10 @@ func setMuted(_ value: Bool) throws {
     for attempt in 1...2 {
         _ = try runProcess("/usr/bin/osascript", ["-e", script])
         if (try? isMuted()) == value { return }
-        logMessage("Mute: Zustand nach Versuch \(attempt) nicht \(value), wiederhole")
+        logMessage("Mute: state is not \(value) after attempt \(attempt), retrying", .warning)
         Thread.sleep(forTimeInterval: 0.2)
     }
-    throw NSError(domain: "mac2mqtt", code: 1, userInfo: [NSLocalizedDescriptionKey: "mute=\(value) wurde nicht übernommen"])
+    throw NSError(domain: "mac2mqtt", code: 1, userInfo: [NSLocalizedDescriptionKey: "mute=\(value) was not applied"])
 }
 
 enum MediaPlaybackCommand {
@@ -278,7 +294,7 @@ final class NowPlayingMonitor: @unchecked Sendable {
 
     func start() {
         guard let lib = Self.libraryPath() else {
-            logMessage("Now Playing: libMac2MQTTNowPlaying.dylib nicht gefunden, nutze Fallback")
+            logMessage("Now Playing: libMac2MQTTNowPlaying.dylib not found, using fallback", .warning)
             return
         }
         let script = "use DynaLoader; my $l = DynaLoader::dl_load_file($ARGV[0], 0) or die DynaLoader::dl_error(); " +
@@ -299,15 +315,15 @@ final class NowPlayingMonitor: @unchecked Sendable {
             guard let self else { return }
             self.lock.lock(); let stop = self.stopped; self.failures += 1; let f = self.failures; self.lock.unlock()
             if stop { return }
-            logMessage("Now Playing: Helfer beendet, Neustart in \(min(60, 2 * f)) s")
+            logMessage("Now Playing: helper exited, restarting in \(min(60, 2 * f)) s", .warning)
             DispatchQueue.global().asyncAfter(deadline: .now() + .seconds(min(60, 2 * f))) { self.start() }
         }
         do {
             try p.run()
             lock.lock(); process = p; lock.unlock()
-            logMessage("Now Playing: Helfer gestartet (\(lib))")
+            logMessage("Now Playing: helper started (\(lib))")
         } catch {
-            logMessage("Now Playing: Start fehlgeschlagen: \(error)")
+            logMessage("Now Playing: start failed: \(error)", .error)
         }
     }
 
@@ -488,7 +504,7 @@ func resumePlayback(of pid: Int32?) {
         return
     }
     guard let pid, let bundle = NSRunningApplication(processIdentifier: pid)?.bundleIdentifier else {
-        logMessage("Wiedergabe nicht fortgesetzt: Now Playing hat gewechselt (\(pid ?? -1) -> \(now ?? -1))")
+        logMessage("Playback not resumed: Now Playing has changed (\(pid ?? -1) -> \(now ?? -1))")
         return
     }
     let scripts: [String: String] = [
@@ -499,10 +515,10 @@ func resumePlayback(of pid: Int32?) {
     ]
     if let script = scripts[bundle] {
         if (try? runProcess("/usr/bin/osascript", ["-e", script])) == nil {
-            logMessage("Wiedergabe von \(bundle) per AppleScript fehlgeschlagen")
+            logMessage("Playback of \(bundle) via AppleScript failed", .error)
         }
     } else {
-        logMessage("Wiedergabe nicht fortgesetzt: Now Playing wechselte von \(bundle) zu einer anderen App")
+        logMessage("Playback not resumed: Now Playing changed from \(bundle) to another app")
     }
 }
 
@@ -816,7 +832,7 @@ final class Daemon: NSObject, CocoaMQTTDelegate, @unchecked Sendable {
             publishLockStatus()
             publishMediaPlaybackStatus()
         } catch {
-            logMessage("Status update error: \(error)")
+            logMessage("Status update error: \(error)", .error)
         }
     }
 
@@ -853,7 +869,7 @@ final class Daemon: NSObject, CocoaMQTTDelegate, @unchecked Sendable {
                 publishStatusTopic("power_source", try powerSource() ?? "")
             }
         } catch {
-            logMessage("Battery status error: \(error)")
+            logMessage("Battery status error: \(error)", .error)
         }
     }
 
@@ -938,7 +954,7 @@ final class Daemon: NSObject, CocoaMQTTDelegate, @unchecked Sendable {
                 self.publishStatusTopic("volume", String(try currentVolume()))
                 self.publishStatusTopic("mute", String(try isMuted()))
             } catch {
-                logMessage("Volume poll error: \(error)")
+                logMessage("Volume poll error: \(error)", .error)
             }
         }
         volumeTimer.resume()
@@ -1081,12 +1097,12 @@ final class Daemon: NSObject, CocoaMQTTDelegate, @unchecked Sendable {
     }
 
     private func logIfFails(_ what: String, _ body: () throws -> Void) {
-        do { try body() } catch { logMessage("Befehl \(what) fehlgeschlagen: \(error)") }
+        do { try body() } catch { logMessage("Command \(what) failed: \(error)", .error) }
     }
 
     func mqtt(_ mqtt: CocoaMQTT, didConnectAck ack: CocoaMQTTConnAck) {
         guard ack == .accept else {
-            logMessage("MQTT connect failed: \(ack)")
+            logMessage("MQTT connect failed: \(ack)", .error)
             return
         }
         logMessage("Connected to MQTT")
@@ -1105,7 +1121,7 @@ final class Daemon: NSObject, CocoaMQTTDelegate, @unchecked Sendable {
     func mqttDidPing(_ mqtt: CocoaMQTT) {}
     func mqttDidReceivePong(_ mqtt: CocoaMQTT) {}
     func mqttDidDisconnect(_ mqtt: CocoaMQTT, withError err: Error?) {
-        logMessage("Disconnected: \(err?.localizedDescription ?? "none")")
+        logMessage("Disconnected: \(err?.localizedDescription ?? "none")", .warning)
         cancelPolling()
     }
     func mqtt(_ mqtt: CocoaMQTT, didStateChangeTo state: CocoaMQTTConnState) {}
@@ -1142,31 +1158,31 @@ func acquireSingleInstanceLock() {
     // O_CLOEXEC: Kindprozesse (perl-Helfer) dürfen die Sperre nicht erben.
     let fd = open(path, O_CREAT | O_RDWR | O_CLOEXEC, 0o600)
     guard fd >= 0 else {
-        logMessage("Sperrdatei \(path) nicht nutzbar (\(String(cString: strerror(errno)))), starte ohne Schutz gegen Doppelstart")
+        logMessage("Lock file \(path) not usable (\(String(cString: strerror(errno)))), starting without double-start protection", .warning)
         return
     }
     // fd bleibt absichtlich offen, solange der Prozess läuft.
     if flock(fd, LOCK_EX | LOCK_NB) == 0 { return }
     guard errno == EWOULDBLOCK else {
-        logMessage("Sperre fehlgeschlagen (\(String(cString: strerror(errno)))), starte ohne Schutz gegen Doppelstart")
+        logMessage("Locking failed (\(String(cString: strerror(errno)))), starting without double-start protection", .warning)
         return
     }
     guard getppid() == 1 else {
-        logMessage("mac2mqttd läuft bereits, dieser Start wird beendet.")
+        logMessage("mac2mqttd is already running, exiting", .warning)
         exit(0)
     }
-    logMessage("mac2mqttd läuft bereits, warte auf das Ende der anderen Instanz ...")
+    logMessage("mac2mqttd is already running, waiting for the other instance to exit", .warning)
     while flock(fd, LOCK_EX) != 0 && errno == EINTR {}
 }
 
 /// YAML-Fehler zitieren die fehlerhafte Zeile – die könnte das Passwort enthalten und gehört nicht ins Log.
 func startupErrorText(_ error: Error) -> String {
-    if let error = error as? KeychainError { return error.errorDescription ?? "Schlüsselbund" }
+    if let error = error as? KeychainError { return error.errorDescription ?? "Keychain" }
     guard case DecodingError.dataCorrupted(let context) = error else { return "\(error)" }
     if case YamlError.parser(_, let problem, let mark, _)? = context.underlyingError as? YamlError {
-        return "mac2mqtt.yaml ist ungültig (Zeile \(mark.line)): \(problem)"
+        return "mac2mqtt.yaml is invalid (line \(mark.line)): \(problem)"
     }
-    return "mac2mqtt.yaml ist ungültig"
+    return "mac2mqtt.yaml is invalid"
 }
 
 do {
@@ -1180,6 +1196,6 @@ do {
     daemon.start()
     dispatchMain()
 } catch {
-    fputs("Startup error: \(startupErrorText(error))\n", stderr)
+    logMessage("Startup error: \(startupErrorText(error))", .error)
     exit(1)
 }

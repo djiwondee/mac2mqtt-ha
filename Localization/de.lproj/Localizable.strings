@@ -1,0 +1,83 @@
+/* Menü */
+"Status: %@" = "Status: %@";
+"running" = "läuft";
+"not running – see Logs" = "läuft nicht – siehe Logs";
+"stopped" = "gestoppt";
+"Start Service" = "Dienst starten";
+"Stop Service" = "Dienst stoppen";
+"Restart Service" = "Dienst neu starten";
+"Settings" = "Einstellungen";
+"Logs" = "Logs";
+"Version %@" = "Version %@";
+"Quit" = "Beenden";
+
+/* Einstellungen */
+"mac2mqtt Settings" = "mac2mqtt – Einstellungen";
+"Computer name" = "Computername";
+"MQTT host" = "MQTT-Host";
+"MQTT port" = "MQTT-Port";
+"MQTT user" = "MQTT-Benutzer";
+"MQTT password" = "MQTT-Passwort";
+"Topic base" = "Topic-Basis";
+"Volume interval (s)" = "Intervall Lautstärke (s)";
+"Battery interval (s)" = "Intervall Batterie (s)";
+"Display interval (s)" = "Intervall Display (s)";
+"Media interval (s)" = "Intervall Medien (s)";
+"Enable MQTT TLS" = "MQTT TLS aktivieren";
+"Cancel" = "Abbrechen";
+"Save" = "Speichern";
+"Saved" = "Gespeichert";
+"The configuration has been saved." = "Die Konfiguration wurde gespeichert.";
+"The configuration could not be saved: %@" = "Die Konfiguration konnte nicht gespeichert werden: %@";
+"The password could not be saved: %@" = "Das Passwort konnte nicht gespeichert werden: %@";
+"The password could not be read" = "Passwort nicht lesbar";
+"The password was not moved to the keychain" = "Das Passwort wurde nicht in den Schlüsselbund übernommen";
+
+/* Dienst */
+"Start the service now?" = "Dienst jetzt starten?";
+"The configuration has been saved. This Mac is only connected to the MQTT broker while the service is running; from then on it starts automatically at every login." = "Die Konfiguration wurde gespeichert. Erst der Dienst verbindet diesen Mac mit dem MQTT-Broker; er startet danach bei jeder Anmeldung automatisch.";
+"Later" = "Später";
+"Error" = "Fehler";
+"Installation error" = "Installationsfehler";
+"The service could not be started" = "Der Dienst konnte nicht gestartet werden";
+"The service is not running" = "Der Dienst läuft nicht";
+"mac2mqttd was started but quit again immediately. The cause is shown under “Logs” in the menu." = "mac2mqttd wurde gestartet, hat sich aber sofort wieder beendet. Die Ursache steht im Menü unter „Logs“.";
+"Bundled daemon not found. Please rebuild the app." = "Der mitgelieferte Dienst wurde nicht gefunden. Bitte die App neu bauen.";
+"Runtime installation failed: %@" = "Installation des Dienstes fehlgeschlagen: %@";
+"The LaunchAgent plist could not be written: %@" = "Die LaunchAgent-Datei konnte nicht geschrieben werden: %@";
+"Moving to Application Support failed" = "Umzug nach Application Support fehlgeschlagen";
+"The service could not be started after the move: %@" = "Der Dienst konnte nach dem Umzug nicht gestartet werden: %@";
+
+/* Logs */
+"mac2mqtt Logs" = "mac2mqtt – Logs";
+"(no log entries yet)" = "(noch keine Einträge)";
+
+/* Schlüsselbund */
+"Keychain: “%@” failed (code %d)." = "Schlüsselbund: %@ fehlgeschlagen (Code %d).";
+"Keychain: the response could not be read." = "Schlüsselbund: Antwort nicht lesbar.";
+"Keychain: the password was not stored correctly." = "Schlüsselbund: Das Passwort wurde nicht korrekt gespeichert.";
+"read" = "Lesen";
+"save" = "Speichern";
+"delete" = "Löschen";
+
+/* Updates */
+"Check for Updates …" = "Nach Updates suchen …";
+"No update" = "Kein Update";
+"Mac2MQTT %@ is up to date." = "Mac2MQTT %@ ist aktuell.";
+"Mac2MQTT %@ is available" = "Mac2MQTT %@ ist verfügbar";
+"Install update %@ …" = "Update auf %@ installieren …";
+"Installing update …" = "Update wird installiert …";
+"Update check failed" = "Update-Prüfung fehlgeschlagen";
+"Update failed" = "Update fehlgeschlagen";
+"Installed: %@\n\n%@\n\nThe app will be replaced and restarted; the service is then updated automatically." = "Installiert: %@\n\n%@\n\nDie App wird ersetzt und neu gestartet, der Dienst danach automatisch aktualisiert.";
+"Install" = "Installieren";
+"View Release" = "Release ansehen";
+"The release does not contain Mac2MQTT.zip." = "Im Release fehlt Mac2MQTT.zip.";
+"GitHub responded with status %lld." = "GitHub antwortet mit Status %lld.";
+"The downloaded app is invalid: %@" = "Die heruntergeladene App ist ungültig: %@";
+"Installation failed: %@" = "Installation fehlgeschlagen: %@";
+"Unpacking: %@" = "Entpacken: %@";
+"%@ is missing" = "%@ fehlt";
+"different bundle ID" = "andere Bundle-ID";
+"version %@ is not newer than %@" = "Version %@ ist nicht neuer als %@";
+"No write permission for %@" = "Keine Schreibrechte für %@";

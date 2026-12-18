@@ -71,7 +71,7 @@ Topic scheme: `<base>/<computerName>/status/...` and `<base>/<computerName>/comm
 
 ## Updates
 
-From version 0.13 the menu bar app checks for new versions itself: shortly after launch and then every 24 hours (or right away via **Nach Updates suchen …**). When a new release is available it asks once; **Installieren** downloads `Mac2MQTT.zip` from GitHub, replaces the app, relaunches it and brings the service (`mac2mqttd` and the Now Playing helper) up to date automatically. The installed version is shown in the menu.
+From version 0.13 the menu bar app checks for new versions itself: shortly after launch and then every 24 hours (or right away via **Check for Updates …**). When a new release is available it asks once; **Install** downloads `Mac2MQTT.zip` from GitHub, replaces the app, relaunches it and brings the service (`mac2mqttd` and the Now Playing helper) up to date automatically. The installed version is shown in the menu.
 
 Coming from 0.12 or older, update once by hand (replace the app, launch it, **Restart Service**) – after that it is automatic.
 
@@ -184,7 +184,9 @@ In the menu bar:
 
 - `Settings` for MQTT host, topics and poll intervals
 - `Start Service` / `Stop Service` / `Restart Service`
-- `Logs` for the daemon's stdout/stderr
+- `Logs` for the service log (`~/Library/Logs/mac2mqttd.log`), one line per event in syslog style: `2026-01-31T12:00:00+01:00 my-mac mac2mqttd[123] <Notice>: Connected to MQTT`
+
+The app follows the system language: German, otherwise English (translations live in `Localization/`). The log is always in English. Started without an app bundle, the UI is in English too.
 
 ## Home Assistant
 
@@ -216,7 +218,7 @@ data:
 |---|---|
 | No topics in the broker | Open **Logs** in the menu bar – usually a wrong host or credentials. |
 | Volume/media don't react | macOS asks for Automation/Accessibility permissions the first time – allow them. |
-| `media_playing` is wrong / play resumes the wrong app | Since macOS 15.4 Apple blocks “Now Playing” for third-party processes. mac2mqttd therefore queries it through `/usr/bin/perl` with `libMac2MQTTNowPlaying.dylib` (next to `mac2mqttd`). The log must show “Now Playing: Helfer gestartet”. |
+| `media_playing` is wrong / play resumes the wrong app | Since macOS 15.4 Apple blocks “Now Playing” for third-party processes. mac2mqttd therefore queries it through `/usr/bin/perl` with `libMac2MQTTNowPlaying.dylib` (next to `mac2mqttd`). The log must show “Now Playing: helper started”. |
 | Service doesn't start after reboot | Check `launchctl print gui/$(id -u)/com.example.mac2mqttd` or press **Start Service** in the app again. |
 
 ## License
