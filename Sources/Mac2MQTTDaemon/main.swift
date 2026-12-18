@@ -5,6 +5,7 @@ import Darwin
 import Foundation
 import IOKit
 import Mac2MQTTKeychain
+import Network
 import ObjectiveC
 import Yams
 
@@ -760,6 +761,23 @@ func isoTimestamp(_ date: Date) -> String {
     return formatter.string(from: date)
 }
 
+/// Netzwerkschnittstellen in der Reihenfolge, in der macOS sie benutzt, mit ihren IPv4-Adressen.
+/// IPv6 bleibt außen vor, weil die temporären Adressen regelmäßig wechseln.
+func networkSignature(_ path: NWPath) -> [String] {
+    var addresses: [String: [String]] = [:]
+    var list: UnsafeMutablePointer<ifaddrs>?
+    if getifaddrs(&list) == 0 {
+        defer { freeifaddrs(list) }
+        for entry in sequence(first: list, next: { $0?.pointee.ifa_next }) {
+            guard let interface = entry?.pointee, let address = interface.ifa_addr,
+                  address.pointee.sa_family == UInt8(AF_INET) else { continue }
+            let ip = address.withMemoryRebound(to: sockaddr_in.self, capacity: 1) { $0.pointee.sin_addr.s_addr }
+            addresses[String(cString: interface.ifa_name), default: []].append(String(ip))
+        }
+    }
+    return path.availableInterfaces.map { "\($0.name) \((addresses[$0.name] ?? []).sorted())" }
+}
+
 final class Daemon: NSObject, CocoaMQTTDelegate, @unchecked Sendable {
     private let config: AppConfig
     private let mqtt: CocoaMQTT
@@ -780,6 +798,18 @@ final class Daemon: NSObject, CocoaMQTTDelegate, @unchecked Sendable {
     private var clearedBatteryStatus = false
     private var clearedRemovedStatusTopics = false
 
+    // Verbindungsüberwachung. Alles hier läuft auf der Main-Queue, wie auch die MQTT-Rückrufe.
+    private static let connectTimeout: TimeInterval = 15
+    private static let pongTimeout: TimeInterval = 10
+    private static let maxReconnectDelay: TimeInterval = 60
+    private let pathMonitor = NWPathMonitor()
+    private var lastNetwork: [String]?
+    private var networkCheck: DispatchWorkItem?
+    private var connectionActive = false
+    private var reconnectDelay: TimeInterval = 1
+    private var reconnectTimer: DispatchWorkItem?
+    private var responseTimer: DispatchWorkItem?
+
     private var baseTopic: String {
         "\(config.topics.base)/\(config.computerName)"
     }
@@ -795,7 +825,9 @@ final class Daemon: NSObject, CocoaMQTTDelegate, @unchecked Sendable {
         mqtt.password = password
         mqtt.keepAlive = config.mqtt.keepAliveSeconds
         mqtt.enableSSL = config.mqtt.useTLS
-        mqtt.autoReconnect = true
+        // Der Dienst verbindet selbst neu (siehe connect()): Die Bibliothek bemerkt tote Verbindungen
+        // nicht und gibt nach einer Ablehnung durch den Broker ganz auf.
+        mqtt.autoReconnect = false
         mqtt.delegate = self
         mqtt.willMessage = CocoaMQTTMessage(topic: "\(baseTopic)/status/alive",
                                             string: "false",
@@ -814,7 +846,74 @@ final class Daemon: NSObject, CocoaMQTTDelegate, @unchecked Sendable {
         currentMediaPlaying = { [weak self] in self?.combinedMediaPlaying() }
         currentNowPlayingPID = { [weak self] in self?.nowPlaying.nowPlayingPID }
         logMessage("Starting mac2mqttd ...")
-        _ = mqtt.connect()
+        connect()
+        pathMonitor.pathUpdateHandler = { [weak self] path in self?.networkPathUpdated(path) }
+        pathMonitor.start(queue: .main)
+    }
+
+    private func connect() {
+        reconnectTimer?.cancel()
+        reconnectTimer = nil
+        guard mqtt.connect(timeout: Self.connectTimeout) else {
+            logMessage("MQTT connect could not be started", .error)
+            scheduleReconnect()
+            return
+        }
+        connectionActive = true
+        // Gilt bis zur Antwort des Brokers; der Timeout oben deckt nur den TCP-Aufbau ab.
+        expectResponse(within: Self.connectTimeout + 5, "Broker did not answer the connect request")
+    }
+
+    private func scheduleReconnect() {
+        let timer = DispatchWorkItem { [weak self] in self?.connect() }
+        reconnectTimer?.cancel()
+        reconnectTimer = timer
+        DispatchQueue.main.asyncAfter(deadline: .now() + reconnectDelay, execute: timer)
+        reconnectDelay = min(reconnectDelay * 2, Self.maxReconnectDelay)
+    }
+
+    private func expectResponse(within seconds: TimeInterval, _ failure: String) {
+        let timer = DispatchWorkItem { [weak self] in self?.dropConnection(failure) }
+        responseTimer?.cancel()
+        responseTimer = timer
+        DispatchQueue.main.asyncAfter(deadline: .now() + seconds, execute: timer)
+    }
+
+    private func stopResponseTimer() {
+        responseTimer?.cancel()
+        responseTimer = nil
+    }
+
+    /// Schließt die Verbindung; mqttDidDisconnect stößt danach den neuen Aufbau an.
+    private func dropConnection(_ reason: String) {
+        logMessage("\(reason), reconnecting", .warning)
+        mqtt.disconnect()
+    }
+
+    /// Beim Wechsel zwischen LAN und WLAN bleibt die alte Verbindung an der alten Adresse hängen,
+    /// ohne dass ein Fehler gemeldet wird. Deshalb wird nach jeder Änderung neu verbunden.
+    private func networkPathUpdated(_ path: NWPath) {
+        // Ein Wechsel löst mehrere Meldungen aus: kurz warten, bis Ruhe ist.
+        let check = DispatchWorkItem { [weak self] in
+            guard let self else { return }
+            let network = networkSignature(self.pathMonitor.currentPath)
+            defer { self.lastNetwork = network }
+            guard let lastNetwork = self.lastNetwork, lastNetwork != network else { return }
+            self.networkChanged()
+        }
+        if lastNetwork == nil { lastNetwork = networkSignature(path) }
+        networkCheck?.cancel()
+        networkCheck = check
+        DispatchQueue.main.asyncAfter(deadline: .now() + 2, execute: check)
+    }
+
+    private func networkChanged() {
+        reconnectDelay = 1
+        if connectionActive {
+            dropConnection("Network changed")
+        } else {
+            connect()
+        }
     }
 
     deinit {
@@ -830,7 +929,8 @@ final class Daemon: NSObject, CocoaMQTTDelegate, @unchecked Sendable {
             publishBatteryStatus()
             publishDisplayStatus()
             publishLockStatus()
-            publishMediaPlaybackStatus()
+            // Immer senden: Änderungen während einer toten Verbindung sind nie angekommen.
+            publishMediaPlaybackStatus(force: true)
         } catch {
             logMessage("Status update error: \(error)", .error)
         }
@@ -964,6 +1064,9 @@ final class Daemon: NSObject, CocoaMQTTDelegate, @unchecked Sendable {
         batteryTimer.schedule(deadline: .now(), repeating: config.intervals.batterySeconds)
         batteryTimer.setEventHandler { [weak self] in
             guard let self else { return }
+            // Regelmäßig wiederholen: Nach einem Neustart des Dienstes kann der Broker die alte
+            // Verbindung erst später als tot erkennen und „alive“ dann auf false setzen.
+            self.publishStatusTopic("alive", "true")
             self.publishBatteryStatus()
         }
         batteryTimer.resume()
@@ -1106,6 +1209,8 @@ final class Daemon: NSObject, CocoaMQTTDelegate, @unchecked Sendable {
             return
         }
         logMessage("Connected to MQTT")
+        stopResponseTimer()
+        reconnectDelay = 1
         mqtt.publish("\(baseTopic)/status/alive", withString: "true", qos: .qos0, retained: true)
         subscribeCommands()
         workQueue.async { [weak self] in
@@ -1118,11 +1223,20 @@ final class Daemon: NSObject, CocoaMQTTDelegate, @unchecked Sendable {
     func mqtt(_ mqtt: CocoaMQTT, didPublishAck id: UInt16) {}
     func mqtt(_ mqtt: CocoaMQTT, didSubscribeTopics success: NSDictionary, failed: [String]) {}
     func mqtt(_ mqtt: CocoaMQTT, didUnsubscribeTopics topics: [String]) {}
-    func mqttDidPing(_ mqtt: CocoaMQTT) {}
-    func mqttDidReceivePong(_ mqtt: CocoaMQTT) {}
+    func mqttDidPing(_ mqtt: CocoaMQTT) {
+        // Läuft die Uhr schon, nicht neu starten: Sonst verschiebt jeder weitere Ping den Abbruch.
+        guard connectionActive, responseTimer == nil else { return }
+        expectResponse(within: Self.pongTimeout, "Broker does not respond")
+    }
+    func mqttDidReceivePong(_ mqtt: CocoaMQTT) {
+        stopResponseTimer()
+    }
     func mqttDidDisconnect(_ mqtt: CocoaMQTT, withError err: Error?) {
         logMessage("Disconnected: \(err?.localizedDescription ?? "none")", .warning)
-        cancelPolling()
+        connectionActive = false
+        stopResponseTimer()
+        workQueue.async { [weak self] in self?.cancelPolling() }
+        scheduleReconnect()
     }
     func mqtt(_ mqtt: CocoaMQTT, didStateChangeTo state: CocoaMQTTConnState) {}
     func mqtt(_ mqtt: CocoaMQTT, didReceive trust: SecTrust, completionHandler: @escaping (Bool) -> Void) {
