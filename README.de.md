@@ -274,7 +274,7 @@ data:
   message: "Es hat geklingelt"
 ```
 
-Mit eigenem Titel:
+Als Titel erscheint der Name des Zuhauses aus Home Assistant. Mit eigenem Titel:
 
 ```yaml
 action: mqtt.publish

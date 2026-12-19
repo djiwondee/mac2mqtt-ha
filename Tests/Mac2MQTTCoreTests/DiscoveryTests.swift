@@ -74,6 +74,9 @@ private func components(_ payload: String) throws -> [String: [String: Any]] {
             #expect(field["command_topic"] as? String == "mac2mqtt/my-macbook/command/\(name)")
             #expect(field["value_template"] as? String == "{{ value_json.text }}")
         }
+        for key in ["notification", "notification_text"] {
+            #expect((all[key]?["command_template"] as? String)?.contains("zone.home") == true)
+        }
         #expect(try decode(Discovery.textFieldState(busy: false))["text"] as? String == "")
         #expect(try decode(Discovery.textFieldState(busy: true))["text"] as? String == "…")
     }

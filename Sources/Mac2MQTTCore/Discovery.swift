@@ -160,16 +160,20 @@ public struct Discovery {
         }
 
         // Eingabefelder für die Oberfläche; „notify“ hat dort keine, taugt aber für Automationen und lange Texte.
-        func textField(_ key: String, _ name: String, icon: String) {
-            add("\(key)_text", "text", name, icon: icon, [
+        func textField(_ key: String, _ name: String, icon: String, _ extra: [String: Any] = [:]) {
+            add("\(key)_text", "text", name, icon: icon, extra.merging([
                 "command_topic": command(key), "state_topic": status(key),
                 "value_template": "{{ value_json.text }}", "max": 255
-            ])
+            ]) { own, _ in own })
         }
-        textField("notification", "Notification text", icon: "mdi:message-text")
+        // Home Assistant setzt den Namen des Zuhauses als Titel ein; der Dienst selbst kennt ihn nicht.
+        let homeAsTitle = ["command_template":
+            "{{ {'default_title': state_attr('zone.home', 'friendly_name'), 'message': value} | to_json }}"]
+        textField("notification", "Notification text", icon: "mdi:message-text", homeAsTitle)
         textField("say", "Say text", icon: "mdi:account-voice")
 
-        add("notification", "notify", "Notification", icon: "mdi:message-text", ["command_topic": command("notification")])
+        add("notification", "notify", "Notification", icon: "mdi:message-text",
+            homeAsTitle.merging(["command_topic": command("notification")]) { own, _ in own })
         add("say", "notify", "Say", icon: "mdi:account-voice", ["command_topic": command("say")])
         return result
     }

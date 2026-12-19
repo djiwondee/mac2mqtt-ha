@@ -32,6 +32,17 @@ private func parse(_ name: String, _ payload: String) throws -> Command {
         #expect(throws: Command.Rejected.self) { try parse(name, payload) }
     }
 
+    /// So schicken es die Entitäten: Der Name des Zuhauses gilt, wenn kein eigener Titel dabei ist.
+    @Test func notificationUsesTheHomeNameAsDefaultTitle() throws {
+        #expect(try parse("notification", #"{"default_title":"Zuhause","message":"Hallo"}"#) == .notification(title: "Zuhause", message: "Hallo"))
+        #expect(try parse("notification", #"{"default_title":"Zuhause","message":"{\"title\":\"Tür\",\"message\":\"Offen\"}"}"#)
+            == .notification(title: "Tür", message: "Offen"))
+        #expect(try parse("notification", #"{"default_title":"Zuhause","message":"{\"message\":\"Offen\"}"}"#)
+            == .notification(title: "Zuhause", message: "Offen"))
+        #expect(try parse("notification", #"{"default_title":null,"message":"Hallo"}"#) == .notification(title: "Mac2MQTT", message: "Hallo"))
+        #expect(throws: Command.Rejected.self) { try parse("notification", #"{"default_title":"Zuhause","message":""}"#) }
+    }
+
     @Test func notificationAcceptsTextAndJSON() throws {
         #expect(try parse("notification", "Hallo") == .notification(title: "Mac2MQTT", message: "Hallo"))
         #expect(try parse("notification", #"{"title":"Tür","message":"Offen"}"#) == .notification(title: "Tür", message: "Offen"))

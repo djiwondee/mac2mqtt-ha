@@ -87,13 +87,19 @@ public enum Command: Equatable, Sendable {
         return value
     }
 
-    /// Reiner Text oder {"title": "...", "message": "..."}.
-    private static func notification(_ value: String, _ name: String) throws -> Command {
+    /// Reiner Text oder {"title": "...", "message": "..."}. Die Entitäten schicken „default_title“ statt
+    /// „title“; ihre „message“ darf selbst wieder beides sein, ein Titel darin hat Vorrang.
+    private static func notification(_ value: String, _ name: String, defaultTitle: String = "Mac2MQTT") throws -> Command {
         guard let object = try? JSONSerialization.jsonObject(with: Data(value.utf8)) as? [String: Any] else {
-            return .notification(title: "Mac2MQTT", message: try text(value, name))
+            return .notification(title: defaultTitle, message: try text(value, name))
         }
         guard let message = object["message"] as? String else { throw Rejected(description: "\(name): JSON without \"message\"") }
-        return .notification(title: try text(object["title"] as? String ?? "Mac2MQTT", name), message: try text(message, name))
+        if object.keys.contains("default_title") {
+            let title = (object["default_title"] as? String)?.trimmingCharacters(in: .whitespacesAndNewlines) ?? ""
+            return try notification(message.trimmingCharacters(in: .whitespacesAndNewlines), name,
+                                    defaultTitle: title.isEmpty ? defaultTitle : try text(title, name))
+        }
+        return .notification(title: try text(object["title"] as? String ?? defaultTitle, name), message: try text(message, name))
     }
 }
 

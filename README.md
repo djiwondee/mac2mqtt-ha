@@ -235,7 +235,7 @@ data:
   message: "Someone rang the bell"
 ```
 
-With a title of its own:
+The title is the name of your home in Home Assistant. With a title of its own:
 
 ```yaml
 action: mqtt.publish
