@@ -93,6 +93,7 @@ Die Menüleisten-App schreibt diese Datei für dich; von Hand bearbeiten ist nur
   - `status/display_changed_at` (ISO-8601-Zeitstempel des letzten Monitor-Statuswechsels)
   - `status/locked` (`true` = Benutzer-Session ist gesperrt)
   - `status/media_playing` (`true` = Wiedergabe läuft, `false` = pausiert/gestoppt)
+  - `status/media` (was läuft oder pausiert ist, als JSON: `{"app":"Musik","artist":"…","title":"…"}`; fehlende Angaben sind `null`; Home Assistant behält sie im Verlauf)
 - Reagiert auf:
   - `command/volume` (ganze Zahl von `0` bis `100`)
   - `command/mute` (`true` oder `false`)
@@ -253,7 +254,7 @@ Nach jedem Verbinden sendet der Dienst eine retained Nachricht an `homeassistant
 | Typ | Entitäten |
 |---|---|
 | `binary_sensor` | Alive, Display, Locked, Media playing |
-| `sensor` | Display changed at; Battery und Power source nur mit internem Akku |
+| `sensor` | Display changed at; Media title, Media artist und Media app; Battery und Power source nur mit internem Akku |
 | `number` | Volume |
 | `switch` | Mute, Display power, Media playback |
 | `button` | Play pause, Sleep, Display sleep, Display wake, Start screensaver, Shutdown |

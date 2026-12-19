@@ -41,6 +41,7 @@ Publishes:
 - `status/display_changed_at` (ISO-8601 timestamp of the last monitor state change)
 - `status/locked` (`true` = user session is locked)
 - `status/media_playing` (`true` = playing, `false` = paused/stopped)
+- `status/media` (what is playing or paused, as JSON: `{"app":"Music","artist":"…","title":"…"}`; missing values are `null`; Home Assistant keeps them in its history)
 
 Reacts to:
 
@@ -214,7 +215,7 @@ After every connect the daemon publishes one retained message to `homeassistant/
 | Type | Entities |
 |---|---|
 | `binary_sensor` | Alive, Display, Locked, Media playing |
-| `sensor` | Display changed at; Battery and Power source only with an internal battery |
+| `sensor` | Display changed at; Media title, Media artist and Media app; Battery and Power source only with an internal battery |
 | `number` | Volume |
 | `switch` | Mute, Display power, Media playback |
 | `button` | Play pause, Sleep, Display sleep, Display wake, Start screensaver, Shutdown |

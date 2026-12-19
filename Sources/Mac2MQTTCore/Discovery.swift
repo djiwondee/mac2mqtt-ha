@@ -123,6 +123,12 @@ public struct Discovery {
         add("display_changed_at", "sensor", "Display changed at", [
             "state_topic": status("display_changed_at"), "device_class": "timestamp", "entity_category": "diagnostic"
         ])
+        for (key, name, icon) in [("title", "Media title", "mdi:music-note"), ("artist", "Media artist", "mdi:account-music"),
+                                  ("app", "Media app", "mdi:application-outline")] {
+            add("media_\(key)", "sensor", name, icon: icon, [
+                "state_topic": status("media"), "value_template": "{{ value_json.\(key) }}"
+            ])
+        }
         if hasBattery {
             add("battery", "sensor", "Battery", [
                 "state_topic": status("battery"), "device_class": "battery", "state_class": "measurement",

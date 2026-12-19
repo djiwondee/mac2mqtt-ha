@@ -279,9 +279,15 @@ final class NowPlayingMonitor: @unchecked Sendable {
     private var buffer = Data()
     private var state: Bool?
     private var pid: Int32?
+    private var bundleID: String?
+    private var title: String?
+    private var artist: String?
     private var lastUpdate = Date.distantPast
     private var failures = 0
-    var onChange: ((Bool) -> Void)?
+    var onChange: (() -> Void)?
+
+    /// Der Helfer meldet sich spätestens alle 30 s.
+    private static let maxAge: TimeInterval = 75
 
     static func libraryPath() -> String? {
         let fm = FileManager.default
@@ -295,13 +301,32 @@ final class NowPlayingMonitor: @unchecked Sendable {
     /// PID der aktuellen Now-Playing-App (nil, wenn unbekannt).
     var nowPlayingPID: Int32? {
         lock.lock(); defer { lock.unlock() }
-        return Date().timeIntervalSince(lastUpdate) < 15 ? pid : nil
+        return Date().timeIntervalSince(lastUpdate) < Self.maxAge ? pid : nil
     }
 
     /// true/false, wenn der Helfer läuft und frisch gemeldet hat; sonst nil.
     var playing: Bool? {
         lock.lock(); defer { lock.unlock() }
-        return Date().timeIntervalSince(lastUpdate) < 15 ? state : nil
+        return Date().timeIntervalSince(lastUpdate) < Self.maxAge ? state : nil
+    }
+
+    /// nil, solange der Helfer nichts Frisches gemeldet hat.
+    var media: MediaInfo? {
+        lock.lock()
+        let fresh = Date().timeIntervalSince(lastUpdate) < Self.maxAge
+        let (title, artist, bundleID, pid) = (title, artist, bundleID, pid)
+        lock.unlock()
+        guard fresh else { return nil }
+        guard title != nil || artist != nil else { return MediaInfo() }
+        return MediaInfo(title: title, artist: artist, app: Self.appName(bundleID: bundleID, pid: pid))
+    }
+
+    private static func appName(bundleID: String?, pid: Int32?) -> String? {
+        if let bundleID, let url = NSWorkspace.shared.urlForApplication(withBundleIdentifier: bundleID) {
+            let name = FileManager.default.displayName(atPath: url.path)
+            return name.hasSuffix(".app") ? String(name.dropLast(4)) : name
+        }
+        return pid.flatMap { NSRunningApplication(processIdentifier: $0)?.localizedName }
     }
 
     func start() {
@@ -341,7 +366,7 @@ final class NowPlayingMonitor: @unchecked Sendable {
     private func consume(_ data: Data) {
         lock.lock()
         buffer.append(data)
-        var changed: Bool?
+        var changed = false
         while let nl = buffer.firstIndex(of: 0x0A) {
             let line = buffer.subdata(in: buffer.startIndex..<nl)
             buffer.removeSubrange(buffer.startIndex...nl)
@@ -350,10 +375,13 @@ final class NowPlayingMonitor: @unchecked Sendable {
             failures = 0
             lastUpdate = Date()
             if let p = obj["pid"] as? Int, p > 0 { pid = Int32(p) } else { pid = nil }
-            if state != playing { state = playing; changed = playing }
+            let new = (obj["title"] as? String, obj["artist"] as? String, obj["bundle"] as? String)
+            if state != playing || new != (title, artist, bundleID) { changed = true }
+            state = playing
+            (title, artist, bundleID) = new
         }
         lock.unlock()
-        if let changed { onChange?(changed) }
+        if changed { onChange?() }
     }
 }
 
@@ -763,9 +791,12 @@ final class Daemon: NSObject, CocoaMQTTDelegate, @unchecked Sendable {
         setbuf(stdout, nil)
         registerLockNotifications()
         useOwnThreadForAudioNotifications()
-        nowPlaying.onChange = { [weak self] _ in
+        nowPlaying.onChange = { [weak self] in
             guard let self else { return }
-            self.workQueue.async { self.publishMediaPlaybackStatus() }
+            self.workQueue.async {
+                self.publishMediaPlaybackStatus()
+                self.publishMediaInfo()
+            }
         }
         nowPlaying.start()
         currentMediaPlaying = { [weak self] in self?.combinedMediaPlaying() }
@@ -993,6 +1024,11 @@ final class Daemon: NSObject, CocoaMQTTDelegate, @unchecked Sendable {
         publishDisplayStatus()
         publishLockStatus()
         publishMediaPlaybackStatus(force: forceMedia)
+        publishMediaInfo()
+    }
+
+    private func publishMediaInfo() {
+        publishStatusTopic("media", (nowPlaying.media ?? MediaInfo()).payload)
     }
 
     private func publishVolumeStatus() {

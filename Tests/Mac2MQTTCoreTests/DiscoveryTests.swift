@@ -44,7 +44,7 @@ private func components(_ payload: String) throws -> [String: [String: Any]] {
 
     @Test func everyComponentHasPlatformAndUniqueID() throws {
         let all = try components(makeDiscovery().payload())
-        #expect(all.count == 23)
+        #expect(all.count == 26)
         #expect(all.values.allSatisfy { $0["platform"] is String && $0["name"] is String })
         #expect(Set(all.values.compactMap { $0["unique_id"] as? String }).count == all.count)
     }
@@ -73,6 +73,14 @@ private func components(_ payload: String) throws -> [String: [String: Any]] {
         #expect(german["volume"]?["name"] as? String == "Lautstärke")
         #expect(Set(german.values.compactMap { $0["name"] as? String }).count == german.count)
         for (key, entity) in german { #expect(entity["unique_id"] as? String == english[key]?["unique_id"] as? String) }
+    }
+
+    @Test func mediaInfoIsCompleteAndShortEnough() throws {
+        let info = try decode(MediaInfo(title: "  Lied \"1\"\n", artist: "", app: "Musik").payload)
+        #expect(info["title"] as? String == "Lied \"1\"")
+        #expect(info["artist"] is NSNull)
+        #expect(info["app"] as? String == "Musik")
+        #expect(MediaInfo(title: String(repeating: "👩‍👩‍👧", count: 200)).title?.unicodeScalars.count == 255)
     }
 
     @Test func languageFallsBackToEnglish() {
