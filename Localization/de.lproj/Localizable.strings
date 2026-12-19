@@ -30,6 +30,7 @@
 "Enable MQTT TLS" = "MQTT TLS aktivieren";
 "Announce this Mac to Home Assistant" = "Diesen Mac bei Home Assistant anmelden";
 "Home Assistant area" = "Bereich in Home Assistant";
+"Names in Home Assistant" = "Namen in Home Assistant";
 "optional, used when the device is first created" = "optional, gilt beim ersten Anlegen des Geräts";
 "Apps that may be started" = "Erlaubte Apps";
 "Add app" = "App hinzufügen";

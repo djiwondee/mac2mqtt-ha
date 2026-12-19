@@ -20,6 +20,8 @@ homeAssistant:
   discoveryPrefix: "homeassistant"
   # Optional: area suggested for the new device.
   # suggestedArea: "Office"
+  # Optional: language of the entity names, "en" or "de". Default: the language of this Mac.
+  # language: "en"
 
 # Only these apps can be started via MQTT (name, bundle ID or path of an .app).
 apps: []

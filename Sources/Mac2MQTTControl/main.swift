@@ -563,6 +563,16 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate, UNUser
     }
 }
 
+extension Language {
+    /// Jede Sprache in sich selbst benannt, wie in den Systemeinstellungen.
+    var displayName: String {
+        switch self {
+        case .english: "English"
+        case .german: "Deutsch"
+        }
+    }
+}
+
 final class SettingsViewController: NSViewController {
     private var config: AppConfig
     private let onSave: (AppConfig) -> Void
@@ -580,6 +590,7 @@ final class SettingsViewController: NSViewController {
     private let mediaInterval = NSTextField()
     private let discovery = NSButton(checkboxWithTitle: String(localized: "Announce this Mac to Home Assistant"), target: nil, action: nil)
     private let area = NSTextField()
+    private let language = NSPopUpButton()
     private let apps = AppListView()
 
     init(config: AppConfig, onSave: @escaping (AppConfig) -> Void) {
@@ -609,8 +620,10 @@ final class SettingsViewController: NSViewController {
             [label(String(localized: "Display interval (s)")), displayInterval],
             [label(String(localized: "Media interval (s)")), mediaInterval],
             [label(String(localized: "Home Assistant area")), area],
+            [label(String(localized: "Names in Home Assistant")), language],
             [label(String(localized: "Apps that may be started")), apps]
         ])
+        language.addItems(withTitles: Language.allCases.map(\.displayName))
         area.placeholderString = String(localized: "optional, used when the device is first created")
         grid.translatesAutoresizingMaskIntoConstraints = false
         grid.rowSpacing = 10
@@ -673,6 +686,7 @@ final class SettingsViewController: NSViewController {
         mqttTls.state = config.mqtt.useTLS ? .on : .off
         discovery.state = config.discoveryEnabled ? .on : .off
         area.stringValue = config.homeAssistant?.suggestedArea ?? ""
+        language.selectItem(at: Language.allCases.firstIndex(of: config.language) ?? 0)
         apps.apps = config.allowedApps
     }
 
@@ -696,6 +710,8 @@ final class SettingsViewController: NSViewController {
         homeAssistant.discovery = discovery.state == .on
         let areaName = area.stringValue.trimmingCharacters(in: .whitespacesAndNewlines)
         homeAssistant.suggestedArea = areaName.isEmpty ? nil : areaName
+        // Immer festhalten: Die Namen sollen sich nicht ändern, nur weil der Mac später eine andere Sprache hat.
+        homeAssistant.language = Language.allCases[language.indexOfSelectedItem].rawValue
         config.homeAssistant = homeAssistant
         config.apps = apps.apps
         onSave(config)

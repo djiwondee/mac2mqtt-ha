@@ -3,10 +3,10 @@ import Testing
 @testable import Mac2MQTTCore
 
 private func makeDiscovery(hasBattery: Bool = true, apps: [String] = ["Safari"], screenSavers: [String] = ["Fliqlo"],
-                           id: String = "abc123", area: String? = "Büro") -> Discovery {
+                           id: String = "abc123", area: String? = "Büro", language: Language = .english) -> Discovery {
     Discovery(device: .init(id: id, name: "my-macbook", model: "Mac14,2", osVersion: "15.8", suggestedArea: area),
               baseTopic: "mac2mqtt/my-macbook", prefix: "homeassistant", version: "1.0",
-              hasBattery: hasBattery, apps: apps, screenSavers: screenSavers)
+              hasBattery: hasBattery, apps: apps, screenSavers: screenSavers, language: language)
 }
 
 private func decode(_ payload: String) throws -> [String: Any] {
@@ -64,6 +64,23 @@ private func components(_ payload: String) throws -> [String: [String: Any]] {
         let removing = try components(discovery.payload(removingAbsent: true))
         #expect(removing["battery"] as? [String: String] == ["platform": "sensor"])
         #expect(removing["app"] as? [String: String] == ["platform": "select"])
+    }
+
+    @Test func namesFollowTheLanguage() throws {
+        let english = try components(makeDiscovery().payload()), german = try components(makeDiscovery(language: .german).payload())
+        #expect(Set(german.keys) == Set(Language.germanNames.keys))
+        #expect(english["volume"]?["name"] as? String == "Volume")
+        #expect(german["volume"]?["name"] as? String == "Lautstärke")
+        #expect(Set(german.values.compactMap { $0["name"] as? String }).count == german.count)
+        for (key, entity) in german { #expect(entity["unique_id"] as? String == english[key]?["unique_id"] as? String) }
+    }
+
+    @Test func languageFallsBackToEnglish() {
+        #expect(Language.preferred(from: ["de-DE", "en-US"]) == .german)
+        #expect(Language.preferred(from: ["fr-FR", "de-DE"]) == .english)
+        #expect(Language.preferred(from: []) == .english)
+        #expect(Language(identifier: "DE") == .german)
+        #expect(Language(identifier: "den") == nil)
     }
 
     @Test func textFieldsMatchTheirState() throws {

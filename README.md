@@ -97,6 +97,7 @@ homeAssistant:
   discovery: true
   discoveryPrefix: "homeassistant"
   suggestedArea: "Office"   # optional
+  language: "en"            # optional, "en" or "de"; default: the language of the Mac
 
 apps:                       # only these can be started via MQTT
   - "Safari"

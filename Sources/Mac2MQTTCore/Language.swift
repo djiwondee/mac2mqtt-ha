@@ -1,0 +1,47 @@
+import Foundation
+
+/// Sprache der Namen in Home Assistant. MQTT-Discovery kennt keine Übersetzungen, der Dienst
+/// schickt die Namen deshalb fertig übersetzt mit.
+public enum Language: String, CaseIterable, Sendable {
+    case english = "en"
+    case german = "de"
+
+    /// Nimmt auch Angaben wie „de-DE“; nil bei nicht unterstützten Sprachen.
+    public init?(identifier: String) {
+        self.init(rawValue: String(identifier.lowercased().prefix { $0.isLetter }))
+    }
+
+    /// Erste Sprache des Macs, sonst Englisch.
+    public static func preferred(from identifiers: [String] = Locale.preferredLanguages) -> Language {
+        identifiers.first.flatMap(Language.init(identifier:)) ?? .english
+    }
+}
+
+extension Language {
+    /// Deutsche Namen der Entitäten; die englischen stehen in `Discovery`.
+    static let germanNames = [
+        "alive": "Erreichbar",
+        "display": "Display",
+        "locked": "Gesperrt",
+        "media_playing": "Medien spielen",
+        "display_changed_at": "Letzte Display-Änderung",
+        "battery": "Batterie",
+        "power_source": "Stromquelle",
+        "volume": "Lautstärke",
+        "mute": "Stumm",
+        "display_power": "Display-Schalter",
+        "media_playback": "Medienwiedergabe",
+        "play_pause": "Wiedergabe/Pause",
+        "sleep": "Ruhezustand",
+        "display_sleep": "Display ausschalten",
+        "display_wake": "Display einschalten",
+        "start_screensaver": "Bildschirmschoner starten",
+        "shutdown": "Herunterfahren",
+        "app": "App",
+        "screensaver": "Bildschirmschoner",
+        "notification_text": "Mitteilung eingeben",
+        "say_text": "Sprachtext eingeben",
+        "notification": "Mitteilung",
+        "say": "Sprachausgabe"
+    ]
+}

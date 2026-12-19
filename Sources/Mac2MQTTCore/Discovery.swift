@@ -26,9 +26,10 @@ public struct Discovery {
     public let hasBattery: Bool
     public let apps: [String]
     public let screenSavers: [String]
+    public let language: Language
 
     public init(device: Device, baseTopic: String, prefix: String, version: String,
-                hasBattery: Bool, apps: [String], screenSavers: [String]) {
+                hasBattery: Bool, apps: [String], screenSavers: [String], language: Language) {
         self.device = device
         self.baseTopic = baseTopic
         self.prefix = prefix
@@ -36,6 +37,7 @@ public struct Discovery {
         self.hasBattery = hasBattery
         self.apps = apps
         self.screenSavers = screenSavers
+        self.language = language
     }
 
     /// Home Assistant erlaubt in der Kennung nur [a-zA-Z0-9_-].
@@ -86,7 +88,7 @@ public struct Discovery {
             var entity = options
             entity["platform"] = platform
             entity["unique_id"] = "\(objectID)_\(key)"
-            entity["name"] = name
+            entity["name"] = language == .german ? Language.germanNames[key] ?? name : name
             if let icon { entity["icon"] = icon }
             // „Alive“ ist selbst das Verfügbarkeits-Topic und soll „aus“ statt „nicht verfügbar“ zeigen.
             if key != "alive" {

@@ -45,11 +45,14 @@ public struct AppConfig: Codable, Equatable, Sendable {
         public var discovery: Bool?
         public var discoveryPrefix: String?
         public var suggestedArea: String?
+        /// „de“ oder „en“; ohne Angabe gilt die Sprache des Macs.
+        public var language: String?
 
-        public init(discovery: Bool? = nil, discoveryPrefix: String? = nil, suggestedArea: String? = nil) {
+        public init(discovery: Bool? = nil, discoveryPrefix: String? = nil, suggestedArea: String? = nil, language: String? = nil) {
             self.discovery = discovery
             self.discoveryPrefix = discoveryPrefix
             self.suggestedArea = suggestedArea
+            self.language = language
         }
     }
 
@@ -76,6 +79,10 @@ public struct AppConfig: Codable, Equatable, Sendable {
     public var discoveryPrefix: String {
         let prefix = homeAssistant?.discoveryPrefix ?? ""
         return prefix.isEmpty ? "homeassistant" : prefix
+    }
+
+    public var language: Language {
+        homeAssistant?.language.flatMap(Language.init(identifier:)) ?? .preferred()
     }
 
     /// Ohne Leereinträge und Doppelte; die Reihenfolge bleibt.

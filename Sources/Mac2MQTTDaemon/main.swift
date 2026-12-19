@@ -954,7 +954,7 @@ final class Daemon: NSObject, CocoaMQTTDelegate, @unchecked Sendable {
                           suggestedArea: config.homeAssistant?.suggestedArea),
             baseTopic: baseTopic, prefix: config.discoveryPrefix, version: daemonVersion,
             hasBattery: batteryStatus() != nil, apps: config.allowedApps,
-            screenSavers: installedScreenSavers().map(\.name))
+            screenSavers: installedScreenSavers().map(\.name), language: config.language)
         do {
             // Einmal pro Start: Entitäten entfernen lassen, die es nicht mehr gibt (z. B. App-Liste geleert).
             if !removedAbsentEntities, !discovery.absentComponents.isEmpty {
