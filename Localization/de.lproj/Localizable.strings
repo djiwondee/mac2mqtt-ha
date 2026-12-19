@@ -32,7 +32,11 @@
 "Home Assistant area" = "Bereich in Home Assistant";
 "optional, used when the device is first created" = "optional, gilt beim ersten Anlegen des Geräts";
 "Apps that may be started" = "Erlaubte Apps";
-"Choose App …" = "App auswählen …";
+"Add app" = "App hinzufügen";
+"Add" = "Hinzufügen";
+"Remove selected apps" = "Ausgewählte Apps entfernen";
+"Move up" = "Nach oben";
+"Move down" = "Nach unten";
 "Cancel" = "Abbrechen";
 "Save" = "Speichern";
 "Saved" = "Gespeichert";

@@ -2,7 +2,6 @@ import AppKit
 import Foundation
 import Mac2MQTTCore
 import Mac2MQTTKeychain
-import UniformTypeIdentifiers
 import Yams
 
 enum Paths {
@@ -624,7 +623,7 @@ final class SettingsViewController: NSViewController {
     private let mediaInterval = NSTextField()
     private let discovery = NSButton(checkboxWithTitle: String(localized: "Announce this Mac to Home Assistant"), target: nil, action: nil)
     private let area = NSTextField()
-    private let apps = NSTextView()
+    private let apps = AppListView()
 
     init(config: AppConfig, onSave: @escaping (AppConfig) -> Void) {
         self.config = config
@@ -653,7 +652,7 @@ final class SettingsViewController: NSViewController {
             [label(String(localized: "Display interval (s)")), displayInterval],
             [label(String(localized: "Media interval (s)")), mediaInterval],
             [label(String(localized: "Home Assistant area")), area],
-            [label(String(localized: "Apps that may be started")), appList()]
+            [label(String(localized: "Apps that may be started")), apps]
         ])
         area.placeholderString = String(localized: "optional, used when the device is first created")
         grid.translatesAutoresizingMaskIntoConstraints = false
@@ -697,41 +696,6 @@ final class SettingsViewController: NSViewController {
         fillValues()
     }
 
-    /// Textfeld mit einer App pro Zeile und Knopf zum Auswählen.
-    private func appList() -> NSView {
-        apps.isRichText = false
-        apps.font = .systemFont(ofSize: 12)
-        apps.autoresizingMask = [.width]
-        apps.isAutomaticSpellingCorrectionEnabled = false
-        apps.isAutomaticTextReplacementEnabled = false
-        let scroll = NSScrollView()
-        scroll.borderType = .bezelBorder
-        scroll.hasVerticalScroller = true
-        scroll.documentView = apps
-        let choose = NSButton(title: String(localized: "Choose App …"), target: self, action: #selector(chooseApp))
-        let stack = NSStackView(views: [scroll, choose])
-        stack.orientation = .vertical
-        stack.alignment = .leading
-        stack.spacing = 6
-        scroll.heightAnchor.constraint(equalToConstant: 70).isActive = true
-        scroll.widthAnchor.constraint(equalTo: stack.widthAnchor).isActive = true
-        return stack
-    }
-
-    private var appEntries: [String] {
-        apps.string.split(whereSeparator: \.isNewline).map { $0.trimmingCharacters(in: .whitespaces) }.filter { !$0.isEmpty }
-    }
-
-    @objc private func chooseApp() {
-        let panel = NSOpenPanel()
-        panel.directoryURL = URL(fileURLWithPath: "/Applications")
-        panel.allowedContentTypes = [.application]
-        panel.allowsMultipleSelection = true
-        guard panel.runModal() == .OK else { return }
-        let names = panel.urls.map { $0.deletingPathExtension().lastPathComponent }
-        apps.string = (appEntries + names.filter { !appEntries.contains($0) }).joined(separator: "\n")
-    }
-
     private func label(_ text: String) -> NSTextField {
         let l = NSTextField(labelWithString: text)
         l.font = .systemFont(ofSize: 12)
@@ -752,7 +716,7 @@ final class SettingsViewController: NSViewController {
         mqttTls.state = config.mqtt.useTLS ? .on : .off
         discovery.state = config.discoveryEnabled ? .on : .off
         area.stringValue = config.homeAssistant?.suggestedArea ?? ""
-        apps.string = config.allowedApps.joined(separator: "\n")
+        apps.apps = config.allowedApps
     }
 
     @objc private func cancelTapped() {
@@ -776,7 +740,7 @@ final class SettingsViewController: NSViewController {
         let areaName = area.stringValue.trimmingCharacters(in: .whitespacesAndNewlines)
         homeAssistant.suggestedArea = areaName.isEmpty ? nil : areaName
         config.homeAssistant = homeAssistant
-        config.apps = appEntries
+        config.apps = apps.apps
         onSave(config)
     }
 }
