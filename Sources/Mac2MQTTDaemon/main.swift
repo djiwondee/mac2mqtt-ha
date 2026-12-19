@@ -3,41 +3,19 @@ import AudioToolbox
 import CocoaMQTT
 import CoreAudio
 import CoreGraphics
+import CryptoKit
 import Darwin
 import Foundation
 import IOKit
 import IOKit.ps
 import IOKit.pwr_mgt
+import Mac2MQTTCore
 import Mac2MQTTKeychain
 import Network
 import Yams
 
-struct AppConfig: Decodable {
-    struct MQTT: Decodable {
-        let host: String
-        let port: Int
-        let username: String?
-        let password: String?
-        let useTLS: Bool
-        let keepAliveSeconds: UInt16
-    }
-
-    struct Topics: Decodable {
-        let base: String
-    }
-
-    struct Intervals: Decodable {
-        let volumeSeconds: TimeInterval
-        let batterySeconds: TimeInterval
-        let displaySeconds: TimeInterval?
-        let mediaSeconds: TimeInterval?
-    }
-
-    let computerName: String
-    let mqtt: MQTT
-    let topics: Topics
-    let intervals: Intervals
-}
+/// Muss zur Datei VERSION passen; run-tests.sh prüft das.
+let daemonVersion = "0.14"
 
 /// Ordner für Dienst, Now-Playing-Helfer, Config und Sperrdatei.
 let supportDir = "\(NSHomeDirectory())/Library/Application Support/Mac2MQTT"
@@ -68,7 +46,7 @@ func logMessage(_ message: String, _ level: LogLevel = .notice) {
 }
 
 @discardableResult
-func runProcess(_ launchPath: String, _ args: [String]) throws -> String {
+func runProcess(_ launchPath: String, _ args: [String], input: String? = nil) throws -> String {
     let process = Process()
     process.executableURL = URL(fileURLWithPath: launchPath)
     process.arguments = args
@@ -77,8 +55,14 @@ func runProcess(_ launchPath: String, _ args: [String]) throws -> String {
     let errPipe = Pipe()
     process.standardOutput = outPipe
     process.standardError = errPipe
+    let inPipe = input.map { _ in Pipe() }
+    if let inPipe { process.standardInput = inPipe }
 
     try process.run()
+    if let input, let inPipe {
+        try? inPipe.fileHandleForWriting.write(contentsOf: Data(input.utf8))
+        try? inPipe.fileHandleForWriting.close()
+    }
     process.waitUntilExit()
 
     let outData = outPipe.fileHandleForReading.readDataToEndOfFile()
@@ -87,7 +71,7 @@ func runProcess(_ launchPath: String, _ args: [String]) throws -> String {
     let err = String(data: errData, encoding: .utf8)?.trimmingCharacters(in: .whitespacesAndNewlines) ?? ""
 
     guard process.terminationStatus == 0 else {
-        throw ShellError.failed("Command failed: \(launchPath) \(args.joined(separator: " ")); \(err)")
+        throw ShellError.failed("\(launchPath) failed: \(err)")
     }
     return output
 }
@@ -149,21 +133,12 @@ func setMuted(_ value: Bool) throws {
     throw NSError(domain: "mac2mqtt", code: 1, userInfo: [NSLocalizedDescriptionKey: "mute=\(value) was not applied"])
 }
 
-enum MediaPlaybackCommand {
-    case play
-    case pause
-    case toggle
-}
-
 extension MediaPlaybackCommand {
     var mediaRemoteValue: Int32 {
         switch self {
-        case .play:
-            return 0
-        case .pause:
-            return 1
-        case .toggle:
-            return 2
+        case .play: 0
+        case .pause: 1
+        case .toggle: 2
         }
     }
 }
@@ -382,19 +357,6 @@ final class NowPlayingMonitor: @unchecked Sendable {
     }
 }
 
-func parseMediaPlaybackCommand(_ payload: String) -> MediaPlaybackCommand? {
-    switch payload.trimmingCharacters(in: .whitespacesAndNewlines).lowercased() {
-    case "play", "on", "true":
-        return .play
-    case "pause", "off", "false":
-        return .pause
-    case "toggle", "playpause", "play_pause":
-        return .toggle
-    default:
-        return nil
-    }
-}
-
 /// Ladestand und Stromquelle; nil auf Macs ohne eingebauten Akku.
 func batteryStatus() -> (percent: Int, powerSource: String)? {
     let info = IOPSCopyPowerSourcesInfo().takeRetainedValue()
@@ -424,7 +386,8 @@ func sleepMac() throws {
 }
 
 func shutdownMac() throws {
-    _ = try runProcess("/sbin/shutdown", ["-h", "now"])
+    // /sbin/shutdown verlangt Root-Rechte. So fährt macOS regulär herunter, Apps dürfen noch nachfragen.
+    _ = try runProcess("/usr/bin/osascript", ["-e", "tell application \"System Events\" to shut down"])
 }
 
 func displaySleep() throws {
@@ -464,15 +427,6 @@ func installedScreenSavers() -> [InstalledScreenSaver] {
     .sorted { $0.name.localizedCaseInsensitiveCompare($1.name) == .orderedAscending }
 }
 
-func screenSaver(for value: String) -> InstalledScreenSaver? {
-    let trimmed = value.trimmingCharacters(in: .whitespacesAndNewlines)
-    guard !trimmed.isEmpty else { return nil }
-
-    return installedScreenSavers().first {
-        $0.path == trimmed || $0.name.caseInsensitiveCompare(trimmed) == .orderedSame
-    }
-}
-
 func setScreenSaver(_ saver: InstalledScreenSaver) throws {
     _ = try runProcess("/usr/bin/defaults", [
         "-currentHost", "write", "com.apple.screensaver", "moduleDict",
@@ -495,7 +449,8 @@ func appleScriptQuoted(_ value: String) -> String {
 
 func speak(_ text: String) throws {
     guard !text.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty else { return }
-    _ = try runProcess("/usr/bin/say", [text])
+    // Über stdin: Als Argument würde ein Text mit „-“ am Anfang als Option gelesen.
+    _ = try runProcess("/usr/bin/say", ["-f", "-"], input: text)
 }
 
 /// Liefert den aktuellen Wiedergabe-Zustand (vom Daemon gesetzt: Now-Playing-Helfer, sonst Fallback).
@@ -568,27 +523,11 @@ func speakWithMediaPauseAndMuteRestore(_ text: String) throws {
     }
 }
 
-func notificationParts(from payload: String) -> (title: String, message: String) {
-    let fallbackTitle = "Mac2MQTT"
-    let trimmed = payload.trimmingCharacters(in: .whitespacesAndNewlines)
-    guard let data = trimmed.data(using: .utf8),
-          let object = try? JSONSerialization.jsonObject(with: data) as? [String: Any] else {
-        return (fallbackTitle, payload)
-    }
-
-    let title = object["title"] as? String ?? fallbackTitle
-    let message = object["message"] as? String ?? object["body"] as? String ?? ""
-    return (title, message)
-}
-
-func showNotification(_ payload: String) throws {
-    let parts = notificationParts(from: payload)
-    guard !parts.message.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty else { return }
-
+func showNotification(title: String, message: String) throws {
     let script = """
     tell application "System Events"
         activate
-        display dialog \(appleScriptQuoted(parts.message)) with title \(appleScriptQuoted(parts.title)) buttons {"OK"} default button "OK"
+        display dialog \(appleScriptQuoted(message)) with title \(appleScriptQuoted(title)) buttons {"OK"} default button "OK"
     end tell
     """
     _ = try runProcess("/usr/bin/osascript", ["-e", script])
@@ -627,28 +566,15 @@ struct AppLaunchRequest {
     let bundleID: String?
 }
 
-func appLaunchRequest(from payload: String) -> AppLaunchRequest? {
-    let trimmed = payload.trimmingCharacters(in: .whitespacesAndNewlines)
-    guard !trimmed.isEmpty else { return nil }
-
-    if let data = trimmed.data(using: .utf8),
-       let object = try? JSONSerialization.jsonObject(with: data) as? [String: Any] {
-        return AppLaunchRequest(
-            name: object["name"] as? String,
-            path: object["path"] as? String,
-            bundleID: object["bundleId"] as? String ?? object["bundleID"] as? String
-        )
+/// Eintrag aus der App-Liste der Konfiguration: Pfad, Bundle-ID oder Name.
+func appLaunchRequest(from entry: String) -> AppLaunchRequest {
+    if entry.hasPrefix("/") {
+        return AppLaunchRequest(name: nil, path: entry, bundleID: nil)
     }
-
-    if trimmed.hasPrefix("/") {
-        return AppLaunchRequest(name: nil, path: trimmed, bundleID: nil)
+    if entry.contains(".") && !entry.contains(" ") {
+        return AppLaunchRequest(name: nil, path: nil, bundleID: entry)
     }
-
-    if trimmed.contains(".") && !trimmed.contains(" ") {
-        return AppLaunchRequest(name: nil, path: nil, bundleID: trimmed)
-    }
-
-    return AppLaunchRequest(name: trimmed, path: nil, bundleID: nil)
+    return AppLaunchRequest(name: entry, path: nil, bundleID: nil)
 }
 
 func activateRunningApp(_ request: AppLaunchRequest) -> Bool {
@@ -672,26 +598,40 @@ func activateRunningApp(_ request: AppLaunchRequest) -> Bool {
     return runningApp.activate(options: [.activateAllWindows])
 }
 
-func launchOrActivateApp(_ payload: String) throws {
-    guard let request = appLaunchRequest(from: payload) else { return }
-    if activateRunningApp(request) {
-        return
-    }
+func launchOrActivateApp(_ entry: String) throws {
+    let request = appLaunchRequest(from: entry)
+    if activateRunningApp(request) { return }
 
     if let path = request.path {
+        // „open“ würde sonst auch Skripte und Dokumente ausführen bzw. öffnen.
+        guard path.hasSuffix(".app") else { throw ShellError.failed("\(path) is not an app") }
         _ = try runProcess("/usr/bin/open", [path])
-        return
-    }
-
-    if let bundleID = request.bundleID,
-       let url = NSWorkspace.shared.urlForApplication(withBundleIdentifier: bundleID) {
+    } else if let bundleID = request.bundleID {
+        guard let url = NSWorkspace.shared.urlForApplication(withBundleIdentifier: bundleID) else {
+            throw ShellError.failed("\(bundleID) is not installed")
+        }
         _ = try runProcess("/usr/bin/open", [url.path])
-        return
-    }
-
-    if let name = request.name {
+    } else if let name = request.name {
         _ = try runProcess("/usr/bin/open", ["-a", name])
     }
+}
+
+/// Feste Kennung dieses Macs, die einen neuen Rechnernamen übersteht. Als Hash, damit die
+/// Hardware-ID selbst nicht auf dem Broker landet.
+func deviceID(fallback: String) -> String {
+    let service = IOServiceGetMatchingService(kIOMainPortDefault, IOServiceMatching("IOPlatformExpertDevice"))
+    defer { if service != 0 { IOObjectRelease(service) } }
+    let uuid = service == 0 ? nil : IORegistryEntryCreateCFProperty(service, kIOPlatformUUIDKey as CFString,
+                                                                    kCFAllocatorDefault, 0)?.takeRetainedValue() as? String
+    return SHA256.hash(data: Data((uuid ?? fallback).utf8)).prefix(6).map { String(format: "%02x", $0) }.joined()
+}
+
+func hardwareModel() -> String {
+    var size = 0
+    guard sysctlbyname("hw.model", nil, &size, nil, 0) == 0, size > 0 else { return "Mac" }
+    var buffer = [UInt8](repeating: 0, count: size)
+    guard sysctlbyname("hw.model", &buffer, &size, nil, 0) == 0 else { return "Mac" }
+    return String(decoding: buffer.prefix { $0 != 0 }, as: UTF8.self)
 }
 
 func isDisplayOn() -> Bool {
@@ -743,6 +683,7 @@ final class Daemon: NSObject, CocoaMQTTDelegate, @unchecked Sendable {
     private var volumeTimer: DispatchSourceTimer?
     private var batteryTimer: DispatchSourceTimer?
     private var displayTimer: DispatchSourceTimer?
+    private var aliveTimer: DispatchSourceTimer?
     private var mediaTimer: DispatchSourceTimer?
     private var lastMediaPlayingState: Bool?
     private var mediaOverrideUntil: Date?
@@ -750,9 +691,19 @@ final class Daemon: NSObject, CocoaMQTTDelegate, @unchecked Sendable {
     private var lastDisplayState: Bool?
     private var lastDisplayChangedAt = Date()
     private var clearedBatteryStatus = false
-    private static let repeatInterval: TimeInterval = 59   // knapp unter 60, damit Minuten-Timer nicht aussetzen
-    private var lastPublished: [String: (value: String, time: Date)] = [:]
-    private var clearedRemovedStatusTopics = false
+    private static let aliveInterval: TimeInterval = 60
+    private var lastPublished: [String: String] = [:]
+    private var removedAbsentEntities = false
+    private let deviceIdentifier: String
+
+    /// Bei „Offline“ (Ruhezustand, Beenden) wartet der Dienst kurz auf die Bestätigung des Brokers.
+    private static let offlineTimeout: TimeInterval = 2
+    private var offlineMessageID: UInt16?
+    private var offlineCompletion: (() -> Void)?
+    private var asleep = false
+    private var powerPort: io_connect_t = 0
+    private var powerNotifier: io_object_t = 0
+    private var signalSources: [DispatchSourceSignal] = []
 
     // Verbindungsüberwachung. Alles hier läuft auf der Main-Queue, wie auch die MQTT-Rückrufe.
     private static let connectTimeout: TimeInterval = 15
@@ -766,12 +717,11 @@ final class Daemon: NSObject, CocoaMQTTDelegate, @unchecked Sendable {
     private var reconnectTimer: DispatchWorkItem?
     private var responseTimer: DispatchWorkItem?
 
-    private var baseTopic: String {
-        "\(config.topics.base)/\(config.computerName)"
-    }
+    private var baseTopic: String { config.baseTopic }
 
     init(config: AppConfig, password: String?) {
         self.config = config
+        self.deviceIdentifier = deviceID(fallback: config.computerName)
         self.mqtt = CocoaMQTT(clientID: "mac2mqttd-\(config.computerName)-\(UUID().uuidString.prefix(8))",
                               host: config.mqtt.host,
                               port: UInt16(config.mqtt.port))
@@ -792,7 +742,7 @@ final class Daemon: NSObject, CocoaMQTTDelegate, @unchecked Sendable {
         mqtt.delegate = self
         mqtt.willMessage = CocoaMQTTMessage(topic: "\(baseTopic)/status/alive",
                                             string: "false",
-                                            qos: .qos0,
+                                            qos: .qos1,
                                             retained: true)
     }
 
@@ -807,15 +757,103 @@ final class Daemon: NSObject, CocoaMQTTDelegate, @unchecked Sendable {
         nowPlaying.start()
         currentMediaPlaying = { [weak self] in self?.combinedMediaPlaying() }
         currentNowPlayingPID = { [weak self] in self?.nowPlaying.nowPlayingPID }
-        logMessage("Starting mac2mqttd ...")
+        logMessage("Starting mac2mqttd \(daemonVersion) ...")
+        registerPowerNotifications()
+        registerSignals()
         connect()
         pathMonitor.pathUpdateHandler = { [weak self] path in self?.networkPathUpdated(path) }
         pathMonitor.start(queue: .main)
     }
 
+    /// SIGTERM kommt von launchd, wenn der Dienst gestoppt wird oder der Mac herunterfährt.
+    private func registerSignals() {
+        for number in [SIGTERM, SIGINT] {
+            signal(number, SIG_IGN)
+            let source = DispatchSource.makeSignalSource(signal: number, queue: .main)
+            source.setEventHandler { [weak self] in
+                logMessage("Stopping mac2mqttd")
+                guard let self else { exit(0) }
+                self.goOffline { exit(0) }
+            }
+            source.resume()
+            signalSources.append(source)
+        }
+    }
+
+    private func registerPowerNotifications() {
+        var port: IONotificationPortRef?
+        let context = Unmanaged.passUnretained(self).toOpaque()   // der Dienst lebt bis zum Prozessende
+        powerPort = IORegisterForSystemPower(context, &port, { context, _, type, argument in
+            guard let context else { return }
+            Unmanaged<Daemon>.fromOpaque(context).takeUnretainedValue().systemPowerChanged(type, Int(bitPattern: argument))
+        }, &powerNotifier)
+        guard powerPort != 0, let port else {
+            logMessage("Sleep notifications could not be set up", .warning)
+            return
+        }
+        IONotificationPortSetDispatchQueue(port, .main)
+    }
+
+    /// Werte aus IOKit/IOMessage.h; die Makros sind in Swift nicht verfügbar.
+    private func systemPowerChanged(_ type: UInt32, _ argument: Int) {
+        switch type {
+        case 0xe000_0270:   // kIOMessageCanSystemSleep
+            IOAllowPowerChange(powerPort, argument)
+        case 0xe000_0280:   // kIOMessageSystemWillSleep: macOS wartet bis zur Freigabe (höchstens 30 s)
+            logMessage("Going to sleep")
+            asleep = true
+            goOffline { [weak self] in
+                guard let self else { return }
+                IOAllowPowerChange(self.powerPort, argument)
+            }
+        case 0xe000_0300:   // kIOMessageSystemHasPoweredOn
+            guard asleep else { return }
+            logMessage("Woke up")
+            asleep = false
+            reconnectDelay = 1
+            connect()
+        default:
+            break
+        }
+    }
+
+    /// Meldet sich sauber ab. Nach einem regulären Trennen sendet der Broker keinen Last Will.
+    private func goOffline(then completion: @escaping () -> Void) {
+        reconnectTimer?.cancel()
+        reconnectTimer = nil
+        guard offlineCompletion == nil else { return }
+        guard connectionActive, mqtt.connState == .connected else {
+            if connectionActive { mqtt.disconnect() }
+            completion()
+            return
+        }
+        offlineCompletion = completion
+        // Erst laufende Meldungen abschließen, damit danach kein „true“ mehr folgt.
+        workQueue.async { [weak self] in
+            self?.cancelPolling()
+            DispatchQueue.main.async { self?.sendOffline() }
+        }
+        DispatchQueue.main.asyncAfter(deadline: .now() + Self.offlineTimeout) { [weak self] in self?.finishOffline() }
+    }
+
+    private func sendOffline() {
+        guard offlineCompletion != nil else { return }
+        let id = mqtt.publish("\(baseTopic)/status/alive", withString: "false", qos: .qos1, retained: true)
+        if id > 0 { offlineMessageID = UInt16(id) } else { finishOffline() }
+    }
+
+    private func finishOffline() {
+        guard let completion = offlineCompletion else { return }
+        offlineCompletion = nil
+        offlineMessageID = nil
+        mqtt.disconnect()
+        completion()
+    }
+
     private func connect() {
         reconnectTimer?.cancel()
         reconnectTimer = nil
+        guard !asleep, !connectionActive else { return }
         guard mqtt.connect(timeout: Self.connectTimeout) else {
             logMessage("MQTT connect could not be started", .error)
             scheduleReconnect()
@@ -827,6 +865,7 @@ final class Daemon: NSObject, CocoaMQTTDelegate, @unchecked Sendable {
     }
 
     private func scheduleReconnect() {
+        guard !asleep else { return }
         let timer = DispatchWorkItem { [weak self] in self?.connect() }
         reconnectTimer?.cancel()
         reconnectTimer = timer
@@ -882,17 +921,53 @@ final class Daemon: NSObject, CocoaMQTTDelegate, @unchecked Sendable {
         DistributedNotificationCenter.default().removeObserver(self)
     }
 
-    /// Sendet alles, auch Unverändertes: nach dem Verbinden und nach jedem Befehl.
-    private func publishStatus() {
+    private func publishDiscovery() {
+        guard config.discoveryEnabled else { return }
+        let version = ProcessInfo.processInfo.operatingSystemVersion
+        let discovery = Discovery(
+            device: .init(id: deviceIdentifier, name: config.computerName, model: hardwareModel(),
+                          osVersion: "\(version.majorVersion).\(version.minorVersion)" + (version.patchVersion > 0 ? ".\(version.patchVersion)" : ""),
+                          suggestedArea: config.homeAssistant?.suggestedArea),
+            baseTopic: baseTopic, prefix: config.discoveryPrefix, version: daemonVersion,
+            hasBattery: batteryStatus() != nil, apps: config.allowedApps,
+            screenSavers: installedScreenSavers().map(\.name))
+        do {
+            // Einmal pro Start: Entitäten entfernen lassen, die es nicht mehr gibt (z. B. App-Liste geleert).
+            if !removedAbsentEntities, !discovery.absentComponents.isEmpty {
+                mqtt.publish(discovery.topic, withString: try discovery.payload(removingAbsent: true), qos: .qos1, retained: true)
+            }
+            removedAbsentEntities = true
+            mqtt.publish(discovery.topic, withString: try discovery.payload(), qos: .qos1, retained: true)
+            logMessage("Discovery published to \(discovery.topic)")
+        } catch {
+            logMessage("Discovery could not be created: \(error)", .error)
+        }
+    }
+
+    /// Nach dem Verbinden alles senden: Änderungen während einer toten Verbindung sind nie angekommen.
+    private func publishEverything() {
         lastPublished.removeAll()
-        publishStatusTopic("alive", "true")
+        publishDiscovery()
+        publishAlive()
+        publishStatus(forceMedia: true)
+        // Reste einer Auswahl, falls der Dienst vor dem Zurücksetzen beendet wurde.
+        if !config.allowedApps.isEmpty { publishStatusTopic("app", "None") }
+        if !installedScreenSavers().isEmpty { publishStatusTopic("screensaver", "None") }
+    }
+
+    /// Wird regelmäßig wiederholt: Nach einem Neustart des Dienstes kann der Broker die alte
+    /// Verbindung erst später als tot erkennen und „alive“ dann auf false setzen.
+    private func publishAlive() {
+        mqtt.publish("\(baseTopic)/status/alive", withString: "true", qos: .qos0, retained: true)
+    }
+
+    /// Sendet, was sich geändert hat.
+    private func publishStatus(forceMedia: Bool = false) {
         publishVolumeStatus()
-        clearRemovedStatusTopics()
         publishBatteryStatus()
         publishDisplayStatus()
         publishLockStatus()
-        // Immer senden: Änderungen während einer toten Verbindung sind nie angekommen.
-        publishMediaPlaybackStatus(force: true)
+        publishMediaPlaybackStatus(force: forceMedia)
     }
 
     private func publishVolumeStatus() {
@@ -900,25 +975,16 @@ final class Daemon: NSObject, CocoaMQTTDelegate, @unchecked Sendable {
         publishStatusTopic("mute", String(isMuted()))
     }
 
-    /// Änderungen sofort, unveränderte Werte höchstens einmal pro Minute. Nur auf der workQueue aufrufen.
+    /// Sendet nur Änderungen; die Werte sind retained. Nur auf der workQueue aufrufen.
     private func publishStatusTopic(_ suffix: String, _ value: String) {
-        let now = Date()
-        if let last = lastPublished[suffix], last.value == value,
-           (0..<Self.repeatInterval).contains(now.timeIntervalSince(last.time)) { return }
-        lastPublished[suffix] = (value, now)
+        guard lastPublished[suffix] != value else { return }
+        lastPublished[suffix] = value
         mqtt.publish("\(baseTopic)/status/\(suffix)", withString: value, qos: .qos0, retained: true)
     }
 
     private func clearRetainedStatusTopic(_ suffix: String) {
         let message = CocoaMQTTMessage(topic: "\(baseTopic)/status/\(suffix)", payload: [], qos: .qos0, retained: true)
         mqtt.publish(message)
-    }
-
-    private func clearRemovedStatusTopics() {
-        guard !clearedRemovedStatusTopics else { return }
-        clearRetainedStatusTopic("apps")
-        clearRetainedStatusTopic("screensaver_selected")
-        clearedRemovedStatusTopics = true
     }
 
     private func publishBatteryStatus() {
@@ -1016,13 +1082,16 @@ final class Daemon: NSObject, CocoaMQTTDelegate, @unchecked Sendable {
         batteryTimer.schedule(deadline: .now(), repeating: config.intervals.batterySeconds)
         batteryTimer.setEventHandler { [weak self] in
             guard let self else { return }
-            // Regelmäßig wiederholen: Nach einem Neustart des Dienstes kann der Broker die alte
-            // Verbindung erst später als tot erkennen und „alive“ dann auf false setzen.
-            self.publishStatusTopic("alive", "true")
             self.publishBatteryStatus()
         }
         batteryTimer.resume()
         self.batteryTimer = batteryTimer
+
+        let aliveTimer = DispatchSource.makeTimerSource(queue: workQueue)
+        aliveTimer.schedule(deadline: .now() + Self.aliveInterval, repeating: Self.aliveInterval, leeway: .seconds(5))
+        aliveTimer.setEventHandler { [weak self] in self?.publishAlive() }
+        aliveTimer.resume()
+        self.aliveTimer = aliveTimer
 
         let displayTimer = DispatchSource.makeTimerSource(queue: workQueue)
         displayTimer.schedule(deadline: .now(), repeating: config.intervals.displaySeconds ?? 5)
@@ -1049,6 +1118,8 @@ final class Daemon: NSObject, CocoaMQTTDelegate, @unchecked Sendable {
         batteryTimer = nil
         displayTimer?.cancel()
         displayTimer = nil
+        aliveTimer?.cancel()
+        aliveTimer = nil
         mediaTimer?.cancel()
         mediaTimer = nil
     }
@@ -1088,71 +1159,63 @@ final class Daemon: NSObject, CocoaMQTTDelegate, @unchecked Sendable {
     }
 
     private func handleCommand(topic: String, payload: String) {
-        switch topic {
-        case "\(baseTopic)/command/volume":
-            if let value = Int(payload) {
-                logIfFails("volume \(value)") { try setVolume(value) }
+        let prefix = "\(baseTopic)/command/"
+        guard topic.hasPrefix(prefix) else { return }
+        let savers = installedScreenSavers()
+        do {
+            let command = try Command.parse(name: String(topic.dropFirst(prefix.count)), payload: payload,
+                                            apps: config.allowedApps, screenSavers: savers.map(\.name))
+            do {
+                try execute(command, savers: savers)
+                logMessage("Command executed: \(command.logText)")
+            } catch {
+                logMessage("Command failed: \(command.logText): \(error)", .error)
             }
-        case "\(baseTopic)/command/mute":
-            logIfFails("mute \(payload)") { try setMuted(payload.lowercased() == "true") }
-        case "\(baseTopic)/command/sleep":
-            if payload == "sleep" { try? sleepMac() }
-        case "\(baseTopic)/command/shutdown":
-            if payload == "shutdown" { try? shutdownMac() }
-        case "\(baseTopic)/command/displaysleep":
-            if payload == "displaysleep" { try? displaySleep() }
-        case "\(baseTopic)/command/displaywake":
-            if payload == "displaywake" || payload == "wake" { try? displayWake() }
-        case "\(baseTopic)/command/display":
-            if payload == "sleep" {
-                try? displaySleep()
-            } else if payload == "wake" {
-                try? displayWake()
-            }
-        case "\(baseTopic)/command/say":
-            logIfFails("say") { try speakWithMediaPauseAndMuteRestore(payload) }
-        case "\(baseTopic)/command/notification":
-            logIfFails("notification") { try showNotification(payload) }
-        case "\(baseTopic)/command/screensaver":
-            if let saver = screenSaver(for: payload) {
-                try? setScreenSaver(saver)
-                try? startScreenSaver()
-            } else if payload == "start" {
-                try? startScreenSaver()
-            }
-        case "\(baseTopic)/command/app":
-            logIfFails("app \(payload)") { try launchOrActivateApp(payload) }
-        case "\(baseTopic)/command/media_playback":
-            if let command = parseMediaPlaybackCommand(payload) {
-                let expectedState = expectedMediaState(after: command)
-                _ = MediaRemote.shared.send(command)
-                if let expectedState {
-                    overrideMediaPlayingState(expectedState)
-                } else {
-                    workQueue.asyncAfter(deadline: .now() + 0.4) { [weak self] in
-                        self?.publishMediaPlaybackStatus(force: true)
-                    }
-                }
-            }
-        case "\(baseTopic)/command/play_pause":
-            let expectedState = expectedMediaState(after: .toggle)
-            _ = MediaRemote.shared.send(.toggle)
-            if let expectedState {
-                overrideMediaPlayingState(expectedState)
-            } else {
-                workQueue.asyncAfter(deadline: .now() + 0.4) { [weak self] in
-                    self?.publishMediaPlaybackStatus(force: true)
-                }
-            }
-        default:
-            break
+        } catch {
+            logMessage("Command rejected: \(error)", .warning)
         }
-
         workQueue.async { [weak self] in self?.publishStatus() }
     }
 
-    private func logIfFails(_ what: String, _ body: () throws -> Void) {
-        do { try body() } catch { logMessage("Command \(what) failed: \(error)", .error) }
+    private func execute(_ command: Command, savers: [InstalledScreenSaver]) throws {
+        switch command {
+        case .volume(let value): try setVolume(value)
+        case .mute(let value): try setMuted(value)
+        case .sleep: try sleepMac()
+        case .shutdown: try shutdownMac()
+        case .display(let on): try on ? displayWake() : displaySleep()
+        case .say(let text): try speakWithMediaPauseAndMuteRestore(text)
+        case .notification(let title, let message): try showNotification(title: title, message: message)
+        case .startScreenSaver: try startScreenSaver()
+        case .screenSaver(let name):
+            guard let saver = savers.first(where: { $0.name == name }) else { return }
+            try setScreenSaver(saver)
+            try startScreenSaver()
+            confirmSelection("screensaver", name)
+        case .app(let name):
+            try launchOrActivateApp(name)
+            confirmSelection("app", name)
+        case .media(let media): try controlMedia(media)
+        }
+    }
+
+    /// Zeigt die Auswahl kurz an und setzt sie dann zurück („None“ = unbekannt in Home Assistant),
+    /// damit sich derselbe Eintrag gleich noch einmal wählen lässt.
+    private func confirmSelection(_ suffix: String, _ value: String) {
+        workQueue.async { [weak self] in self?.publishStatusTopic(suffix, value) }
+        workQueue.asyncAfter(deadline: .now() + 2) { [weak self] in self?.publishStatusTopic(suffix, "None") }
+    }
+
+    private func controlMedia(_ command: MediaPlaybackCommand) throws {
+        let expectedState = expectedMediaState(after: command)
+        guard MediaRemote.shared.send(command) else { throw ShellError.failed("MediaRemote is not available") }
+        if let expectedState {
+            overrideMediaPlayingState(expectedState)
+        } else {
+            workQueue.asyncAfter(deadline: .now() + 0.4) { [weak self] in
+                self?.publishMediaPlaybackStatus(force: true)
+            }
+        }
     }
 
     func mqtt(_ mqtt: CocoaMQTT, didConnectAck ack: CocoaMQTTConnAck) {
@@ -1163,16 +1226,19 @@ final class Daemon: NSObject, CocoaMQTTDelegate, @unchecked Sendable {
         logMessage("Connected to MQTT")
         stopResponseTimer()
         reconnectDelay = 1
-        mqtt.publish("\(baseTopic)/status/alive", withString: "true", qos: .qos0, retained: true)
+        // Beim Beenden oder Einschlafen nichts Neues mehr anstoßen.
+        guard offlineCompletion == nil, !asleep else { return }
         subscribeCommands()
         workQueue.async { [weak self] in
-            self?.publishStatus()
+            self?.publishEverything()
             self?.schedulePolling()
         }
     }
 
     func mqtt(_ mqtt: CocoaMQTT, didPublishMessage message: CocoaMQTTMessage, id: UInt16) {}
-    func mqtt(_ mqtt: CocoaMQTT, didPublishAck id: UInt16) {}
+    func mqtt(_ mqtt: CocoaMQTT, didPublishAck id: UInt16) {
+        if id == offlineMessageID { finishOffline() }
+    }
     func mqtt(_ mqtt: CocoaMQTT, didSubscribeTopics success: NSDictionary, failed: [String]) {}
     func mqtt(_ mqtt: CocoaMQTT, didUnsubscribeTopics topics: [String]) {}
     func mqttDidPing(_ mqtt: CocoaMQTT) {
@@ -1188,6 +1254,7 @@ final class Daemon: NSObject, CocoaMQTTDelegate, @unchecked Sendable {
         connectionActive = false
         stopResponseTimer()
         workQueue.async { [weak self] in self?.cancelPolling() }
+        finishOffline()   // Verbindung weg, während auf die Bestätigung gewartet wurde
         scheduleReconnect()
     }
     func mqtt(_ mqtt: CocoaMQTT, didStateChangeTo state: CocoaMQTTConnState) {}
@@ -1195,8 +1262,13 @@ final class Daemon: NSObject, CocoaMQTTDelegate, @unchecked Sendable {
         completionHandler(true)
     }
     func mqtt(_ mqtt: CocoaMQTT, didReceiveMessage message: CocoaMQTTMessage, id: UInt16) {
-        let payload = message.string ?? ""
         let topic = message.topic
+        // Ein gespeicherter Befehl käme nach jeder Verbindung erneut, z. B. „sleep“.
+        guard !message.retained else {
+            logMessage("Command ignored because it is retained: \(topic)", .warning)
+            return
+        }
+        let payload = message.string ?? ""
         commandQueue.async { [weak self] in self?.handleCommand(topic: topic, payload: payload) }
     }
 }

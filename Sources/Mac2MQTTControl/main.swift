@@ -1,34 +1,8 @@
 import AppKit
 import Foundation
+import Mac2MQTTCore
 import Mac2MQTTKeychain
 import Yams
-
-struct AppConfig: Codable {
-    struct MQTT: Codable {
-        var host: String
-        var port: Int
-        var username: String?
-        var password: String?
-        var useTLS: Bool
-        var keepAliveSeconds: UInt16
-    }
-
-    struct Topics: Codable {
-        var base: String
-    }
-
-    struct Intervals: Codable {
-        var volumeSeconds: TimeInterval
-        var batterySeconds: TimeInterval
-        var displaySeconds: TimeInterval?
-        var mediaSeconds: TimeInterval?
-    }
-
-    var computerName: String
-    var mqtt: MQTT
-    var topics: Topics
-    var intervals: Intervals
-}
 
 enum Paths {
     static let home = NSHomeDirectory()
