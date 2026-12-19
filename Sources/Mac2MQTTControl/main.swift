@@ -276,7 +276,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
 
     private func buildMenu() {
         statusItem = NSStatusBar.system.statusItem(withLength: NSStatusItem.variableLength)
-        statusItem.button?.image = makeMenuBarIcon()
+        statusItem.button?.image = IconMotif.menuBarImage()
         statusItem.button?.imagePosition = .imageOnly
         statusItem.button?.title = ""
 
@@ -307,59 +307,6 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
     /// Der Status ist nur im offenen Menü zu sehen, also reicht eine Abfrage beim Öffnen.
     func menuWillOpen(_ menu: NSMenu) {
         refreshStateTitle()
-    }
-
-    private func makeMenuBarIcon() -> NSImage {
-        let size = NSSize(width: 18, height: 18)
-        let image = NSImage(size: size)
-        image.lockFocus()
-
-        NSColor.labelColor.set()
-
-        // NSBezierPath nutzt die eigene Linienstärke, nicht die des Grafikkontexts.
-        func stroke(_ path: NSBezierPath) {
-            path.lineWidth = 1.2
-            path.lineJoinStyle = .round
-            path.lineCapStyle = .round
-            path.stroke()
-        }
-
-        // Outer rounded shape: hybrid Finder/remote shell.
-        let outer = NSBezierPath(roundedRect: NSRect(x: 1.2, y: 1.2, width: 15.6, height: 15.6), xRadius: 4.2, yRadius: 4.2)
-        stroke(outer)
-
-        // Vertical split like Finder face.
-        let split = NSBezierPath()
-        split.move(to: NSPoint(x: 9.0, y: 2.5))
-        split.line(to: NSPoint(x: 9.0, y: 15.5))
-        stroke(split)
-
-        // Left side: finder-like eye + smile.
-        let leftEye = NSBezierPath(ovalIn: NSRect(x: 5.2, y: 11.1, width: 1.5, height: 1.5))
-        leftEye.fill()
-
-        let smile = NSBezierPath()
-        smile.move(to: NSPoint(x: 4.8, y: 6.5))
-        smile.curve(to: NSPoint(x: 8.0, y: 5.7),
-                    controlPoint1: NSPoint(x: 5.8, y: 5.2),
-                    controlPoint2: NSPoint(x: 6.9, y: 5.3))
-        stroke(smile)
-
-        // Right side: remote control directional ring + buttons.
-        let ring = NSBezierPath(ovalIn: NSRect(x: 10.2, y: 9.0, width: 4.0, height: 4.0))
-        stroke(ring)
-
-        let center = NSBezierPath(ovalIn: NSRect(x: 11.7, y: 10.5, width: 1.0, height: 1.0))
-        center.fill()
-
-        let button1 = NSBezierPath(ovalIn: NSRect(x: 11.0, y: 6.2, width: 1.2, height: 1.2))
-        button1.fill()
-        let button2 = NSBezierPath(ovalIn: NSRect(x: 13.0, y: 6.2, width: 1.2, height: 1.2))
-        button2.fill()
-
-        image.unlockFocus()
-        image.isTemplate = true
-        return image
     }
 
     private func setStatus(_ text: String) {

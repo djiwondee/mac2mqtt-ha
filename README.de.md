@@ -131,7 +131,7 @@ Das erzeugt auf jedem Mac je eine App pro Prozessor:
 - Apple Silicon: `dist/AppleSilicon/Mac2MQTT.app`
 
 Die zum eigenen Mac passende App dann einfach nach `Programme` ziehen.
-Das Finder-/Remote-Symbol wird dabei automatisch als App-Icon gesetzt.
+Das App-Symbol wird dabei automatisch gesetzt.
 
 Beim ersten `Dienst starten` in der Menu-Bar macht die App alles selbst:
 
