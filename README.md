@@ -24,13 +24,9 @@ A modernised Swift version of [`mac2mqtt`](https://github.com/bessarabov/mac2mqt
 1. Download the latest version from [Releases](https://github.com/dr-apple/mac2mqtt/releases) or build it yourself (see below) and drag `Mac2MQTT.app` to *Applications*.
 2. Launch it → menu bar icon → **Settings**: enter MQTT host, user, password and computer name.
 3. After the first save the app offers to start the service (or use **Start Service** in the menu) – done. The topics appear in MQTT under `mac2mqtt/<computerName>/…`.
-4. In Home Assistant install the [Mac2MQTT for Home Assistant](https://github.com/dr-apple/mac2mqtt-for-home-assistant) integration – you get one device per Mac with all entities.
+4. Home Assistant finds the Mac by itself if its MQTT integration is set up on the same broker – you get one device per Mac with all entities. Nothing else needs to be installed there.
 
 ![Example: watching the status topics and sending commands](docs/images/mqtt-topics.svg)
-
-![The Mac as a device in Home Assistant (via the HACS integration)](docs/images/ha-device-page.png)
-
-*Real screenshot from a Home Assistant installation (German UI, personal data replaced).*
 
 ## Features
 
@@ -48,23 +44,23 @@ Publishes:
 
 Reacts to:
 
-- `command/volume`
-- `command/mute`
+- `command/volume` (integer from `0` to `100`)
+- `command/mute` (`true` or `false`)
 - `command/sleep`
-- `command/shutdown`
+- `command/shutdown` (shuts down like the Apple menu; apps with unsaved changes can hold it up)
 - `command/displaysleep`
 - `command/displaywake`
 - `command/display` (`sleep` or `wake`)
 - `command/say` (payload is spoken with macOS text-to-speech; playback and mute are paused/changed before and restored afterwards)
 - `command/notification` (payload as text or JSON: `{"title":"Title","message":"Text"}`; always shown as a foreground dialog)
-- `command/screensaver` (name of an installed `.saver`)
-- `command/app` (launch or activate an app by name/path/bundle ID)
+- `command/screensaver` (`start` or the name of an installed `.saver`)
+- `command/app` (launch or activate an app from the `apps` list in the configuration)
 - `command/media_playback` (`play`, `pause` or `toggle`)
 - `command/play_pause` (alias for `toggle`)
 
 For example, `<base>/<computerName>/status/display` tells you whether at least one connected monitor is active, and `<base>/<computerName>/status/display_changed_at` when that last changed.
 On Macs without an internal battery, `status/battery` and `status/power_source` are not published; existing retained values are cleared once.
-Apps can be launched/activated by name (`Safari`), bundle ID (`com.apple.Safari`), path (`/Applications/Safari.app`) or JSON (`{"name":"Safari"}`).
+Commands are checked strictly: anything else is rejected, and so are retained commands. `sleep`, `shutdown`, `displaysleep` and `displaywake` expect their own name as payload. Each command is logged, texts only with their length.
 Media state has its own polling interval (`intervals.mediaSeconds`, default `1`) so play/pause is detected faster than display or battery state.
 
 Topic scheme: `<base>/<computerName>/status/...` and `<base>/<computerName>/command/...`
@@ -97,6 +93,15 @@ mqtt:
 topics:
   base: "mac2mqtt"
 
+homeAssistant:
+  discovery: true
+  discoveryPrefix: "homeassistant"
+  suggestedArea: "Office"   # optional
+
+apps:                       # only these can be started via MQTT
+  - "Safari"
+  - "com.apple.mail"
+
 intervals:
   volumeSeconds: 2
   batterySeconds: 60
@@ -108,7 +113,7 @@ intervals:
 
 **TLS:** With `useTLS: true` the broker needs a certificate that this Mac trusts and that is issued for exactly the name entered as `host`; otherwise the daemon does not connect. The broker must support TLS 1.2, and the port is usually 8883.
 
-The intervals set how often the state is checked. Changes are sent right away, unchanged values about once a minute.
+The intervals set how often the state is checked. Only changes are sent; `status/alive` alone is repeated once a minute.
 
 The menu bar app writes this file for you; you only need to edit it by hand when running without the app.
 
@@ -140,6 +145,8 @@ swift build -c release
 ```
 
 Binaries are then in `./.build/release/mac2mqttd` and `./.build/release/mac2mqtt-ui`.
+
+Run the tests with `./run-tests.sh` (works with Xcode or just the Command Line Tools).
 
 ## Manual setup without the app
 
@@ -200,20 +207,33 @@ The app follows the system language: German, otherwise English (translations liv
 
 ## Home Assistant
 
-The MQTT topics are deliberately compatible with the original `mac2mqtt`, so existing automations keep working. The most convenient way is the HACS integration [mac2mqtt-for-home-assistant](https://github.com/dr-apple/mac2mqtt-for-home-assistant).
+After every connect the daemon publishes one retained message to `homeassistant/device/mac2mqtt_<id>/config` ([MQTT device discovery](https://www.home-assistant.io/integrations/mqtt/)). Home Assistant creates the device and its entities from it. `<id>` is derived from the Mac's hardware ID, so the device survives a new computer name.
 
-Without the integration, e.g. a plain MQTT sensor:
+| Type | Entities |
+|---|---|
+| `binary_sensor` | Alive, Display, Locked, Media playing |
+| `sensor` | Display changed at; Battery and Power source only with an internal battery |
+| `number` | Volume |
+| `switch` | Mute, Display power, Media playback |
+| `button` | Play pause, Sleep, Display sleep, Display wake, Start screensaver, Shutdown |
+| `select` | App (from the `apps` list), Screensaver (installed `.saver` files); only if there is something to choose |
+| `notify` | Notification, Say |
+
+When the Mac sleeps or the daemon stops, all entities become unavailable, except **Alive**, which turns off.
+
+If you used the HACS integration [mac2mqtt-for-home-assistant](https://github.com/dr-apple/mac2mqtt-for-home-assistant), remove it, otherwise every entity exists twice. To remove the Mac from Home Assistant for good, set `discovery: false`, restart the service and delete the retained discovery topic on the broker.
+
+Send a notification from an automation:
 
 ```yaml
-mqtt:
-  binary_sensor:
-    - name: MacBook locked
-      state_topic: mac2mqtt/my-macbook/status/locked
-      payload_on: "true"
-      payload_off: "false"
+action: notify.send_message
+target:
+  entity_id: notify.my_macbook_notification
+data:
+  message: "Someone rang the bell"
 ```
 
-And a command from an automation:
+With a title of its own:
 
 ```yaml
 action: mqtt.publish

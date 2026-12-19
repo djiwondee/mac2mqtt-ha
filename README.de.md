@@ -24,7 +24,7 @@ Modernisierte Swift-Version von [`mac2mqtt`](https://github.com/bessarabov/mac2m
 1. Neueste Version unter [Releases](https://github.com/dr-apple/mac2mqtt/releases) laden oder selbst bauen (siehe unten) und `Mac2MQTT.app` nach „Programme“ ziehen.
 2. App starten → Menüleisten-Symbol → **Einstellungen**: MQTT-Host, Benutzer, Passwort und Computername eintragen.
 3. Nach dem ersten Speichern bietet die App an, den Dienst zu starten (oder im Menü **Dienst starten**) – fertig. In MQTT erscheinen die Topics unter `mac2mqtt/<computerName>/…`.
-4. In Home Assistant die Integration [Mac2MQTT für Home Assistant](https://github.com/dr-apple/mac2mqtt-for-home-assistant) installieren – dann gibt es pro Mac ein Gerät mit allen Entitäten.
+4. Home Assistant findet den Mac von selbst, wenn dort die MQTT-Integration mit demselben Broker eingerichtet ist – dann gibt es pro Mac ein Gerät mit allen Entitäten. Mehr muss dort nicht installiert werden.
 
 ![Beispiel: Status-Topics mitlesen und Befehle senden](docs/images/mqtt-topics.svg)
 
@@ -56,6 +56,15 @@ mqtt:
 topics:
   base: "mac2mqtt"
 
+homeAssistant:
+  discovery: true
+  discoveryPrefix: "homeassistant"
+  suggestedArea: "Büro"   # optional
+
+apps:                       # nur diese lassen sich per MQTT starten
+  - "Safari"
+  - "com.apple.mail"
+
 intervals:
   volumeSeconds: 2
   batterySeconds: 60
@@ -67,14 +76,9 @@ intervals:
 
 **TLS:** Mit `useTLS: true` braucht der Broker ein Zertifikat, dem dieser Mac vertraut und das genau auf den unter `host` eingetragenen Namen ausgestellt ist; sonst verbindet sich der Dienst nicht. Der Broker muss TLS 1.2 unterstützen, der Port ist meist 8883.
 
-Die Intervalle legen fest, wie oft der Zustand geprüft wird. Änderungen werden sofort gesendet, unveränderte Werte etwa einmal pro Minute.
+Die Intervalle legen fest, wie oft der Zustand geprüft wird. Gesendet werden nur Änderungen; allein `status/alive` wird einmal pro Minute wiederholt.
 
 Die Menüleisten-App schreibt diese Datei für dich; von Hand bearbeiten ist nur nötig, wenn du ohne App arbeitest.
-
-
-![Der Mac als Gerät in Home Assistant (über die HACS-Integration)](docs/images/ha-device-page.png)
-
-*Echter Screenshot aus einer Home-Assistant-Installation (persönliche Daten ersetzt).*
 
 ## Funktionen
 
@@ -89,23 +93,23 @@ Die Menüleisten-App schreibt diese Datei für dich; von Hand bearbeiten ist nur
   - `status/locked` (`true` = Benutzer-Session ist gesperrt)
   - `status/media_playing` (`true` = Wiedergabe läuft, `false` = pausiert/gestoppt)
 - Reagiert auf:
-  - `command/volume`
-  - `command/mute`
+  - `command/volume` (ganze Zahl von `0` bis `100`)
+  - `command/mute` (`true` oder `false`)
   - `command/sleep`
-  - `command/shutdown`
+  - `command/shutdown` (fährt wie über das Apfel-Menü herunter; Apps mit ungesicherten Änderungen können das aufhalten)
   - `command/displaysleep`
   - `command/displaywake`
   - `command/display` (`sleep` oder `wake`)
   - `command/say` (Payload wird per macOS-Sprachausgabe vorgelesen; laufende Wiedergabe und Mute werden vorher pausiert/geändert und danach wiederhergestellt)
   - `command/notification` (Payload als Text oder JSON: `{"title":"Titel","message":"Text"}`; erscheint immer als Vordergrund-Dialog)
-  - `command/screensaver` (Name eines nachinstallierten `.saver`)
-  - `command/app` (App per Payload als Name/Pfad/Bundle-ID starten oder aktivieren)
+  - `command/screensaver` (`start` oder der Name eines nachinstallierten `.saver`)
+  - `command/app` (App aus der Liste `apps` in der Konfiguration starten oder aktivieren)
   - `command/media_playback` (`play`, `pause` oder `toggle`)
   - `command/play_pause` (Alias für `toggle`)
 
 Damit kannst du z.B. unter `<base>/<computerName>/status/display` sehen, ob mindestens ein angeschlossener Monitor aktiv ist, und unter `<base>/<computerName>/status/display_changed_at`, wann dieser Zustand zuletzt gewechselt hat.
 Auf Macs ohne internen Akku werden `status/battery` und `status/power_source` nicht veröffentlicht; vorhandene retained Werte werden einmal gelöscht.
-Apps können per Payload als Name (`Safari`), Bundle-ID (`com.apple.Safari`), Pfad (`/Applications/Safari.app`) oder JSON (`{"name":"Safari"}`) gestartet bzw. aktiviert werden.
+Befehle werden streng geprüft: Alles andere wird abgewiesen, ebenso retained gesendete Befehle. `sleep`, `shutdown`, `displaysleep` und `displaywake` erwarten ihren eigenen Namen als Payload. Jeder Befehl wird protokolliert, Texte nur mit ihrer Länge.
 Der Media-Status hat ein eigenes Polling-Intervall (`intervals.mediaSeconds`, Standard: `1`), damit Play/Pause schneller erkannt wird als Display- oder Battery-Status.
 
 Topic-Schema:
@@ -146,6 +150,8 @@ Binaries liegen danach unter:
 
 - `./.build/release/mac2mqttd`
 - `./.build/release/mac2mqtt-ui`
+
+Die Tests laufen mit `./run-tests.sh` (mit Xcode oder nur mit den Command Line Tools).
 
 ## Setup
 
@@ -240,20 +246,33 @@ open ./Mac2MQTTUI.app
 
 ## Home Assistant
 
-Die MQTT-Topics sind bewusst kompatibel zur bisherigen `mac2mqtt`-Logik gehalten, damit bestehende Automationen weiter funktionieren. Am bequemsten geht es mit der HACS-Integration [mac2mqtt-for-home-assistant](https://github.com/dr-apple/mac2mqtt-for-home-assistant).
+Nach jedem Verbinden sendet der Dienst eine retained Nachricht an `homeassistant/device/mac2mqtt_<id>/config` ([MQTT Device Discovery](https://www.home-assistant.io/integrations/mqtt/)). Daraus legt Home Assistant das Gerät mit seinen Entitäten an. `<id>` ist aus der Hardware-ID des Macs abgeleitet, deshalb übersteht das Gerät einen neuen Computernamen.
 
-Ohne Integration, z. B. ein einfacher MQTT-Sensor:
+| Typ | Entitäten |
+|---|---|
+| `binary_sensor` | Alive, Display, Locked, Media playing |
+| `sensor` | Display changed at; Battery und Power source nur mit internem Akku |
+| `number` | Volume |
+| `switch` | Mute, Display power, Media playback |
+| `button` | Play pause, Sleep, Display sleep, Display wake, Start screensaver, Shutdown |
+| `select` | App (aus der Liste `apps`), Screensaver (installierte `.saver`); nur, wenn es etwas zur Auswahl gibt |
+| `notify` | Notification, Say |
+
+Wenn der Mac schläft oder der Dienst endet, sind alle Entitäten „nicht verfügbar“. Nur **Alive** wechselt stattdessen auf „aus“.
+
+Wer die HACS-Integration [mac2mqtt-for-home-assistant](https://github.com/dr-apple/mac2mqtt-for-home-assistant) benutzt hat, sollte sie entfernen, sonst gibt es jede Entität doppelt. Um den Mac dauerhaft aus Home Assistant zu entfernen, `discovery: false` setzen, den Dienst neu starten und das retained Discovery-Topic auf dem Broker löschen.
+
+Eine Mitteilung aus einer Automation senden:
 
 ```yaml
-mqtt:
-  binary_sensor:
-    - name: MacBook gesperrt
-      state_topic: mac2mqtt/my-macbook/status/locked
-      payload_on: "true"
-      payload_off: "false"
+action: notify.send_message
+target:
+  entity_id: notify.my_macbook_notification
+data:
+  message: "Es hat geklingelt"
 ```
 
-Und ein Befehl aus einer Automation:
+Mit eigenem Titel:
 
 ```yaml
 action: mqtt.publish
