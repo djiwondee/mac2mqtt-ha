@@ -2,6 +2,7 @@ import AppKit
 import Foundation
 import Mac2MQTTCore
 import Mac2MQTTKeychain
+import UniformTypeIdentifiers
 import Yams
 
 enum Paths {
@@ -368,25 +369,41 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
 
     private func refreshStateTitle() {
         switch serviceState() {
-        case .running: setStatus(String(localized: "running"))
+        case .running: setStatus(runningStatus())
         case .notRunning: setStatus(String(localized: "not running – see Logs"))
         case .stopped: setStatus(String(localized: "stopped"))
         }
     }
 
+    private func runningStatus() -> String {
+        guard let status = ConnectionStatus.read(fromDirectory: Paths.appDir) else { return String(localized: "running") }
+        switch status.state {
+        case .connecting: return String(localized: "connecting to \(status.broker) …")
+        case .connected: return String(localized: "connected to \(status.broker)")
+        case .disconnected: return String(localized: "no connection to \(status.broker) – see Logs")
+        case .rejected: return String(localized: "\(status.broker) rejects user or password")
+        }
+    }
+
     @objc private func startService() {
+        launchService()
+    }
+
+    /// false, wenn der Start scheiterte; der Fehler wurde dann schon angezeigt.
+    @discardableResult
+    private func launchService() -> Bool {
         if let installError = installBundledRuntimeIfNeeded() {
             showAlert(String(localized: "Installation error"), installError)
-            return
+            return false
         }
         if let err = writeLaunchAgentPlist() {
             showAlert(String(localized: "Error"), err)
-            return
+            return false
         }
         if let error = loadService() {
             refreshStateTitle()
             showAlert(String(localized: "The service could not be started"), error)
-            return
+            return false
         }
         // Ein Absturz direkt nach dem Start (z. B. ungültige Config) zeigt sich erst kurz danach.
         Task { @MainActor in
@@ -396,6 +413,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
                 showAlert(String(localized: "The service is not running"), String(localized: "mac2mqttd was started but quit again immediately. The cause is shown under “Logs” in the menu."))
             }
         }
+        return true
     }
 
     @objc private func stopService() {
@@ -429,7 +447,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
         let window = NSWindow(contentViewController: vc)
         window.isReleasedWhenClosed = false   // gehört ARC, sonst doppelt freigegeben
         window.title = String(localized: "mac2mqtt Settings")
-        window.setContentSize(NSSize(width: 540, height: 420))
+        window.setContentSize(NSSize(width: 540, height: vc.view.fittingSize.height))
         window.styleMask = [.titled, .closable, .miniaturizable]
         window.center()
         bringToFront(window)
@@ -455,7 +473,11 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
         }
         settingsWindow?.close()
         // Ohne LaunchAgent wurde der Dienst auf diesem Mac noch nie eingerichtet.
-        if FileManager.default.fileExists(atPath: Paths.plistPath) {
+        if serviceState() != .stopped {
+            stopService()   // der Dienst liest die Konfiguration nur beim Start
+            guard launchService() else { return }
+            showAlert(String(localized: "Saved"), String(localized: "The configuration has been saved and the service restarted."))
+        } else if FileManager.default.fileExists(atPath: Paths.plistPath) {
             showAlert(String(localized: "Saved"), String(localized: "The configuration has been saved."))
         } else if askToStartService() {
             startService()
@@ -600,6 +622,9 @@ final class SettingsViewController: NSViewController {
     private let batteryInterval = NSTextField()
     private let displayInterval = NSTextField()
     private let mediaInterval = NSTextField()
+    private let discovery = NSButton(checkboxWithTitle: String(localized: "Announce this Mac to Home Assistant"), target: nil, action: nil)
+    private let area = NSTextField()
+    private let apps = NSTextView()
 
     init(config: AppConfig, onSave: @escaping (AppConfig) -> Void) {
         self.config = config
@@ -626,13 +651,17 @@ final class SettingsViewController: NSViewController {
             [label(String(localized: "Volume interval (s)")), volumeInterval],
             [label(String(localized: "Battery interval (s)")), batteryInterval],
             [label(String(localized: "Display interval (s)")), displayInterval],
-            [label(String(localized: "Media interval (s)")), mediaInterval]
+            [label(String(localized: "Media interval (s)")), mediaInterval],
+            [label(String(localized: "Home Assistant area")), area],
+            [label(String(localized: "Apps that may be started")), appList()]
         ])
+        area.placeholderString = String(localized: "optional, used when the device is first created")
         grid.translatesAutoresizingMaskIntoConstraints = false
         grid.rowSpacing = 10
         grid.columnSpacing = 12
         grid.column(at: 0).xPlacement = .trailing
         grid.column(at: 1).xPlacement = .fill
+        grid.column(at: 1).width = 300
 
         let cancelButton = NSButton(title: String(localized: "Cancel"), target: self, action: #selector(cancelTapped))
         cancelButton.keyEquivalent = "\u{1b}"   // Escape
@@ -644,7 +673,9 @@ final class SettingsViewController: NSViewController {
         mqttTls.translatesAutoresizingMaskIntoConstraints = false
 
         root.addSubview(grid)
+        discovery.translatesAutoresizingMaskIntoConstraints = false
         root.addSubview(mqttTls)
+        root.addSubview(discovery)
         root.addSubview(buttons)
 
         NSLayoutConstraint.activate([
@@ -655,11 +686,50 @@ final class SettingsViewController: NSViewController {
             mqttTls.topAnchor.constraint(equalTo: grid.bottomAnchor, constant: 16),
             mqttTls.leadingAnchor.constraint(equalTo: grid.leadingAnchor),
 
-            buttons.topAnchor.constraint(equalTo: mqttTls.bottomAnchor, constant: 20),
-            buttons.trailingAnchor.constraint(equalTo: grid.trailingAnchor)
+            discovery.topAnchor.constraint(equalTo: mqttTls.bottomAnchor, constant: 8),
+            discovery.leadingAnchor.constraint(equalTo: grid.leadingAnchor),
+
+            buttons.topAnchor.constraint(equalTo: discovery.bottomAnchor, constant: 20),
+            buttons.trailingAnchor.constraint(equalTo: grid.trailingAnchor),
+            buttons.bottomAnchor.constraint(equalTo: root.bottomAnchor, constant: -20)
         ])
 
         fillValues()
+    }
+
+    /// Textfeld mit einer App pro Zeile und Knopf zum Auswählen.
+    private func appList() -> NSView {
+        apps.isRichText = false
+        apps.font = .systemFont(ofSize: 12)
+        apps.autoresizingMask = [.width]
+        apps.isAutomaticSpellingCorrectionEnabled = false
+        apps.isAutomaticTextReplacementEnabled = false
+        let scroll = NSScrollView()
+        scroll.borderType = .bezelBorder
+        scroll.hasVerticalScroller = true
+        scroll.documentView = apps
+        let choose = NSButton(title: String(localized: "Choose App …"), target: self, action: #selector(chooseApp))
+        let stack = NSStackView(views: [scroll, choose])
+        stack.orientation = .vertical
+        stack.alignment = .leading
+        stack.spacing = 6
+        scroll.heightAnchor.constraint(equalToConstant: 70).isActive = true
+        scroll.widthAnchor.constraint(equalTo: stack.widthAnchor).isActive = true
+        return stack
+    }
+
+    private var appEntries: [String] {
+        apps.string.split(whereSeparator: \.isNewline).map { $0.trimmingCharacters(in: .whitespaces) }.filter { !$0.isEmpty }
+    }
+
+    @objc private func chooseApp() {
+        let panel = NSOpenPanel()
+        panel.directoryURL = URL(fileURLWithPath: "/Applications")
+        panel.allowedContentTypes = [.application]
+        panel.allowsMultipleSelection = true
+        guard panel.runModal() == .OK else { return }
+        let names = panel.urls.map { $0.deletingPathExtension().lastPathComponent }
+        apps.string = (appEntries + names.filter { !appEntries.contains($0) }).joined(separator: "\n")
     }
 
     private func label(_ text: String) -> NSTextField {
@@ -680,7 +750,9 @@ final class SettingsViewController: NSViewController {
         displayInterval.stringValue = String(Int(config.intervals.displaySeconds ?? 5))
         mediaInterval.stringValue = String(Int(config.intervals.mediaSeconds ?? 1))
         mqttTls.state = config.mqtt.useTLS ? .on : .off
-
+        discovery.state = config.discoveryEnabled ? .on : .off
+        area.stringValue = config.homeAssistant?.suggestedArea ?? ""
+        apps.string = config.allowedApps.joined(separator: "\n")
     }
 
     @objc private func cancelTapped() {
@@ -699,6 +771,12 @@ final class SettingsViewController: NSViewController {
         config.intervals.batterySeconds = TimeInterval(Int(batteryInterval.stringValue) ?? 60)
         config.intervals.displaySeconds = TimeInterval(Int(displayInterval.stringValue) ?? 5)
         config.intervals.mediaSeconds = TimeInterval(Int(mediaInterval.stringValue) ?? 1)
+        var homeAssistant = config.homeAssistant ?? .init()
+        homeAssistant.discovery = discovery.state == .on
+        let areaName = area.stringValue.trimmingCharacters(in: .whitespacesAndNewlines)
+        homeAssistant.suggestedArea = areaName.isEmpty ? nil : areaName
+        config.homeAssistant = homeAssistant
+        config.apps = appEntries
         onSave(config)
     }
 }

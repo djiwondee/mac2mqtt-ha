@@ -40,7 +40,7 @@ let package = Package(
         ),
         .testTarget(
             name: "Mac2MQTTCoreTests",
-            dependencies: ["Mac2MQTTCore"]
+            dependencies: ["Mac2MQTTCore", "Yams"]
         ),
         .target(
             name: "Mac2MQTTKeychain"

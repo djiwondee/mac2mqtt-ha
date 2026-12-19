@@ -199,7 +199,8 @@ The UI manages `launchd` for you and writes config/plist to the right places.
 
 In the menu bar:
 
-- `Settings` for MQTT host, topics and poll intervals
+- `Status` shows whether the service runs and is connected to the broker
+- `Settings` for MQTT, poll intervals, Home Assistant area and the apps that may be started; saving restarts a running service
 - `Start Service` / `Stop Service` / `Restart Service`
 - `Logs` for the service log (`~/Library/Logs/mac2mqttd.log`), one line per event in syslog style: `2026-01-31T12:00:00+01:00 my-mac mac2mqttd[123] <Notice>: Connected to MQTT`
 

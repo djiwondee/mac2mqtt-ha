@@ -607,10 +607,12 @@ func launchOrActivateApp(_ entry: String) throws {
         guard path.hasSuffix(".app") else { throw ShellError.failed("\(path) is not an app") }
         _ = try runProcess("/usr/bin/open", [path])
     } else if let bundleID = request.bundleID {
-        guard let url = NSWorkspace.shared.urlForApplication(withBundleIdentifier: bundleID) else {
-            throw ShellError.failed("\(bundleID) is not installed")
+        if let url = NSWorkspace.shared.urlForApplication(withBundleIdentifier: bundleID) {
+            _ = try runProcess("/usr/bin/open", [url.path])
+        } else {
+            // Kann auch ein Name mit Punkt sein, z. B. „draw.io“.
+            _ = try runProcess("/usr/bin/open", ["-a", bundleID])
         }
-        _ = try runProcess("/usr/bin/open", [url.path])
     } else if let name = request.name {
         _ = try runProcess("/usr/bin/open", ["-a", name])
     }
@@ -704,6 +706,8 @@ final class Daemon: NSObject, CocoaMQTTDelegate, @unchecked Sendable {
     private var powerPort: io_connect_t = 0
     private var powerNotifier: io_object_t = 0
     private var signalSources: [DispatchSourceSignal] = []
+    private var lastStatus: ConnectionStatus?
+    private var loginRejected = false
 
     // Verbindungsüberwachung. Alles hier läuft auf der Main-Queue, wie auch die MQTT-Rückrufe.
     private static let connectTimeout: TimeInterval = 15
@@ -758,6 +762,7 @@ final class Daemon: NSObject, CocoaMQTTDelegate, @unchecked Sendable {
         currentMediaPlaying = { [weak self] in self?.combinedMediaPlaying() }
         currentNowPlayingPID = { [weak self] in self?.nowPlaying.nowPlayingPID }
         logMessage("Starting mac2mqttd \(daemonVersion) ...")
+        reportConnection(.connecting)
         registerPowerNotifications()
         registerSignals()
         connect()
@@ -848,6 +853,16 @@ final class Daemon: NSObject, CocoaMQTTDelegate, @unchecked Sendable {
         offlineMessageID = nil
         mqtt.disconnect()
         completion()
+    }
+
+    /// Für die Anzeige in der Menüleisten-App; geschrieben wird nur bei Änderungen.
+    private func reportConnection(_ state: ConnectionStatus.State) {
+        let status = ConnectionStatus(state: state, broker: config.mqtt.host)
+        guard status != lastStatus else { return }
+        lastStatus = status
+        do { try status.write(toDirectory: supportDir) } catch {
+            logMessage("Connection status could not be saved: \(error.localizedDescription)", .warning)
+        }
     }
 
     private func connect() {
@@ -1221,9 +1236,11 @@ final class Daemon: NSObject, CocoaMQTTDelegate, @unchecked Sendable {
     func mqtt(_ mqtt: CocoaMQTT, didConnectAck ack: CocoaMQTTConnAck) {
         guard ack == .accept else {
             logMessage("MQTT connect failed: \(ack)", .error)
+            loginRejected = ack == .badUsernameOrPassword || ack == .notAuthorized
             return
         }
         logMessage("Connected to MQTT")
+        reportConnection(.connected)
         stopResponseTimer()
         reconnectDelay = 1
         // Beim Beenden oder Einschlafen nichts Neues mehr anstoßen.
@@ -1252,6 +1269,8 @@ final class Daemon: NSObject, CocoaMQTTDelegate, @unchecked Sendable {
     func mqttDidDisconnect(_ mqtt: CocoaMQTT, withError err: Error?) {
         logMessage("Disconnected: \(err?.localizedDescription ?? "none")", .warning)
         connectionActive = false
+        reportConnection(loginRejected ? .rejected : .disconnected)
+        loginRejected = false
         stopResponseTimer()
         workQueue.async { [weak self] in self?.cancelPolling() }
         finishOffline()   // Verbindung weg, während auf die Bestätigung gewartet wurde

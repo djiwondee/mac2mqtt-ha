@@ -1,6 +1,10 @@
 /* Menü */
 "Status: %@" = "Status: %@";
 "running" = "läuft";
+"connecting to %@ …" = "verbindet sich mit %@ …";
+"connected to %@" = "verbunden mit %@";
+"no connection to %@ – see Logs" = "keine Verbindung zu %@ – siehe Logs";
+"%@ rejects user or password" = "%@ lehnt Benutzer oder Passwort ab";
 "not running – see Logs" = "läuft nicht – siehe Logs";
 "stopped" = "gestoppt";
 "Start Service" = "Dienst starten";
@@ -24,10 +28,16 @@
 "Display interval (s)" = "Intervall Display (s)";
 "Media interval (s)" = "Intervall Medien (s)";
 "Enable MQTT TLS" = "MQTT TLS aktivieren";
+"Announce this Mac to Home Assistant" = "Diesen Mac bei Home Assistant anmelden";
+"Home Assistant area" = "Bereich in Home Assistant";
+"optional, used when the device is first created" = "optional, gilt beim ersten Anlegen des Geräts";
+"Apps that may be started" = "Erlaubte Apps";
+"Choose App …" = "App auswählen …";
 "Cancel" = "Abbrechen";
 "Save" = "Speichern";
 "Saved" = "Gespeichert";
 "The configuration has been saved." = "Die Konfiguration wurde gespeichert.";
+"The configuration has been saved and the service restarted." = "Die Konfiguration wurde gespeichert und der Dienst neu gestartet.";
 "The configuration could not be saved: %@" = "Die Konfiguration konnte nicht gespeichert werden: %@";
 "The password could not be saved: %@" = "Das Passwort konnte nicht gespeichert werden: %@";
 "The password could not be read" = "Passwort nicht lesbar";

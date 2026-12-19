@@ -210,7 +210,8 @@ cd mac2mqtt
 
 Dann in der Menu-Bar:
 
-- `Einstellungen` für MQTT-Host, Topics und Poll-Intervalle
+- `Status` zeigt, ob der Dienst läuft und mit dem Broker verbunden ist
+- `Einstellungen` für MQTT, Poll-Intervalle, Bereich in Home Assistant und erlaubte Apps; Speichern startet einen laufenden Dienst neu
 - `Dienst starten` / `Dienst stoppen` / `Dienst neu starten`
 - `Logs` für das Protokoll des Dienstes (`~/Library/Logs/mac2mqttd.log`), eine Zeile pro Ereignis im syslog-Stil: `2026-01-31T12:00:00+01:00 mein-mac mac2mqttd[123] <Notice>: Connected to MQTT`
 
