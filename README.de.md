@@ -20,6 +20,8 @@ Modernisierte Swift-Version von [`mac2mqtt`](https://github.com/bessarabov/mac2m
 
 ▶ **[Auf YouTube ansehen](https://youtu.be/dFKfCVW2rZc)** (ca. 3 Minuten): Installation über den Home-Assistant-Marketplace und alle Funktionen in Aktion. Dazu gibt es einen [40-Sekunden-Short](https://youtube.com/shorts/s4F8T1BCyOY).
 
+▶ **Neu: [Update-Video zu Version 0.14](https://youtu.be/2wITIz_gcXc)** (ca. 1½ Minuten): Intel-Macs, Passwort im Schlüsselbund, signierte Updates, Deutsch/Englisch und das neue Symbol. Dazu ein [30-Sekunden-Short](https://youtube.com/shorts/Q3bMpbAK3P8).
+
 ## Schnellstart
 
 1. Neueste Version unter [Releases](https://github.com/dr-apple/mac2mqtt/releases) laden (`Mac2MQTT.zip`, läuft auf Apple Silicon und Intel) und `Mac2MQTT.app` nach „Programme“ ziehen.
