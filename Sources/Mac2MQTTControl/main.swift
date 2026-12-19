@@ -77,56 +77,35 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     }
 
     private func makeMenuBarIcon() -> NSImage {
-        let size = NSSize(width: 18, height: 18)
-        let image = NSImage(size: size)
-        image.lockFocus()
-
-        guard let ctx = NSGraphicsContext.current?.cgContext else {
-            image.unlockFocus()
-            image.isTemplate = true
-            return image
+        // iMac (Vorderansicht) mit Funkwellen als Vorlagenbild
+        let image = NSImage(size: NSSize(width: 20, height: 18), flipped: false) { _ in
+            NSColor.black.setStroke()
+            NSColor.black.setFill()
+            // Gehäuse
+            let body = NSBezierPath(roundedRect: NSRect(x: 1.75, y: 4.75, width: 16.5, height: 12.0), xRadius: 2.2, yRadius: 2.2)
+            body.lineWidth = 1.5
+            body.stroke()
+            // Kinn
+            NSBezierPath(roundedRect: NSRect(x: 1.75, y: 4.75, width: 16.5, height: 2.6), xRadius: 1.2, yRadius: 1.2).fill()
+            NSBezierPath(rect: NSRect(x: 1.75, y: 6.2, width: 16.5, height: 1.2)).fill()
+            // Fuß
+            let neck = NSBezierPath()
+            neck.move(to: NSPoint(x: 8.4, y: 4.75)); neck.line(to: NSPoint(x: 11.6, y: 4.75))
+            neck.line(to: NSPoint(x: 12.4, y: 1.6)); neck.line(to: NSPoint(x: 7.6, y: 1.6)); neck.close()
+            neck.fill()
+            NSBezierPath(roundedRect: NSRect(x: 6.2, y: 0.6, width: 7.6, height: 1.4), xRadius: 0.7, yRadius: 0.7).fill()
+            // Funkwellen
+            let c = NSPoint(x: 10, y: 8.6)
+            for r in [CGFloat(2.6), 5.0] {
+                let arc = NSBezierPath()
+                arc.appendArc(withCenter: c, radius: r, startAngle: 45, endAngle: 135)
+                arc.lineWidth = 1.4
+                arc.lineCapStyle = .round
+                arc.stroke()
+            }
+            NSBezierPath(ovalIn: NSRect(x: c.x - 0.9, y: c.y - 0.9, width: 1.8, height: 1.8)).fill()
+            return true
         }
-
-        ctx.setStrokeColor(NSColor.labelColor.cgColor)
-        ctx.setLineWidth(1.8)
-        ctx.setLineJoin(.round)
-        ctx.setLineCap(.round)
-        ctx.setFillColor(NSColor.clear.cgColor)
-
-        // Outer rounded shape: hybrid Finder/remote shell.
-        let outer = NSBezierPath(roundedRect: NSRect(x: 1.2, y: 1.2, width: 15.6, height: 15.6), xRadius: 4.2, yRadius: 4.2)
-        outer.stroke()
-
-        // Vertical split like Finder face.
-        let split = NSBezierPath()
-        split.move(to: NSPoint(x: 9.0, y: 2.5))
-        split.line(to: NSPoint(x: 9.0, y: 15.5))
-        split.stroke()
-
-        // Left side: finder-like eye + smile.
-        let leftEye = NSBezierPath(ovalIn: NSRect(x: 5.2, y: 11.1, width: 1.5, height: 1.5))
-        leftEye.fill()
-
-        let smile = NSBezierPath()
-        smile.move(to: NSPoint(x: 4.8, y: 6.5))
-        smile.curve(to: NSPoint(x: 8.0, y: 5.7),
-                    controlPoint1: NSPoint(x: 5.8, y: 5.2),
-                    controlPoint2: NSPoint(x: 6.9, y: 5.3))
-        smile.stroke()
-
-        // Right side: remote control directional ring + buttons.
-        let ring = NSBezierPath(ovalIn: NSRect(x: 10.2, y: 9.0, width: 4.0, height: 4.0))
-        ring.stroke()
-
-        let center = NSBezierPath(ovalIn: NSRect(x: 11.7, y: 10.5, width: 1.0, height: 1.0))
-        center.fill()
-
-        let button1 = NSBezierPath(ovalIn: NSRect(x: 11.0, y: 6.2, width: 1.2, height: 1.2))
-        button1.fill()
-        let button2 = NSBezierPath(ovalIn: NSRect(x: 13.0, y: 6.2, width: 1.2, height: 1.2))
-        button2.fill()
-
-        image.unlockFocus()
         image.isTemplate = true
         return image
     }

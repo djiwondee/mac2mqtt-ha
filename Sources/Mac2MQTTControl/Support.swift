@@ -282,8 +282,13 @@ func startServiceChecked() -> String? {
     if let installError = installBundledRuntimeIfNeeded() { return installError }
     if let err = writeLaunchAgentPlist() { return err }
     let domain = "gui/\(getuid())"
-    _ = run("/bin/launchctl", ["bootout", serviceTarget])
-    let (bootCode, bootOut) = run("/bin/launchctl", ["bootstrap", domain, Paths.plistPath])
+    bootoutAndWait()
+    // bootstrap scheitert ("Input/output error"), solange launchd den alten Dienst noch abbaut
+    var (bootCode, bootOut) = run("/bin/launchctl", ["bootstrap", domain, Paths.plistPath])
+    for _ in 0..<5 where bootCode != 0 {
+        Thread.sleep(forTimeInterval: 1.0)
+        (bootCode, bootOut) = run("/bin/launchctl", ["bootstrap", domain, Paths.plistPath])
+    }
     _ = run("/bin/launchctl", ["enable", serviceTarget])
     _ = run("/bin/launchctl", ["kickstart", "-k", serviceTarget])
     for _ in 0..<12 {
@@ -301,7 +306,16 @@ func startServiceChecked() -> String? {
 }
 
 func stopService() {
+    bootoutAndWait()
+}
+
+/// launchctl bootout kehrt zurück, bevor der Dienst wirklich entladen ist – darauf warten.
+func bootoutAndWait() {
     _ = run("/bin/launchctl", ["bootout", serviceTarget])
+    for _ in 0..<40 {
+        if !serviceIsLoaded() { return }
+        Thread.sleep(forTimeInterval: 0.25)
+    }
 }
 
 // MARK: - Umzug von ~/mac2mqtt (bis 0.13.x)
