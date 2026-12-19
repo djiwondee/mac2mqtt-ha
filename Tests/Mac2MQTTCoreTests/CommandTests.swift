@@ -1,0 +1,49 @@
+import Testing
+@testable import Mac2MQTTCore
+
+private func parse(_ name: String, _ payload: String) throws -> Command {
+    try Command.parse(name: name, payload: payload, apps: ["Safari", "com.apple.mail"], screenSavers: ["Fliqlo"])
+}
+
+@Suite struct CommandTests {
+    @Test(arguments: [
+        ("volume", "0", Command.volume(0)), ("volume", " 100\n", .volume(100)),
+        ("mute", "true", .mute(true)), ("mute", "false", .mute(false)),
+        ("sleep", "sleep", .sleep), ("shutdown", "shutdown", .shutdown),
+        ("display", "wake", .display(on: true)), ("display", "sleep", .display(on: false)),
+        ("displaysleep", "displaysleep", .display(on: false)), ("displaywake", "displaywake", .display(on: true)),
+        ("media_playback", "pause", .media(.pause)), ("play_pause", "", .media(.toggle)),
+        ("screensaver", "start", .startScreenSaver), ("screensaver", "fliqlo", .screenSaver("Fliqlo")),
+        ("app", "safari", .app("Safari")), ("app", "com.apple.mail", .app("com.apple.mail")),
+        ("say", "-o /tmp/x", .say("-o /tmp/x"))
+    ])
+    func valid(name: String, payload: String, expected: Command) throws {
+        #expect(try parse(name, payload) == expected)
+    }
+
+    @Test(arguments: [
+        ("volume", "101"), ("volume", "-1"), ("volume", "12.5"), ("volume", ""),
+        ("mute", "yes"), ("mute", ""), ("sleep", ""), ("sleep", "now"), ("shutdown", "true"),
+        ("display", "off"), ("media_playback", "stop"), ("screensaver", "Unbekannt"),
+        ("app", "Terminal"), ("app", "/tmp/evil.command"), ("app", ""), ("say", "  "),
+        ("notification", ""), ("notification", #"{"title":"x"}"#), ("shell", "ls")
+    ])
+    func rejected(name: String, payload: String) {
+        #expect(throws: Command.Rejected.self) { try parse(name, payload) }
+    }
+
+    @Test func notificationAcceptsTextAndJSON() throws {
+        #expect(try parse("notification", "Hallo") == .notification(title: "Mac2MQTT", message: "Hallo"))
+        #expect(try parse("notification", #"{"title":"Tür","message":"Offen"}"#) == .notification(title: "Tür", message: "Offen"))
+    }
+
+    @Test func textLengthIsLimited() {
+        #expect(throws: Never.self) { try parse("say", String(repeating: "a", count: Command.maxTextLength)) }
+        #expect(throws: Command.Rejected.self) { try parse("say", String(repeating: "a", count: Command.maxTextLength + 1)) }
+    }
+
+    @Test func logTextHidesMessages() throws {
+        #expect(try !parse("say", "geheim").logText.contains("geheim"))
+        #expect(try !parse("notification", "geheim").logText.contains("geheim"))
+    }
+}

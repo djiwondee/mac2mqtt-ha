@@ -1,0 +1,169 @@
+import Foundation
+
+/// Baut die Discovery-Nachricht für Home Assistant: eine retained Nachricht pro Mac, die alle
+/// Entitäten enthält (https://www.home-assistant.io/integrations/mqtt/, „Device discovery“).
+public struct Discovery {
+    public struct Device {
+        public let id: String
+        public let name: String
+        public let model: String
+        public let osVersion: String
+        public let suggestedArea: String?
+
+        public init(id: String, name: String, model: String, osVersion: String, suggestedArea: String?) {
+            self.id = id
+            self.name = name
+            self.model = model
+            self.osVersion = osVersion
+            self.suggestedArea = suggestedArea
+        }
+    }
+
+    public let device: Device
+    public let baseTopic: String
+    public let prefix: String
+    public let version: String
+    public let hasBattery: Bool
+    public let apps: [String]
+    public let screenSavers: [String]
+
+    public init(device: Device, baseTopic: String, prefix: String, version: String,
+                hasBattery: Bool, apps: [String], screenSavers: [String]) {
+        self.device = device
+        self.baseTopic = baseTopic
+        self.prefix = prefix
+        self.version = version
+        self.hasBattery = hasBattery
+        self.apps = apps
+        self.screenSavers = screenSavers
+    }
+
+    /// Home Assistant erlaubt in der Kennung nur [a-zA-Z0-9_-].
+    public var objectID: String {
+        "mac2mqtt_" + String(device.id.map { $0.isASCII && ($0.isLetter || $0.isNumber || $0 == "_" || $0 == "-") ? $0 : "_" })
+    }
+
+    public var topic: String { "\(prefix)/device/\(objectID)/config" }
+
+    /// Entitäten, die es auf diesem Mac gerade nicht gibt, mit ihrem Typ.
+    public var absentComponents: [String: String] {
+        optionalPlatforms.filter { components[$0.key] == nil }
+    }
+
+    private var optionalPlatforms: [String: String] {
+        ["battery": "sensor", "power_source": "sensor", "app": "select", "screensaver": "select"]
+    }
+
+    /// - Parameter removingAbsent: Nennt fehlende Entitäten nur mit ihrem Typ. Home Assistant löscht
+    ///   sie dann, falls es sie von früher kennt. Danach muss die Nachricht ohne sie folgen.
+    public func payload(removingAbsent: Bool = false) throws -> String {
+        var all: [String: [String: Any]] = components
+        if removingAbsent {
+            for (key, platform) in absentComponents { all[key] = ["platform": platform] }
+        }
+        var deviceInfo: [String: Any] = [
+            "identifiers": [objectID],
+            "name": device.name,
+            "manufacturer": "Apple",
+            "model": device.model,
+            "sw_version": "macOS \(device.osVersion)"
+        ]
+        if let area = device.suggestedArea, !area.isEmpty { deviceInfo["suggested_area"] = area }
+
+        let root: [String: Any] = [
+            "device": deviceInfo,
+            "origin": ["name": "mac2mqtt", "sw_version": version],
+            "components": all
+        ]
+        let data = try JSONSerialization.data(withJSONObject: root, options: [.sortedKeys, .withoutEscapingSlashes])
+        return String(decoding: data, as: UTF8.self)
+    }
+
+    var components: [String: [String: Any]] {
+        var result: [String: [String: Any]] = [:]
+
+        func add(_ key: String, _ platform: String, _ name: String, icon: String? = nil, _ options: [String: Any]) {
+            var entity = options
+            entity["platform"] = platform
+            entity["unique_id"] = "\(objectID)_\(key)"
+            entity["name"] = name
+            if let icon { entity["icon"] = icon }
+            // „Alive“ ist selbst das Verfügbarkeits-Topic und soll „aus“ statt „nicht verfügbar“ zeigen.
+            if key != "alive" {
+                entity["availability_topic"] = status("alive")
+                entity["payload_available"] = "true"
+                entity["payload_not_available"] = "false"
+            }
+            result[key] = entity
+        }
+
+        func binarySensor(_ key: String, _ name: String, icon: String? = nil, _ extra: [String: Any] = [:]) {
+            add(key, "binary_sensor", name, icon: icon, extra.merging([
+                "state_topic": status(key), "payload_on": "true", "payload_off": "false"
+            ]) { own, _ in own })
+        }
+
+        func button(_ key: String, _ name: String, icon: String, command name2: String, press: String) {
+            add(key, "button", name, icon: icon, ["command_topic": command(name2), "payload_press": press])
+        }
+
+        func toggle(_ key: String, _ name: String, icon: String, state: String, command name2: String, on: String, off: String) {
+            add(key, "switch", name, icon: icon, [
+                "state_topic": status(state), "state_on": "true", "state_off": "false",
+                "command_topic": command(name2), "payload_on": on, "payload_off": off
+            ])
+        }
+
+        binarySensor("alive", "Alive", ["device_class": "connectivity", "entity_category": "diagnostic"])
+        binarySensor("display", "Display", icon: "mdi:monitor")
+        binarySensor("locked", "Locked", icon: "mdi:lock")   // device_class lock bedeutet bei „an“ das Gegenteil
+        binarySensor("media_playing", "Media playing", icon: "mdi:play-circle")
+        add("display_changed_at", "sensor", "Display changed at", [
+            "state_topic": status("display_changed_at"), "device_class": "timestamp", "entity_category": "diagnostic"
+        ])
+        if hasBattery {
+            add("battery", "sensor", "Battery", [
+                "state_topic": status("battery"), "device_class": "battery", "state_class": "measurement",
+                "unit_of_measurement": "%", "entity_category": "diagnostic"
+            ])
+            add("power_source", "sensor", "Power source", icon: "mdi:power-plug", [
+                "state_topic": status("power_source"), "device_class": "enum",
+                "options": ["ac_power", "battery", "ups_power"], "entity_category": "diagnostic"
+            ])
+        }
+
+        add("volume", "number", "Volume", icon: "mdi:volume-high", [
+            "state_topic": status("volume"), "command_topic": command("volume"),
+            "min": 0, "max": 100, "step": 1, "mode": "slider", "unit_of_measurement": "%"
+        ])
+        toggle("mute", "Mute", icon: "mdi:volume-off", state: "mute", command: "mute", on: "true", off: "false")
+        toggle("display_power", "Display power", icon: "mdi:monitor", state: "display", command: "display", on: "wake", off: "sleep")
+        toggle("media_playback", "Media playback", icon: "mdi:play-pause", state: "media_playing",
+               command: "media_playback", on: "play", off: "pause")
+
+        button("play_pause", "Play pause", icon: "mdi:play-pause", command: "media_playback", press: "toggle")
+        button("sleep", "Sleep", icon: "mdi:power-sleep", command: "sleep", press: "sleep")
+        button("display_sleep", "Display sleep", icon: "mdi:monitor-off", command: "display", press: "sleep")
+        button("display_wake", "Display wake", icon: "mdi:monitor-shimmer", command: "display", press: "wake")
+        button("start_screensaver", "Start screensaver", icon: "mdi:monitor-star", command: "screensaver", press: "start")
+        button("shutdown", "Shutdown", icon: "mdi:power", command: "shutdown", press: "shutdown")
+
+        if !apps.isEmpty {
+            add("app", "select", "App", icon: "mdi:apps", [
+                "state_topic": status("app"), "command_topic": command("app"), "options": apps
+            ])
+        }
+        if !screenSavers.isEmpty {
+            add("screensaver", "select", "Screensaver", icon: "mdi:monitor-star", [
+                "state_topic": status("screensaver"), "command_topic": command("screensaver"), "options": screenSavers
+            ])
+        }
+
+        add("notification", "notify", "Notification", icon: "mdi:message-text", ["command_topic": command("notification")])
+        add("say", "notify", "Say", icon: "mdi:account-voice", ["command_topic": command("say")])
+        return result
+    }
+
+    private func status(_ name: String) -> String { "\(baseTopic)/status/\(name)" }
+    private func command(_ name: String) -> String { "\(baseTopic)/command/\(name)" }
+}

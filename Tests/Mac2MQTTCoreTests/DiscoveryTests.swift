@@ -1,0 +1,88 @@
+import Foundation
+import Testing
+@testable import Mac2MQTTCore
+
+private func makeDiscovery(hasBattery: Bool = true, apps: [String] = ["Safari"], screenSavers: [String] = ["Fliqlo"],
+                           id: String = "abc123", area: String? = "Büro") -> Discovery {
+    Discovery(device: .init(id: id, name: "my-macbook", model: "Mac14,2", osVersion: "15.8", suggestedArea: area),
+              baseTopic: "mac2mqtt/my-macbook", prefix: "homeassistant", version: "1.0",
+              hasBattery: hasBattery, apps: apps, screenSavers: screenSavers)
+}
+
+private func decode(_ payload: String) throws -> [String: Any] {
+    try #require(try JSONSerialization.jsonObject(with: Data(payload.utf8)) as? [String: Any])
+}
+
+private func components(_ payload: String) throws -> [String: [String: Any]] {
+    try #require(try decode(payload)["components"] as? [String: [String: Any]])
+}
+
+@Suite struct DiscoveryTests {
+    @Test func topicFollowsDeviceDiscoveryFormat() {
+        #expect(makeDiscovery().topic == "homeassistant/device/mac2mqtt_abc123/config")
+        #expect(makeDiscovery(id: "a/b+ü").objectID == "mac2mqtt_a_b__")
+    }
+
+    @Test func rootContainsDeviceAndOrigin() throws {
+        let root = try decode(makeDiscovery().payload())
+        let device = try #require(root["device"] as? [String: Any])
+        #expect(device["identifiers"] as? [String] == ["mac2mqtt_abc123"])
+        #expect(device["name"] as? String == "my-macbook")
+        #expect(device["manufacturer"] as? String == "Apple")
+        #expect(device["model"] as? String == "Mac14,2")
+        #expect(device["sw_version"] as? String == "macOS 15.8")
+        #expect(device["suggested_area"] as? String == "Büro")
+        #expect((root["origin"] as? [String: Any])?["name"] as? String == "mac2mqtt")
+    }
+
+    @Test func areaIsOmittedWhenNotSet() throws {
+        for area in [nil, ""] {
+            let device = try decode(makeDiscovery(area: area).payload())["device"] as? [String: Any]
+            #expect(device?["suggested_area"] == nil)
+        }
+    }
+
+    @Test func everyComponentHasPlatformAndUniqueID() throws {
+        let all = try components(makeDiscovery().payload())
+        #expect(all.count == 21)
+        #expect(all.values.allSatisfy { $0["platform"] is String && $0["name"] is String })
+        #expect(Set(all.values.compactMap { $0["unique_id"] as? String }).count == all.count)
+    }
+
+    @Test func availabilityUsesAliveExceptForAliveItself() throws {
+        for (key, entity) in try components(makeDiscovery().payload()) {
+            let topic = entity["availability_topic"] as? String
+            #expect(topic == (key == "alive" ? nil : "mac2mqtt/my-macbook/status/alive"), "\(key)")
+        }
+    }
+
+    @Test func missingHardwareAndEmptyListsAreLeftOut() throws {
+        let discovery = makeDiscovery(hasBattery: false, apps: [], screenSavers: [])
+        let all = try components(discovery.payload())
+        for key in ["battery", "power_source", "app", "screensaver"] { #expect(all[key] == nil) }
+
+        let removing = try components(discovery.payload(removingAbsent: true))
+        #expect(removing["battery"] as? [String: String] == ["platform": "sensor"])
+        #expect(removing["app"] as? [String: String] == ["platform": "select"])
+    }
+
+    /// Was Home Assistant laut Discovery sendet, muss die Befehlsprüfung auch annehmen.
+    @Test func advertisedCommandsAreAccepted() throws {
+        let prefix = "mac2mqtt/my-macbook/command/"
+        for (key, entity) in try components(makeDiscovery().payload()) {
+            guard let topic = entity["command_topic"] as? String else { continue }
+            #expect(topic.hasPrefix(prefix))
+            var payloads = ["payload_press", "payload_on", "payload_off"].compactMap { entity[$0] as? String }
+            payloads += entity["options"] as? [String] ?? []
+            if entity["platform"] as? String == "number" { payloads = ["0", "100"] }
+            if entity["platform"] as? String == "notify" { payloads = ["Hallo"] }
+            #expect(!payloads.isEmpty)
+            for payload in payloads {
+                #expect(throws: Never.self, "\(key) \(payload)") {
+                    try Command.parse(name: String(topic.dropFirst(prefix.count)), payload: payload,
+                                      apps: ["Safari"], screenSavers: ["Fliqlo"])
+                }
+            }
+        }
+    }
+}

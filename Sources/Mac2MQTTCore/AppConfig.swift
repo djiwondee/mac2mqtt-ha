@@ -1,0 +1,87 @@
+import Foundation
+
+/// Inhalt von mac2mqtt.yaml. Dienst und App teilen sich diese Definition, damit die App beim
+/// Speichern keine Einträge verliert, die sie selbst nicht anzeigt.
+public struct AppConfig: Codable, Equatable, Sendable {
+    public struct MQTT: Codable, Equatable, Sendable {
+        public var host: String
+        public var port: Int
+        public var username: String?
+        public var password: String?
+        public var useTLS: Bool
+        public var keepAliveSeconds: UInt16
+
+        public init(host: String, port: Int, username: String?, password: String?, useTLS: Bool, keepAliveSeconds: UInt16) {
+            self.host = host
+            self.port = port
+            self.username = username
+            self.password = password
+            self.useTLS = useTLS
+            self.keepAliveSeconds = keepAliveSeconds
+        }
+    }
+
+    public struct Topics: Codable, Equatable, Sendable {
+        public var base: String
+
+        public init(base: String) { self.base = base }
+    }
+
+    public struct Intervals: Codable, Equatable, Sendable {
+        public var volumeSeconds: TimeInterval
+        public var batterySeconds: TimeInterval
+        public var displaySeconds: TimeInterval?
+        public var mediaSeconds: TimeInterval?
+
+        public init(volumeSeconds: TimeInterval, batterySeconds: TimeInterval, displaySeconds: TimeInterval?, mediaSeconds: TimeInterval?) {
+            self.volumeSeconds = volumeSeconds
+            self.batterySeconds = batterySeconds
+            self.displaySeconds = displaySeconds
+            self.mediaSeconds = mediaSeconds
+        }
+    }
+
+    public struct HomeAssistant: Codable, Equatable, Sendable {
+        public var discovery: Bool?
+        public var discoveryPrefix: String?
+        public var suggestedArea: String?
+
+        public init(discovery: Bool? = nil, discoveryPrefix: String? = nil, suggestedArea: String? = nil) {
+            self.discovery = discovery
+            self.discoveryPrefix = discoveryPrefix
+            self.suggestedArea = suggestedArea
+        }
+    }
+
+    public var computerName: String
+    public var mqtt: MQTT
+    public var topics: Topics
+    public var intervals: Intervals
+    public var homeAssistant: HomeAssistant?
+    /// Apps, die per MQTT gestartet werden dürfen (Name, Bundle-ID oder Pfad). Leer = keine.
+    public var apps: [String]?
+
+    public init(computerName: String, mqtt: MQTT, topics: Topics, intervals: Intervals,
+                homeAssistant: HomeAssistant? = nil, apps: [String]? = nil) {
+        self.computerName = computerName
+        self.mqtt = mqtt
+        self.topics = topics
+        self.intervals = intervals
+        self.homeAssistant = homeAssistant
+        self.apps = apps
+    }
+
+    public var baseTopic: String { "\(topics.base)/\(computerName)" }
+    public var discoveryEnabled: Bool { homeAssistant?.discovery ?? true }
+    public var discoveryPrefix: String {
+        let prefix = homeAssistant?.discoveryPrefix ?? ""
+        return prefix.isEmpty ? "homeassistant" : prefix
+    }
+
+    /// Ohne Leereinträge und Doppelte; die Reihenfolge bleibt.
+    public var allowedApps: [String] {
+        var seen = Set<String>()
+        return (apps ?? []).map { $0.trimmingCharacters(in: .whitespacesAndNewlines) }
+            .filter { !$0.isEmpty && seen.insert($0.lowercased()).inserted }
+    }
+}

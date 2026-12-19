@@ -31,8 +31,16 @@ let package = Package(
             dependencies: [
                 "CocoaMQTT",
                 "Yams",
+                "Mac2MQTTCore",
                 "Mac2MQTTKeychain"
             ]
+        ),
+        .target(
+            name: "Mac2MQTTCore"
+        ),
+        .testTarget(
+            name: "Mac2MQTTCoreTests",
+            dependencies: ["Mac2MQTTCore"]
         ),
         .target(
             name: "Mac2MQTTKeychain"
@@ -45,6 +53,7 @@ let package = Package(
             name: "Mac2MQTTControl",
             dependencies: [
                 "Yams",
+                "Mac2MQTTCore",
                 "Mac2MQTTKeychain"
             ]
         )

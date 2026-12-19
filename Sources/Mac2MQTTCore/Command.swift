@@ -1,0 +1,117 @@
+import Foundation
+
+public enum MediaPlaybackCommand: String, Equatable, Sendable {
+    case play, pause, toggle
+}
+
+/// Alles, was per MQTT ausgelöst werden kann. Andere Topics und Werte werden abgewiesen.
+public enum Command: Equatable, Sendable {
+    case volume(Int)
+    case mute(Bool)
+    case sleep
+    case shutdown
+    case display(on: Bool)
+    case say(String)
+    case notification(title: String, message: String)
+    case startScreenSaver
+    case screenSaver(String)
+    case app(String)
+    case media(MediaPlaybackCommand)
+
+    public static let maxTextLength = 2000
+
+    public struct Rejected: Error, Equatable, CustomStringConvertible {
+        public let description: String
+    }
+
+    /// - Parameters:
+    ///   - name: Teil des Topics nach „command/“.
+    ///   - apps: erlaubte Apps aus der Konfiguration.
+    ///   - screenSavers: Namen der installierten Bildschirmschoner.
+    public static func parse(name: String, payload: String, apps: [String], screenSavers: [String]) throws -> Command {
+        let value = payload.trimmingCharacters(in: .whitespacesAndNewlines)
+
+        func expect(_ allowed: String..., as command: Command) throws -> Command {
+            guard allowed.contains(value) else { throw invalid(allowed.joined(separator: " or ")) }
+            return command
+        }
+        // Der Wert selbst bleibt aus dem Protokoll, er kann private Texte enthalten.
+        func invalid(_ expected: String) -> Rejected { Rejected(description: "\(name): invalid payload, expected \(expected)") }
+
+        switch name {
+        case "volume":
+            guard let volume = Int(value), (0...100).contains(volume) else { throw invalid("an integer from 0 to 100") }
+            return .volume(volume)
+        case "mute":
+            switch value {
+            case "true": return .mute(true)
+            case "false": return .mute(false)
+            default: throw invalid("true or false")
+            }
+        case "sleep": return try expect("sleep", as: .sleep)
+        case "shutdown": return try expect("shutdown", as: .shutdown)
+        case "displaysleep": return try expect("displaysleep", as: .display(on: false))
+        case "displaywake": return try expect("displaywake", "wake", as: .display(on: true))
+        case "display":
+            switch value {
+            case "wake": return .display(on: true)
+            case "sleep": return .display(on: false)
+            default: throw invalid("wake or sleep")
+            }
+        case "media_playback":
+            guard let media = MediaPlaybackCommand(rawValue: value) else { throw invalid("play, pause or toggle") }
+            return .media(media)
+        case "play_pause":
+            return .media(.toggle)
+        case "say":
+            return .say(try text(value, name))
+        case "notification":
+            return try notification(value, name)
+        case "screensaver":
+            if let saver = screenSavers.first(where: { $0.caseInsensitiveCompare(value) == .orderedSame }) { return .screenSaver(saver) }
+            guard value == "start" else { throw invalid("start or the name of an installed screen saver") }
+            return .startScreenSaver
+        case "app":
+            guard let app = apps.first(where: { $0.caseInsensitiveCompare(value) == .orderedSame }) else {
+                throw invalid("an app from the list in mac2mqtt.yaml")
+            }
+            return .app(app)
+        default:
+            throw Rejected(description: "unknown command")
+        }
+    }
+
+    private static func text(_ value: String, _ name: String) throws -> String {
+        guard !value.isEmpty else { throw Rejected(description: "\(name): empty text") }
+        guard value.count <= maxTextLength else { throw Rejected(description: "\(name): text is longer than \(maxTextLength) characters") }
+        return value
+    }
+
+    /// Reiner Text oder {"title": "...", "message": "..."}.
+    private static func notification(_ value: String, _ name: String) throws -> Command {
+        guard let object = try? JSONSerialization.jsonObject(with: Data(value.utf8)) as? [String: Any] else {
+            return .notification(title: "Mac2MQTT", message: try text(value, name))
+        }
+        guard let message = object["message"] as? String else { throw Rejected(description: "\(name): JSON without \"message\"") }
+        return .notification(title: try text(object["title"] as? String ?? "Mac2MQTT", name), message: try text(message, name))
+    }
+}
+
+extension Command {
+    /// Für das Protokoll; Texte erscheinen nur mit ihrer Länge.
+    public var logText: String {
+        switch self {
+        case .volume(let value): "volume \(value)"
+        case .mute(let value): "mute \(value)"
+        case .sleep: "sleep"
+        case .shutdown: "shutdown"
+        case .display(let on): "display \(on ? "wake" : "sleep")"
+        case .say(let text): "say (\(text.count) characters)"
+        case .notification(_, let message): "notification (\(message.count) characters)"
+        case .startScreenSaver: "screensaver start"
+        case .screenSaver(let name): "screensaver \(name)"
+        case .app(let name): "app \(name)"
+        case .media(let command): "media_playback \(command.rawValue)"
+        }
+    }
+}
