@@ -523,10 +523,21 @@ func speakWithMediaPauseAndMuteRestore(_ text: String) throws {
     }
 }
 
-/// Zeigt einen Dialog im Vordergrund und kehrt sofort zurück. AppleScript bräuchte die Erlaubnis,
-/// „System Events“ zu steuern, und hielte bis zum Klick auf „OK“ alle weiteren Befehle auf.
+/// Zeigt die Mitteilung über die App in der Mitteilungszentrale, ersatzweise als Dialog.
 func showNotification(title: String, message: String) throws {
-    let error = CFUserNotificationDisplayNotice(0, kCFUserNotificationPlainAlertLevel, nil, nil, nil,
+    let app = AppLocation.read(fromDirectory: supportDir)
+    if let app {
+        let request = try JSONEncoder().encode(NotificationRequest(title: title, message: message))
+        let answer = try? runProcess("\(app)/Contents/MacOS/mac2mqtt-ui", ["--notify"], input: String(decoding: request, as: UTF8.self))
+        switch answer.flatMap(NotificationResult.init) {
+        case .posted: return
+        case .denied: throw ShellError.failed("notifications from Mac2MQTT are turned off in System Settings")
+        case .unavailable, nil: logMessage("Notification Center not available, showing a dialog instead", .warning)
+        }
+    }
+    // Kehrt sofort zurück, sonst hielte der Dialog bis zum Klick auf „OK“ alle weiteren Befehle auf.
+    let icon = app.map { URL(fileURLWithPath: "\($0)/Contents/Resources/AppIcon.icns") as CFURL }
+    let error = CFUserNotificationDisplayNotice(0, kCFUserNotificationPlainAlertLevel, icon, nil, nil,
                                                 title as CFString, message as CFString, "OK" as CFString)
     guard error == 0 else { throw ShellError.failed("Dialog could not be shown (\(error))") }
 }

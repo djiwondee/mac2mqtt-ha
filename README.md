@@ -52,7 +52,7 @@ Reacts to:
 - `command/displaywake`
 - `command/display` (`sleep` or `wake`)
 - `command/say` (payload is spoken with macOS text-to-speech; playback and mute are paused/changed before and restored afterwards)
-- `command/notification` (payload as text or JSON: `{"title":"Title","message":"Text"}`; always shown as a foreground dialog)
+- `command/notification` (payload as text or JSON: `{"title":"Title","message":"Text"}`; shown in Notification Center; as a dialog if the app may not send notifications yet)
 - `command/screensaver` (`start` or the name of an installed `.saver`)
 - `command/app` (launch or activate an app from the `apps` list in the configuration)
 - `command/media_playback` (`play`, `pause` or `toggle`)
@@ -249,6 +249,7 @@ data:
 | Problem | Fix |
 |---|---|
 | No topics in the broker | Open **Logs** in the menu bar – usually a wrong host or credentials. |
+| No notifications | Start the app once and allow notifications, or turn them on under *System Settings → Notifications → Mac2MQTT*. A Focus can also hold them back. |
 | Volume/media don't react | macOS asks for Automation/Accessibility permissions the first time – allow them. |
 | `media_playing` is wrong / play resumes the wrong app | Since macOS 15.4 Apple blocks “Now Playing” for third-party processes. mac2mqttd therefore queries it through `/usr/bin/perl` with `libMac2MQTTNowPlaying.dylib` (next to `mac2mqttd`). The log must show “Now Playing: helper started”. |
 | Service doesn't start after reboot | Check `launchctl print gui/$(id -u)/com.example.mac2mqttd` or press **Start Service** in the app again. |

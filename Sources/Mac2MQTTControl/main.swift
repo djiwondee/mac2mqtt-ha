@@ -2,6 +2,7 @@ import AppKit
 import Foundation
 import Mac2MQTTCore
 import Mac2MQTTKeychain
+import UserNotifications
 import Yams
 
 enum Paths {
@@ -247,7 +248,7 @@ func migrateLegacyInstallIfNeeded() -> String? {
 }
 
 @MainActor
-final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
+final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate, UNUserNotificationCenterDelegate {
     private var statusItem: NSStatusItem!
     private var settingsWindow: NSWindow?
     private var logsWindow: NSWindow?
@@ -262,6 +263,11 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
         if migrationError == nil { syncRuntimeIfBundleChanged() }
         buildMenu()
         refreshStateTitle()
+        if Bundle.main.bundleIdentifier != nil {
+            try? AppLocation.write(Bundle.main.bundlePath, toDirectory: Paths.appDir)
+            UNUserNotificationCenter.current().delegate = self
+            UserNotifications.requestPermission()
+        }
         if let migrationError {
             showAlert(String(localized: "Moving to Application Support failed"), migrationError)
         } else if let error = movePasswordToKeychainIfNeeded() {
@@ -273,6 +279,10 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
             Task { @MainActor in self?.checkForUpdates(interactive: false) }
         }
     }
+
+    /// Auch anzeigen, wenn gerade ein Fenster dieser App vorne ist.
+    nonisolated func userNotificationCenter(_ center: UNUserNotificationCenter, willPresent notification: UNNotification) async
+        -> UNNotificationPresentationOptions { [.banner, .list, .sound] }
 
     private func buildMenu() {
         statusItem = NSStatusBar.system.statusItem(withLength: NSStatusItem.variableLength)
@@ -747,6 +757,8 @@ final class LogsViewController: NSViewController {
         if atEnd { textView.scrollToEndOfDocument(nil) }
     }
 }
+
+if CommandLine.arguments.contains("--notify") { UserNotifications.postFromStandardInput() }
 
 let app = NSApplication.shared
 let delegate = AppDelegate()

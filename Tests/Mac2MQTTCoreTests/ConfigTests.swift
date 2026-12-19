@@ -35,7 +35,7 @@ intervals: {volumeSeconds: 2, batterySeconds: 60}
         #expect(config.allowedApps == ["Safari", "Mail"])
     }
 
-    @Test func connectionStatusSurvivesTheFile() throws {
+    @Test func statusAndAppLocationSurviveTheFile() throws {
         let directory = NSTemporaryDirectory() + UUID().uuidString
         try FileManager.default.createDirectory(atPath: directory, withIntermediateDirectories: true)
         defer { try? FileManager.default.removeItem(atPath: directory) }
@@ -43,5 +43,8 @@ intervals: {volumeSeconds: 2, batterySeconds: 60}
         let status = ConnectionStatus(state: .rejected, broker: "broker.local")
         try status.write(toDirectory: directory)
         #expect(ConnectionStatus.read(fromDirectory: directory) == status)
+        #expect(AppLocation.read(fromDirectory: directory) == nil)
+        try AppLocation.write("/Applications/Mac2MQTT.app", toDirectory: directory)
+        #expect(AppLocation.read(fromDirectory: directory) == "/Applications/Mac2MQTT.app")
     }
 }

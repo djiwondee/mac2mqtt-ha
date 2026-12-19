@@ -101,7 +101,7 @@ Die Menüleisten-App schreibt diese Datei für dich; von Hand bearbeiten ist nur
   - `command/displaywake`
   - `command/display` (`sleep` oder `wake`)
   - `command/say` (Payload wird per macOS-Sprachausgabe vorgelesen; laufende Wiedergabe und Mute werden vorher pausiert/geändert und danach wiederhergestellt)
-  - `command/notification` (Payload als Text oder JSON: `{"title":"Titel","message":"Text"}`; erscheint immer als Vordergrund-Dialog)
+  - `command/notification` (Payload als Text oder JSON: `{"title":"Titel","message":"Text"}`; erscheint in der Mitteilungszentrale; als Dialog, solange die App noch keine Mitteilungen senden darf)
   - `command/screensaver` (`start` oder der Name eines nachinstallierten `.saver`)
   - `command/app` (App aus der Liste `apps` in der Konfiguration starten oder aktivieren)
   - `command/media_playback` (`play`, `pause` oder `toggle`)
@@ -288,6 +288,7 @@ data:
 | Problem | Lösung |
 |---|---|
 | Keine Topics im Broker | In der Menüleiste **Logs** öffnen – meist falscher Host oder falsche Zugangsdaten. |
+| Keine Mitteilungen | Die App einmal starten und Mitteilungen erlauben oder unter *Systemeinstellungen → Mitteilungen → Mac2MQTT* einschalten. Auch ein Fokus kann sie zurückhalten. |
 | Lautstärke/Medien reagieren nicht | macOS fragt beim ersten Mal nach Automations-/Bedienungshilfen-Rechten – zulassen. |
 | `media_playing` stimmt nicht / Play setzt falsche App fort | Seit macOS 15.4 sperrt Apple „Now Playing“ für fremde Programme. mac2mqttd fragt es deshalb über `/usr/bin/perl` mit `libMac2MQTTNowPlaying.dylib` (liegt neben `mac2mqttd`) ab. In den Logs muss „Now Playing: helper started“ stehen. |
 | Dienst startet nach Neustart nicht | `launchctl print gui/$(id -u)/com.example.mac2mqttd` prüfen bzw. in der App erneut **Dienst starten**. |

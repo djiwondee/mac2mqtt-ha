@@ -84,6 +84,8 @@ for BINARY in MacOS/mac2mqtt-ui Resources/mac2mqttd Resources/libMac2MQTTNowPlay
   FOUND="$(lipo -archs "${APP_DIR}/Contents/${BINARY}")"
   [[ "${FOUND}" == "${ARCH}" ]] || { echo "${APP_DIR}: ${BINARY} ist ${FOUND} statt ${ARCH}" >&2; exit 1; }
 done
+# Ad-hoc-Signatur: Ohne sie lässt macOS die App keine Mitteilungen senden.
+codesign --force --sign - "${APP_DIR}"
 echo "Done: ${APP_DIR}"
 done
 rm "${ICNS}"
