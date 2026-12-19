@@ -523,14 +523,12 @@ func speakWithMediaPauseAndMuteRestore(_ text: String) throws {
     }
 }
 
+/// Zeigt einen Dialog im Vordergrund und kehrt sofort zurück. AppleScript bräuchte die Erlaubnis,
+/// „System Events“ zu steuern, und hielte bis zum Klick auf „OK“ alle weiteren Befehle auf.
 func showNotification(title: String, message: String) throws {
-    let script = """
-    tell application "System Events"
-        activate
-        display dialog \(appleScriptQuoted(message)) with title \(appleScriptQuoted(title)) buttons {"OK"} default button "OK"
-    end tell
-    """
-    _ = try runProcess("/usr/bin/osascript", ["-e", script])
+    let error = CFUserNotificationDisplayNotice(0, kCFUserNotificationPlainAlertLevel, nil, nil, nil,
+                                                title as CFString, message as CFString, "OK" as CFString)
+    guard error == 0 else { throw ShellError.failed("Dialog could not be shown (\(error))") }
 }
 
 func isSessionLocked() -> Bool {
@@ -968,6 +966,7 @@ final class Daemon: NSObject, CocoaMQTTDelegate, @unchecked Sendable {
         // Reste einer Auswahl, falls der Dienst vor dem Zurücksetzen beendet wurde.
         if !config.allowedApps.isEmpty { publishStatusTopic("app", "None") }
         if !installedScreenSavers().isEmpty { publishStatusTopic("screensaver", "None") }
+        for field in ["say", "notification"] { publishStatusTopic(field, Discovery.textFieldState(busy: false)) }
     }
 
     /// Wird regelmäßig wiederholt: Nach einem Neustart des Dienstes kann der Broker die alte
@@ -1199,8 +1198,10 @@ final class Daemon: NSObject, CocoaMQTTDelegate, @unchecked Sendable {
         case .sleep: try sleepMac()
         case .shutdown: try shutdownMac()
         case .display(let on): try on ? displayWake() : displaySleep()
-        case .say(let text): try speakWithMediaPauseAndMuteRestore(text)
-        case .notification(let title, let message): try showNotification(title: title, message: message)
+        case .say(let text):
+            try withBusyTextField("say") { try speakWithMediaPauseAndMuteRestore(text) }
+        case .notification(let title, let message):
+            try withBusyTextField("notification") { try showNotification(title: title, message: message) }
         case .startScreenSaver: try startScreenSaver()
         case .screenSaver(let name):
             guard let saver = savers.first(where: { $0.name == name }) else { return }
@@ -1219,6 +1220,17 @@ final class Daemon: NSObject, CocoaMQTTDelegate, @unchecked Sendable {
     private func confirmSelection(_ suffix: String, _ value: String) {
         workQueue.async { [weak self] in self?.publishStatusTopic(suffix, value) }
         workQueue.asyncAfter(deadline: .now() + 2) { [weak self] in self?.publishStatusTopic(suffix, "None") }
+    }
+
+    private func withBusyTextField(_ suffix: String, _ body: () throws -> Void) rethrows {
+        workQueue.async { [weak self] in self?.publishStatusTopic(suffix, Discovery.textFieldState(busy: true)) }
+        defer {
+            // Kurz stehen lassen, sonst übergeht die Oberfläche den Wechsel und leert das Feld nicht.
+            workQueue.asyncAfter(deadline: .now() + 1) { [weak self] in
+                self?.publishStatusTopic(suffix, Discovery.textFieldState(busy: false))
+            }
+        }
+        try body()
     }
 
     private func controlMedia(_ command: MediaPlaybackCommand) throws {

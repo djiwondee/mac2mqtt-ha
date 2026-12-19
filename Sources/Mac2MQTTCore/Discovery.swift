@@ -159,9 +159,25 @@ public struct Discovery {
             ])
         }
 
+        // Eingabefelder für die Oberfläche; „notify“ hat dort keine, taugt aber für Automationen und lange Texte.
+        func textField(_ key: String, _ name: String, icon: String) {
+            add("\(key)_text", "text", name, icon: icon, [
+                "command_topic": command(key), "state_topic": status(key),
+                "value_template": "{{ value_json.text }}", "max": 255
+            ])
+        }
+        textField("notification", "Notification text", icon: "mdi:message-text")
+        textField("say", "Say text", icon: "mdi:account-voice")
+
         add("notification", "notify", "Notification", icon: "mdi:message-text", ["command_topic": command("notification")])
         add("say", "notify", "Say", icon: "mdi:account-voice", ["command_topic": command("say")])
         return result
+    }
+
+    /// Zustand der Eingabefelder: „…“, solange der Befehl läuft, danach leer. So lässt sich derselbe
+    /// Text noch einmal senden, und er selbst landet nicht im Verlauf von Home Assistant.
+    public static func textFieldState(busy: Bool) -> String {
+        busy ? #"{"text":"…"}"# : #"{"text":""}"#   // eine leere Nachricht würde das retained Topic löschen
     }
 
     private func status(_ name: String) -> String { "\(baseTopic)/status/\(name)" }

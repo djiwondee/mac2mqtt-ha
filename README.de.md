@@ -257,7 +257,8 @@ Nach jedem Verbinden sendet der Dienst eine retained Nachricht an `homeassistant
 | `switch` | Mute, Display power, Media playback |
 | `button` | Play pause, Sleep, Display sleep, Display wake, Start screensaver, Shutdown |
 | `select` | App (aus der Liste `apps`), Screensaver (installierte `.saver`); nur, wenn es etwas zur Auswahl gibt |
-| `notify` | Notification, Say |
+| `text` | Notification text, Say text: Text ins Feld tippen und Enter drücken (bis 255 Zeichen); das Feld zeigt kurz „…“ und ist dann wieder leer |
+| `notify` | Notification, Say: für Automationen und längere Texte; Home Assistant zeigt dafür kein Eingabefeld |
 
 Wenn der Mac schläft oder der Dienst endet, sind alle Entitäten „nicht verfügbar“. Nur **Alive** wechselt stattdessen auf „aus“.
 

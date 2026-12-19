@@ -44,7 +44,7 @@ private func components(_ payload: String) throws -> [String: [String: Any]] {
 
     @Test func everyComponentHasPlatformAndUniqueID() throws {
         let all = try components(makeDiscovery().payload())
-        #expect(all.count == 21)
+        #expect(all.count == 23)
         #expect(all.values.allSatisfy { $0["platform"] is String && $0["name"] is String })
         #expect(Set(all.values.compactMap { $0["unique_id"] as? String }).count == all.count)
     }
@@ -66,6 +66,18 @@ private func components(_ payload: String) throws -> [String: [String: Any]] {
         #expect(removing["app"] as? [String: String] == ["platform": "select"])
     }
 
+    @Test func textFieldsMatchTheirState() throws {
+        let all = try components(makeDiscovery().payload())
+        for name in ["say", "notification"] {
+            let field = try #require(all["\(name)_text"])
+            #expect(field["state_topic"] as? String == "mac2mqtt/my-macbook/status/\(name)")
+            #expect(field["command_topic"] as? String == "mac2mqtt/my-macbook/command/\(name)")
+            #expect(field["value_template"] as? String == "{{ value_json.text }}")
+        }
+        #expect(try decode(Discovery.textFieldState(busy: false))["text"] as? String == "")
+        #expect(try decode(Discovery.textFieldState(busy: true))["text"] as? String == "…")
+    }
+
     /// Was Home Assistant laut Discovery sendet, muss die Befehlsprüfung auch annehmen.
     @Test func advertisedCommandsAreAccepted() throws {
         let prefix = "mac2mqtt/my-macbook/command/"
@@ -75,7 +87,7 @@ private func components(_ payload: String) throws -> [String: [String: Any]] {
             var payloads = ["payload_press", "payload_on", "payload_off"].compactMap { entity[$0] as? String }
             payloads += entity["options"] as? [String] ?? []
             if entity["platform"] as? String == "number" { payloads = ["0", "100"] }
-            if entity["platform"] as? String == "notify" { payloads = ["Hallo"] }
+            if ["notify", "text"].contains(entity["platform"] as? String) { payloads = ["Hallo"] }
             #expect(!payloads.isEmpty)
             for payload in payloads {
                 #expect(throws: Never.self, "\(key) \(payload)") {

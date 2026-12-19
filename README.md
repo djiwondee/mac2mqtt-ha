@@ -218,7 +218,8 @@ After every connect the daemon publishes one retained message to `homeassistant/
 | `switch` | Mute, Display power, Media playback |
 | `button` | Play pause, Sleep, Display sleep, Display wake, Start screensaver, Shutdown |
 | `select` | App (from the `apps` list), Screensaver (installed `.saver` files); only if there is something to choose |
-| `notify` | Notification, Say |
+| `text` | Notification text, Say text: type into the field and press Enter (up to 255 characters); the field shows “…” and is then empty again |
+| `notify` | Notification, Say: for automations and longer texts; Home Assistant shows no input field for them |
 
 When the Mac sleeps or the daemon stops, all entities become unavailable, except **Alive**, which turns off.
 
