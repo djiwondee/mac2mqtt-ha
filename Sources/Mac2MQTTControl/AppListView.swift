@@ -192,7 +192,8 @@ final class AppListView: NSView, NSTableViewDataSource, NSTableViewDelegate {
         let folders = ["/Applications", "/Applications/Utilities", "/System/Applications",
                        "/System/Applications/Utilities", "\(NSHomeDirectory())/Applications"]
         let path = folders.map { "\($0)/\(entry).app" }.first { FileManager.default.fileExists(atPath: $0) }
-        return path.map { workspace.icon(forFile: $0) } ?? workspace.icon(for: .application)
+        // Safari ist in /Applications nur ein Verweis und bekäme sonst einen Pfeil ins Symbol.
+        return path.map { workspace.icon(forFile: URL(fileURLWithPath: $0).resolvingSymlinksInPath().path) } ?? workspace.icon(for: .application)
     }
 }
 
