@@ -27,20 +27,6 @@ public struct AppConfig: Codable, Equatable, Sendable {
         public init(base: String) { self.base = base }
     }
 
-    public struct Intervals: Codable, Equatable, Sendable {
-        public var volumeSeconds: TimeInterval
-        public var batterySeconds: TimeInterval
-        public var displaySeconds: TimeInterval?
-        public var mediaSeconds: TimeInterval?
-
-        public init(volumeSeconds: TimeInterval, batterySeconds: TimeInterval, displaySeconds: TimeInterval?, mediaSeconds: TimeInterval?) {
-            self.volumeSeconds = volumeSeconds
-            self.batterySeconds = batterySeconds
-            self.displaySeconds = displaySeconds
-            self.mediaSeconds = mediaSeconds
-        }
-    }
-
     public struct HomeAssistant: Codable, Equatable, Sendable {
         public var discovery: Bool?
         public var discoveryPrefix: String?
@@ -66,18 +52,16 @@ public struct AppConfig: Codable, Equatable, Sendable {
     public var computerName: String
     public var mqtt: MQTT
     public var topics: Topics
-    public var intervals: Intervals
     public var homeAssistant: HomeAssistant?
     /// Apps, die per MQTT gestartet werden dürfen (Name, Bundle-ID oder Pfad). Leer = keine.
     public var apps: [String]?
     public var camera: Camera?
 
-    public init(computerName: String, mqtt: MQTT, topics: Topics, intervals: Intervals,
+    public init(computerName: String, mqtt: MQTT, topics: Topics,
                 homeAssistant: HomeAssistant? = nil, apps: [String]? = nil, camera: Camera? = nil) {
         self.computerName = computerName
         self.mqtt = mqtt
         self.topics = topics
-        self.intervals = intervals
         self.homeAssistant = homeAssistant
         self.apps = apps
         self.camera = camera

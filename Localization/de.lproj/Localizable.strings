@@ -23,10 +23,6 @@
 "MQTT user" = "MQTT-Benutzer";
 "MQTT password" = "MQTT-Passwort";
 "Topic base" = "Topic-Basis";
-"Volume interval (s)" = "Intervall Lautstärke (s)";
-"Battery interval (s)" = "Intervall Batterie (s)";
-"Display interval (s)" = "Intervall Display (s)";
-"Media interval (s)" = "Intervall Medien (s)";
 "Enable MQTT TLS" = "MQTT TLS aktivieren";
 "Announce this Mac to Home Assistant" = "Diesen Mac bei Home Assistant anmelden";
 "Allow camera snapshots from Home Assistant" = "Schnappschüsse der Kamera durch Home Assistant erlauben";

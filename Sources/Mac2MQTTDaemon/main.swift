@@ -103,7 +103,7 @@ func runProcess(_ launchPath: String, _ args: [String], input: String? = nil) th
     return output
 }
 
-// Abfragen laufen im Sekundentakt und deshalb direkt über Systemaufrufe: Ein Programmstart
+// Abfragen laufen oft und deshalb direkt über Systemaufrufe: Ein Programmstart
 // (osascript, pmset) kostet dafür ein Vielfaches an CPU-Zeit.
 
 private func audioProperty<T: BitwiseCopyable>(_ object: AudioObjectID, _ selector: AudioObjectPropertySelector,
@@ -114,8 +114,8 @@ private func audioProperty<T: BitwiseCopyable>(_ object: AudioObjectID, _ select
     return AudioObjectGetPropertyData(object, &address, 0, nil, &size, &value) == noErr ? value : nil
 }
 
-/// CoreAudio meldet Änderungen (z. B. Kopfhörer eingesteckt) sonst über die Haupt-Run-Loop. Die läuft
-/// im Dienst nicht (dispatchMain), und er bliebe am alten Ausgabegerät hängen. NULL = eigener Thread.
+/// CoreAudio meldet Änderungen (z. B. Kopfhörer eingesteckt) dann über einen eigenen Thread (NULL)
+/// statt über die Haupt-Run-Loop und hängt nicht davon ab, was dort gerade läuft.
 func useOwnThreadForAudioNotifications() {
     var address = AudioObjectPropertyAddress(mSelector: kAudioHardwarePropertyRunLoop,
                                              mScope: kAudioObjectPropertyScopeGlobal,
@@ -126,7 +126,7 @@ func useOwnThreadForAudioNotifications() {
     if status != noErr { logMessage("Audio notifications could not be set up (\(status))", .warning) }
 }
 
-private func defaultOutputDevice() -> AudioObjectID? {
+func defaultOutputDevice() -> AudioObjectID? {
     audioProperty(AudioObjectID(kAudioObjectSystemObject), kAudioHardwarePropertyDefaultOutputDevice,
                   kAudioObjectPropertyScopeGlobal, AudioObjectID(kAudioObjectUnknown))
 }
@@ -597,31 +597,9 @@ func showNotification(title: String, message: String) throws {
     guard error == 0 else { throw ShellError.failed("Dialog could not be shown (\(error))") }
 }
 
+/// IOConsoleLocked im IORegistry bleibt oft auf „nein“, wenn das ausgeschaltete Display sperrt.
 func isSessionLocked() -> Bool {
-    let root = IORegistryEntryFromPath(kIOMainPortDefault, "IOService:/")
-    guard root != 0 else { return false }
-    defer { IOObjectRelease(root) }
-
-    guard let property = IORegistryEntryCreateCFProperty(
-        root,
-        "IOConsoleLocked" as CFString,
-        kCFAllocatorDefault,
-        0
-    )?.takeRetainedValue() else {
-        return false
-    }
-
-    if let locked = property as? Bool {
-        return locked
-    }
-    if let locked = property as? NSNumber {
-        return locked.boolValue
-    }
-    if let locked = property as? String {
-        return locked.localizedCaseInsensitiveContains("yes") ||
-            locked.localizedCaseInsensitiveContains("true")
-    }
-    return false
+    (CGSessionCopyCurrentDictionary() as? [String: Any])?["CGSSessionScreenIsLocked"] as? Bool ?? false
 }
 
 struct AppLaunchRequest {
@@ -746,9 +724,9 @@ final class Daemon: NSObject, CocoaMQTTDelegate, @unchecked Sendable {
     private let commandQueue = DispatchQueue(label: "mac2mqttd.commands", qos: .userInitiated)
     private let nowPlaying = NowPlayingMonitor()
     private var lockedState = isSessionLocked()
-    private var volumeTimer: DispatchSourceTimer?
-    private var batteryTimer: DispatchSourceTimer?
-    private var displayTimer: DispatchSourceTimer?
+    private var systemEvents: SystemEvents?
+    /// Nur solange die Verbindung steht; sonst sendet publishEverything beim nächsten Verbinden alles.
+    private var reporting = false
     private var aliveTimer: DispatchSourceTimer?
     private var mediaTimer: DispatchSourceTimer?
     private var lastMediaPlayingState: Bool?
@@ -758,6 +736,7 @@ final class Daemon: NSObject, CocoaMQTTDelegate, @unchecked Sendable {
     private var lastDisplayChangedAt = Date()
     private var clearedBatteryStatus = false
     private static let aliveInterval: TimeInterval = 60
+    private static let mediaInterval: TimeInterval = 5
     private var lastPublished: [String: String] = [:]
     private var removedAbsentEntities = false
     private let deviceIdentifier: String
@@ -819,6 +798,7 @@ final class Daemon: NSObject, CocoaMQTTDelegate, @unchecked Sendable {
         setbuf(stdout, nil)
         registerLockNotifications()
         useOwnThreadForAudioNotifications()
+        registerSystemEvents()
         nowPlaying.onChange = { [weak self] in
             guard let self else { return }
             self.workQueue.async {
@@ -904,7 +884,7 @@ final class Daemon: NSObject, CocoaMQTTDelegate, @unchecked Sendable {
         offlineCompletion = completion
         // Erst laufende Meldungen abschließen, damit danach kein „true“ mehr folgt.
         workQueue.async { [weak self] in
-            self?.cancelPolling()
+            self?.stopReporting()
             DispatchQueue.main.async { self?.sendOffline() }
         }
         DispatchQueue.main.asyncAfter(deadline: .now() + Self.offlineTimeout) { [weak self] in self?.finishOffline() }
@@ -1133,6 +1113,11 @@ final class Daemon: NSObject, CocoaMQTTDelegate, @unchecked Sendable {
             self.mediaOverrideState = isPlaying
             self.mediaOverrideUntil = Date().addingTimeInterval(duration)
             self.publishMediaPlaybackStatus(force: true)
+            // Danach zählt wieder der echte Zustand.
+            self.workQueue.asyncAfter(deadline: .now() + duration + 0.1) { [weak self] in
+                guard let self, self.reporting else { return }
+                self.publishMediaPlaybackStatus()
+            }
         }
     }
 
@@ -1158,61 +1143,59 @@ final class Daemon: NSObject, CocoaMQTTDelegate, @unchecked Sendable {
         publishStatusTopic("display_changed_at", isoTimestamp(lastDisplayChangedAt))
     }
 
-    private func schedulePolling() {
-        cancelPolling()
-
-        let volumeTimer = DispatchSource.makeTimerSource(queue: workQueue)
-        volumeTimer.schedule(deadline: .now(), repeating: config.intervals.volumeSeconds)
-        volumeTimer.setEventHandler { [weak self] in
-            self?.publishVolumeStatus()
-        }
-        volumeTimer.resume()
-        self.volumeTimer = volumeTimer
-
-        let batteryTimer = DispatchSource.makeTimerSource(queue: workQueue)
-        batteryTimer.schedule(deadline: .now(), repeating: config.intervals.batterySeconds)
-        batteryTimer.setEventHandler { [weak self] in
-            guard let self else { return }
-            self.publishBatteryStatus()
-        }
-        batteryTimer.resume()
-        self.batteryTimer = batteryTimer
+    /// Änderungen meldet macOS. Nur Apps, die Ton abspielen, ohne „Now Playing“ zu sein, muss der Dienst
+    /// selbst suchen. Der Minutentakt gleicht zur Sicherheit alles ab.
+    private func startReporting() {
+        stopReporting()
+        reporting = true
 
         let aliveTimer = DispatchSource.makeTimerSource(queue: workQueue)
         aliveTimer.schedule(deadline: .now() + Self.aliveInterval, repeating: Self.aliveInterval, leeway: .seconds(5))
-        aliveTimer.setEventHandler { [weak self] in self?.publishAlive() }
+        aliveTimer.setEventHandler { [weak self] in
+            guard let self else { return }
+            self.publishAlive()
+            self.lockedState = isSessionLocked()
+            self.publishStatus()
+        }
         aliveTimer.resume()
         self.aliveTimer = aliveTimer
 
-        let displayTimer = DispatchSource.makeTimerSource(queue: workQueue)
-        displayTimer.schedule(deadline: .now(), repeating: config.intervals.displaySeconds ?? 5)
-        displayTimer.setEventHandler { [weak self] in
-            guard let self else { return }
-            self.publishDisplayStatus()
-        }
-        displayTimer.resume()
-        self.displayTimer = displayTimer
-
         let mediaTimer = DispatchSource.makeTimerSource(queue: workQueue)
-        mediaTimer.schedule(deadline: .now(), repeating: config.intervals.mediaSeconds ?? 1)
-        mediaTimer.setEventHandler { [weak self] in
-            self?.publishMediaPlaybackStatus()
-        }
+        mediaTimer.schedule(deadline: .now() + Self.mediaInterval, repeating: Self.mediaInterval, leeway: .seconds(1))
+        mediaTimer.setEventHandler { [weak self] in self?.publishMediaPlaybackStatus() }
         mediaTimer.resume()
         self.mediaTimer = mediaTimer
     }
 
-    private func cancelPolling() {
-        volumeTimer?.cancel()
-        volumeTimer = nil
-        batteryTimer?.cancel()
-        batteryTimer = nil
-        displayTimer?.cancel()
-        displayTimer = nil
+    private func stopReporting() {
+        reporting = false
         aliveTimer?.cancel()
         aliveTimer = nil
         mediaTimer?.cancel()
         mediaTimer = nil
+    }
+
+    private func registerSystemEvents() {
+        systemEvents = SystemEvents(queue: workQueue, onVolume: { [weak self] in
+            guard let self, self.reporting else { return }
+            self.publishVolumeStatus()
+        }, onBattery: { [weak self] in
+            guard let self, self.reporting else { return }
+            self.publishBatteryStatus()
+        })
+        for name in [NSWorkspace.screensDidSleepNotification, NSWorkspace.screensDidWakeNotification] {
+            NSWorkspace.shared.notificationCenter.addObserver(self, selector: #selector(displayDidChange), name: name, object: nil)
+        }
+    }
+
+    /// Beim Ausschalten kommt die Meldung einen Moment, bevor der Zustand stimmt; daher mehrmals nachsehen.
+    @objc private func displayDidChange() {
+        for delay in [0.0, 1, 3] {
+            workQueue.asyncAfter(deadline: .now() + delay) { [weak self] in
+                guard let self, self.reporting else { return }
+                self.publishDisplayStatus()
+            }
+        }
     }
 
     private func subscribeCommands() {
@@ -1354,7 +1337,7 @@ final class Daemon: NSObject, CocoaMQTTDelegate, @unchecked Sendable {
         subscribeCommands()
         workQueue.async { [weak self] in
             self?.publishEverything()
-            self?.schedulePolling()
+            self?.startReporting()
         }
     }
 
@@ -1383,7 +1366,7 @@ final class Daemon: NSObject, CocoaMQTTDelegate, @unchecked Sendable {
         reportConnection(loginRejected ? .rejected : .disconnected)
         loginRejected = false
         stopResponseTimer()
-        workQueue.async { [weak self] in self?.cancelPolling() }
+        workQueue.async { [weak self] in self?.stopReporting() }
         finishOffline()   // Verbindung weg, während auf die Bestätigung gewartet wurde
         scheduleReconnect()
     }
@@ -1463,8 +1446,10 @@ do {
     let configPassword = config.mqtt.password ?? ""
     let password = try configPassword.isEmpty ? MQTTPassword.read() : configPassword
     let daemon = Daemon(config: config, password: password)
+    // Ob das Display schläft, meldet macOS nur Programmen mit NSApplication und laufender Haupt-Run-Loop.
+    NSApplication.shared.setActivationPolicy(.prohibited)
     daemon.start()
-    dispatchMain()
+    while true { RunLoop.main.run() }
 } catch {
     logMessage("Startup error: \(startupErrorText(error))", .error)
     exit(1)

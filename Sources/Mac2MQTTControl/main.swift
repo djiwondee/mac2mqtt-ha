@@ -111,8 +111,7 @@ func defaultConfig() -> AppConfig {
     AppConfig(
         computerName: Host.current().localizedName?.replacingOccurrences(of: " ", with: "-").lowercased() ?? "my-macbook",
         mqtt: .init(host: "127.0.0.1", port: 1883, username: nil, password: nil, useTLS: false, keepAliveSeconds: 30),
-        topics: .init(base: "mac2mqtt"),
-        intervals: .init(volumeSeconds: 2, batterySeconds: 60, displaySeconds: 5, mediaSeconds: 1)
+        topics: .init(base: "mac2mqtt")
     )
 }
 
@@ -548,10 +547,6 @@ final class SettingsViewController: NSViewController {
     private let mqttPass = NSSecureTextField()
     private let mqttTls = NSButton(checkboxWithTitle: String(localized: "Enable MQTT TLS"), target: nil, action: nil)
     private let topicBase = NSTextField()
-    private let volumeInterval = NSTextField()
-    private let batteryInterval = NSTextField()
-    private let displayInterval = NSTextField()
-    private let mediaInterval = NSTextField()
     private let discovery = NSButton(checkboxWithTitle: String(localized: "Announce this Mac to Home Assistant"), target: nil, action: nil)
     private let snapshots = NSButton(checkboxWithTitle: String(localized: "Allow camera snapshots from Home Assistant"), target: nil, action: nil)
     private let area = NSTextField()
@@ -580,10 +575,6 @@ final class SettingsViewController: NSViewController {
             [label(String(localized: "MQTT user")), mqttUser],
             [label(String(localized: "MQTT password")), mqttPass],
             [label(String(localized: "Topic base")), topicBase],
-            [label(String(localized: "Volume interval (s)")), volumeInterval],
-            [label(String(localized: "Battery interval (s)")), batteryInterval],
-            [label(String(localized: "Display interval (s)")), displayInterval],
-            [label(String(localized: "Media interval (s)")), mediaInterval],
             [label(String(localized: "Home Assistant area")), area],
             [label(String(localized: "Names in Home Assistant")), language],
             [label(String(localized: "Apps that may be started")), apps]
@@ -649,10 +640,6 @@ final class SettingsViewController: NSViewController {
         mqttUser.stringValue = config.mqtt.username ?? ""
         mqttPass.stringValue = config.mqtt.password ?? ""
         topicBase.stringValue = config.topics.base
-        volumeInterval.stringValue = String(Int(config.intervals.volumeSeconds))
-        batteryInterval.stringValue = String(Int(config.intervals.batterySeconds))
-        displayInterval.stringValue = String(Int(config.intervals.displaySeconds ?? 5))
-        mediaInterval.stringValue = String(Int(config.intervals.mediaSeconds ?? 1))
         mqttTls.state = config.mqtt.useTLS ? .on : .off
         discovery.state = config.discoveryEnabled ? .on : .off
         snapshots.state = config.snapshotsEnabled ? .on : .off
@@ -673,10 +660,6 @@ final class SettingsViewController: NSViewController {
         config.mqtt.password = mqttPass.stringValue.isEmpty ? nil : mqttPass.stringValue
         config.mqtt.useTLS = mqttTls.state == .on
         config.topics.base = topicBase.stringValue.trimmingCharacters(in: .whitespacesAndNewlines)
-        config.intervals.volumeSeconds = TimeInterval(Int(volumeInterval.stringValue) ?? 2)
-        config.intervals.batterySeconds = TimeInterval(Int(batteryInterval.stringValue) ?? 60)
-        config.intervals.displaySeconds = TimeInterval(Int(displayInterval.stringValue) ?? 5)
-        config.intervals.mediaSeconds = TimeInterval(Int(mediaInterval.stringValue) ?? 1)
         var homeAssistant = config.homeAssistant ?? .init()
         homeAssistant.discovery = discovery.state == .on
         let areaName = area.stringValue.trimmingCharacters(in: .whitespacesAndNewlines)

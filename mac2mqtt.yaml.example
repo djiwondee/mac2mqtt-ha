@@ -31,9 +31,3 @@ apps: []
 camera:
   # Allows taking a single picture with this Mac's camera via MQTT.
   snapshots: false
-
-intervals:
-  volumeSeconds: 2
-  batterySeconds: 60
-  displaySeconds: 5
-  mediaSeconds: 1

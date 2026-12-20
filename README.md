@@ -11,7 +11,7 @@ This is an unofficial project. It is not affiliated with Apple or Home Assistant
 Mac2MQTT-HA started as a fork and became a project of its own. These are the ideas behind it:
 
 - **Home Assistant does the discovering.** The service describes the Mac and all its entities in one MQTT discovery message. There is no custom integration to install, update or repair after a Home Assistant release.
-- **As little work as possible.** The service runs all day, so it should not be noticeable. It reads the state directly from macOS instead of starting command line tools over and over, lets macOS report media changes instead of polling for them, and publishes a value only when it changes. The one regular message is a sign of life every minute.
+- **As little work as possible.** The service runs all day, so it should not be noticeable. It reads the state directly from macOS instead of starting command line tools over and over, lets macOS report changes of volume, display, battery and media instead of polling for them, and publishes a value only when it changes. The one regular message is a sign of life every minute.
 - **macOS does what macOS is good at.** `launchd` starts the service at login and restarts it after a crash, the keychain holds the password, Notification Center shows the messages, and the log opens in your default log viewer. The app does not bring its own version of any of these.
 - **The service does not need the app.** The menu bar app sets things up and shows the status. You can quit it, and the Mac stays connected.
 - **One native build per processor.** Each Mac gets only the code it can run, which keeps the app small. On Apple silicon the app runs natively and does not depend on Rosetta, which Apple supports for Intel apps [only up to macOS 27](https://developer.apple.com/news/?id=w5ngl9k2).
@@ -104,12 +104,6 @@ apps:
 
 camera:
   snapshots: false
-
-intervals:
-  volumeSeconds: 2
-  batterySeconds: 60
-  displaySeconds: 5
-  mediaSeconds: 1
 ```
 
 | Setting | Meaning |
@@ -123,7 +117,6 @@ intervals:
 | `homeAssistant.language` | Optional; `en` or `de` for the entity names, otherwise the language of the Mac |
 | `apps` | Apps that may be started, by name, bundle ID or path; empty means none |
 | `camera.snapshots` | `true` lets Home Assistant take a picture with the Mac's camera; off by default |
-| `intervals` | How often the state is checked, in seconds; only changes are sent |
 
 **Password.** The app keeps it in the login keychain (item `Mac2MQTT-HA`), not in the file. Other programs running under your user account can read that item too. If you run the service without the app, you can set `mqtt.password` in the file; it then takes precedence.
 
