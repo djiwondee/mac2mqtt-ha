@@ -28,7 +28,8 @@ Mac2MQTT-HA started as a fork and became a project of its own. These are the ide
 | Sensor | Media title, Media artist, Media app, Display changed at; on MacBooks also Battery and Power source |
 | Number | Volume |
 | Switch | Mute, Display power, Media playback |
-| Button | Play pause, Sleep, Display sleep, Display wake, Start screensaver, Shutdown |
+| Button | Play pause, Sleep, Display sleep, Display wake, Start screensaver, Shutdown; with camera snapshots turned on also Take snapshot |
+| Image | Camera snapshot (only if turned on) |
 | Select | App (from your list), Screensaver (installed `.saver` files) |
 | Text | Notification text, Say text: type and press Enter, up to 255 characters |
 | Notify | Notification, Say: for automations, up to 2000 characters |
@@ -67,6 +68,7 @@ The menu now shows *connected to …*, and the Mac appears in Home Assistant und
 |---|---|
 | Notifications | showing notifications in Notification Center |
 | Local network | reaching a broker in your network (macOS 15 and later) |
+| Camera | taking snapshots; macOS asks only after you turn them on |
 | Automation | shutting down, and resuming playback in some players after *Say* |
 
 You can change them later under *System Settings → Notifications* and *System Settings → Privacy & Security*.
@@ -100,6 +102,9 @@ apps:
   - "Safari"
   - "com.apple.mail"
 
+camera:
+  snapshots: false
+
 intervals:
   volumeSeconds: 2
   batterySeconds: 60
@@ -117,6 +122,7 @@ intervals:
 | `homeAssistant.suggestedArea` | Optional; used only when the device is first created |
 | `homeAssistant.language` | Optional; `en` or `de` for the entity names, otherwise the language of the Mac |
 | `apps` | Apps that may be started, by name, bundle ID or path; empty means none |
+| `camera.snapshots` | `true` lets Home Assistant take a picture with the Mac's camera; off by default |
 | `intervals` | How often the state is checked, in seconds; only changes are sent |
 
 **Password.** The app keeps it in the login keychain (item `Mac2MQTT-HA`), not in the file. Other programs running under your user account can read that item too. If you run the service without the app, you can set `mqtt.password` in the file; it then takes precedence.
@@ -137,6 +143,7 @@ Home Assistant takes care of these by itself. They are useful for other MQTT cli
 | `status/locked` | `true` if the session is locked |
 | `status/media_playing` | `true`, `false` |
 | `status/media` | JSON: `{"app":"Music","artist":"…","title":"…"}`, unknown values are `null` |
+| `status/snapshot` | the last camera picture as binary JPEG, not retained |
 | `status/battery` | percent, only with an internal battery |
 | `status/power_source` | `ac_power` or `battery`, only with an internal battery |
 
@@ -151,10 +158,32 @@ Home Assistant takes care of these by itself. They are useful for other MQTT cli
 | `command/play_pause` | any |
 | `command/screensaver` | `start` or the name of an installed screen saver |
 | `command/app` | an entry from `apps` |
+| `command/snapshot` | the command's own name; needs `camera.snapshots` |
 | `command/say` | text |
 | `command/notification` | text, or JSON: `{"title":"…","message":"…"}` |
 
 Anything else is rejected, and so are retained commands.
+
+### Camera snapshots
+
+Turn on **Allow camera snapshots from Home Assistant** in the settings and answer the question macOS asks. The Mac then gets a *Take snapshot* button and a *Camera snapshot* image in Home Assistant. Pressing the button takes one picture, which arrives after a few seconds. The green light next to the camera is on while that happens.
+
+- The built-in camera is used, otherwise a connected one. An iPhone is never used as a camera.
+- Anyone who can write to the command topic on your broker can take a picture, and anyone who can read the state topics can see it. Use a broker password, and TLS if you do not trust the network.
+- The picture does not stay on the broker. After a restart of Home Assistant the image is therefore empty until the next snapshot.
+
+Take a picture in an automation and wait for it:
+
+```yaml
+- action: button.press
+  target:
+    entity_id: button.my_macbook_take_snapshot
+- wait_for_trigger:
+    - trigger: state
+      entity_id: image.my_macbook_camera_snapshot
+      not_to: "unavailable"
+  timeout: "00:00:20"
+```
 
 ### Using it in Home Assistant
 
@@ -290,6 +319,10 @@ Home Assistant forms entity IDs once, when it first sees an entity, and keeps th
 - `Command ignored because it is retained` means the sender set the retain flag. The service ignores such commands because they would run again after every reconnect.
 - *Shutdown* works like the Apple menu. An app with unsaved changes can hold it up. It also needs the Automation permission for *System Events*.
 - *Volume* has no effect on outputs without a software volume control, such as many HDMI and DisplayPort monitors.
+
+### Camera snapshots do not arrive
+
+The log names the reason, for example missing permission or no camera. Check *System Settings → Privacy & Security → Camera*. The camera of a closed MacBook cannot take pictures. After an update macOS may ask for the permission again, because the app is not signed with a developer certificate.
 
 ### Notifications do not appear
 

@@ -92,6 +92,8 @@ done
 # Symboltabellen entfernen, das spart rund ein Drittel der Größe.
 strip -S -x "${APP_DIR}/Contents/MacOS/mac2mqtt-ui" "${APP_DIR}/Contents/Resources/mac2mqttd"
 
+# Ohne Signatur merkt sich macOS die Kamera-Erlaubnis für den Dienst nicht.
+codesign --force --sign - --identifier "${BUNDLE_ID}.daemon" "${APP_DIR}/Contents/Resources/mac2mqttd"
 # Ad-hoc-Signatur: Ohne sie lässt macOS die App keine Mitteilungen senden.
 codesign --force --sign - "${APP_DIR}"
 echo "Done: ${APP_DIR}"

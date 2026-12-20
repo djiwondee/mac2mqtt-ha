@@ -56,6 +56,13 @@ public struct AppConfig: Codable, Equatable, Sendable {
         }
     }
 
+    public struct Camera: Codable, Equatable, Sendable {
+        /// Einzelbilder per MQTT erlauben. Ohne Angabe nein: Die Kamera soll niemand unbemerkt freigeben.
+        public var snapshots: Bool?
+
+        public init(snapshots: Bool? = nil) { self.snapshots = snapshots }
+    }
+
     public var computerName: String
     public var mqtt: MQTT
     public var topics: Topics
@@ -63,19 +70,22 @@ public struct AppConfig: Codable, Equatable, Sendable {
     public var homeAssistant: HomeAssistant?
     /// Apps, die per MQTT gestartet werden dürfen (Name, Bundle-ID oder Pfad). Leer = keine.
     public var apps: [String]?
+    public var camera: Camera?
 
     public init(computerName: String, mqtt: MQTT, topics: Topics, intervals: Intervals,
-                homeAssistant: HomeAssistant? = nil, apps: [String]? = nil) {
+                homeAssistant: HomeAssistant? = nil, apps: [String]? = nil, camera: Camera? = nil) {
         self.computerName = computerName
         self.mqtt = mqtt
         self.topics = topics
         self.intervals = intervals
         self.homeAssistant = homeAssistant
         self.apps = apps
+        self.camera = camera
     }
 
     public var baseTopic: String { "\(topics.base)/\(computerName)" }
     public var discoveryEnabled: Bool { homeAssistant?.discovery ?? true }
+    public var snapshotsEnabled: Bool { camera?.snapshots ?? false }
     public var discoveryPrefix: String {
         let prefix = homeAssistant?.discoveryPrefix ?? ""
         return prefix.isEmpty ? "homeassistant" : prefix

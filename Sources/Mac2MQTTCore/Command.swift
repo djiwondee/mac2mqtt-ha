@@ -17,6 +17,7 @@ public enum Command: Equatable, Sendable {
     case screenSaver(String)
     case app(String)
     case media(MediaPlaybackCommand)
+    case snapshot
 
     public static let maxTextLength = 2000
 
@@ -28,7 +29,8 @@ public enum Command: Equatable, Sendable {
     ///   - name: Teil des Topics nach „command/“.
     ///   - apps: erlaubte Apps aus der Konfiguration.
     ///   - screenSavers: Namen der installierten Bildschirmschoner.
-    public static func parse(name: String, payload: String, apps: [String], screenSavers: [String]) throws -> Command {
+    ///   - camera: ob Schnappschüsse in der Konfiguration erlaubt sind.
+    public static func parse(name: String, payload: String, apps: [String], screenSavers: [String], camera: Bool) throws -> Command {
         let value = payload.trimmingCharacters(in: .whitespacesAndNewlines)
 
         func expect(_ allowed: String..., as command: Command) throws -> Command {
@@ -63,6 +65,9 @@ public enum Command: Equatable, Sendable {
             return .media(media)
         case "play_pause":
             return .media(.toggle)
+        case "snapshot":
+            guard camera else { throw Rejected(description: "\(name): camera snapshots are turned off in the settings") }
+            return try expect("snapshot", as: .snapshot)
         case "say":
             return .say(try text(value, name))
         case "notification":
@@ -118,6 +123,7 @@ extension Command {
         case .screenSaver(let name): "screensaver \(name)"
         case .app(let name): "app \(name)"
         case .media(let command): "media_playback \(command.rawValue)"
+        case .snapshot: "snapshot"
         }
     }
 }

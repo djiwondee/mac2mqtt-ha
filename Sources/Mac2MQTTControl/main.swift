@@ -553,6 +553,7 @@ final class SettingsViewController: NSViewController {
     private let displayInterval = NSTextField()
     private let mediaInterval = NSTextField()
     private let discovery = NSButton(checkboxWithTitle: String(localized: "Announce this Mac to Home Assistant"), target: nil, action: nil)
+    private let snapshots = NSButton(checkboxWithTitle: String(localized: "Allow camera snapshots from Home Assistant"), target: nil, action: nil)
     private let area = NSTextField()
     private let language = NSPopUpButton()
     private let apps = AppListView()
@@ -609,6 +610,8 @@ final class SettingsViewController: NSViewController {
         discovery.translatesAutoresizingMaskIntoConstraints = false
         root.addSubview(mqttTls)
         root.addSubview(discovery)
+        snapshots.translatesAutoresizingMaskIntoConstraints = false
+        root.addSubview(snapshots)
         root.addSubview(buttons)
 
         NSLayoutConstraint.activate([
@@ -622,7 +625,10 @@ final class SettingsViewController: NSViewController {
             discovery.topAnchor.constraint(equalTo: mqttTls.bottomAnchor, constant: 8),
             discovery.leadingAnchor.constraint(equalTo: grid.leadingAnchor),
 
-            buttons.topAnchor.constraint(equalTo: discovery.bottomAnchor, constant: 20),
+            snapshots.topAnchor.constraint(equalTo: discovery.bottomAnchor, constant: 8),
+            snapshots.leadingAnchor.constraint(equalTo: grid.leadingAnchor),
+
+            buttons.topAnchor.constraint(equalTo: snapshots.bottomAnchor, constant: 20),
             buttons.trailingAnchor.constraint(equalTo: grid.trailingAnchor),
             buttons.bottomAnchor.constraint(equalTo: root.bottomAnchor, constant: -20)
         ])
@@ -649,6 +655,7 @@ final class SettingsViewController: NSViewController {
         mediaInterval.stringValue = String(Int(config.intervals.mediaSeconds ?? 1))
         mqttTls.state = config.mqtt.useTLS ? .on : .off
         discovery.state = config.discoveryEnabled ? .on : .off
+        snapshots.state = config.snapshotsEnabled ? .on : .off
         area.stringValue = config.homeAssistant?.suggestedArea ?? ""
         language.selectItem(at: Language.allCases.firstIndex(of: config.language) ?? 0)
         apps.apps = config.allowedApps
@@ -678,6 +685,9 @@ final class SettingsViewController: NSViewController {
         homeAssistant.language = Language.allCases[language.indexOfSelectedItem].rawValue
         config.homeAssistant = homeAssistant
         config.apps = apps.apps
+        var camera = config.camera ?? .init()
+        camera.snapshots = snapshots.state == .on
+        config.camera = camera
         onSave(config)
     }
 }

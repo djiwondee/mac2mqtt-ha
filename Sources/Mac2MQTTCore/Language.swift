@@ -42,6 +42,8 @@ extension Language {
         "shutdown": "Herunterfahren",
         "app": "App",
         "screensaver": "Bildschirmschoner",
+        "snapshot": "Kamerabild",
+        "take_snapshot": "Schnappschuss aufnehmen",
         "notification_text": "Mitteilung eingeben",
         "say_text": "Sprachtext eingeben",
         "notification": "Mitteilung",

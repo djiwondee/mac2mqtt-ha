@@ -833,6 +833,7 @@ final class Daemon: NSObject, CocoaMQTTDelegate, @unchecked Sendable {
         reportConnection(.connecting)
         registerPowerNotifications()
         registerSignals()
+        requestCameraPermission()
         connect()
         pathMonitor.pathUpdateHandler = { [weak self] path in self?.networkPathUpdated(path) }
         pathMonitor.start(queue: .main)
@@ -1013,7 +1014,8 @@ final class Daemon: NSObject, CocoaMQTTDelegate, @unchecked Sendable {
                           suggestedArea: config.homeAssistant?.suggestedArea),
             baseTopic: baseTopic, prefix: config.discoveryPrefix, version: appVersion,
             hasBattery: batteryStatus() != nil, apps: config.allowedApps,
-            screenSavers: installedScreenSavers().map(\.name), language: config.language)
+            screenSavers: installedScreenSavers().map(\.name),
+            hasCamera: config.snapshotsEnabled, language: config.language)
         do {
             // Einmal pro Start: Entitäten entfernen lassen, die es nicht mehr gibt (z. B. App-Liste geleert).
             if !removedAbsentEntities, !discovery.absentComponents.isEmpty {
@@ -1253,7 +1255,8 @@ final class Daemon: NSObject, CocoaMQTTDelegate, @unchecked Sendable {
         let savers = installedScreenSavers()
         do {
             let command = try Command.parse(name: String(topic.dropFirst(prefix.count)), payload: payload,
-                                            apps: config.allowedApps, screenSavers: savers.map(\.name))
+                                            apps: config.allowedApps, screenSavers: savers.map(\.name),
+                                            camera: config.snapshotsEnabled)
             do {
                 try execute(command, savers: savers)
                 logMessage("Command executed: \(command.logText)")
@@ -1287,6 +1290,22 @@ final class Daemon: NSObject, CocoaMQTTDelegate, @unchecked Sendable {
             try launchOrActivateApp(name)
             confirmSelection("app", name)
         case .media(let media): try controlMedia(media)
+        case .snapshot: publishSnapshot(try CameraSnapshot.capture())
+        }
+    }
+
+    /// Nicht retained: Das Bild soll nicht auf dem Broker liegen bleiben, und Home Assistant würde ein
+    /// gespeichertes Bild nach jedem Neustart als neu ausgeben.
+    private func publishSnapshot(_ jpeg: Data) {
+        logMessage("Snapshot taken (\(jpeg.count / 1000) KB)")
+        mqtt.publish(CocoaMQTTMessage(topic: "\(baseTopic)/status/snapshot", payload: [UInt8](jpeg), qos: .qos1, retained: false))
+    }
+
+    /// Schon beim Start fragen, dann sitzt nach dem Einschalten in den Einstellungen noch jemand am Mac.
+    private func requestCameraPermission() {
+        guard config.snapshotsEnabled else { return }
+        DispatchQueue.global(qos: .utility).async {
+            do { try CameraSnapshot.requestPermission() } catch { logMessage("Camera snapshots are not possible: \(error)", .warning) }
         }
     }
 
@@ -1433,6 +1452,8 @@ func startupErrorText(_ error: Error) -> String {
     }
     return "mac2mqtt.yaml is invalid"
 }
+
+CameraSnapshot.runIfRequested(CommandLine.arguments)
 
 do {
     let config = try loadConfig()

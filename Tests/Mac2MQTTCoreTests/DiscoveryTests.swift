@@ -2,11 +2,11 @@ import Foundation
 import Testing
 @testable import Mac2MQTTCore
 
-private func makeDiscovery(hasBattery: Bool = true, apps: [String] = ["Safari"], screenSavers: [String] = ["Fliqlo"],
+private func makeDiscovery(hasBattery: Bool = true, apps: [String] = ["Safari"], screenSavers: [String] = ["Fliqlo"], hasCamera: Bool = true,
                            id: String = "abc123", area: String? = "Büro", language: Language = .english) -> Discovery {
     Discovery(device: .init(id: id, name: "my-macbook", model: "Mac14,2", osVersion: "15.8", suggestedArea: area),
               baseTopic: "mac2mqtt/my-macbook", prefix: "homeassistant", version: "1.0",
-              hasBattery: hasBattery, apps: apps, screenSavers: screenSavers, language: language)
+              hasBattery: hasBattery, apps: apps, screenSavers: screenSavers, hasCamera: hasCamera, language: language)
 }
 
 private func decode(_ payload: String) throws -> [String: Any] {
@@ -44,7 +44,7 @@ private func components(_ payload: String) throws -> [String: [String: Any]] {
 
     @Test func everyComponentHasPlatformAndUniqueID() throws {
         let all = try components(makeDiscovery().payload())
-        #expect(all.count == 26)
+        #expect(all.count == 28)
         #expect(all.values.allSatisfy { $0["platform"] is String && $0["name"] is String })
         #expect(Set(all.values.compactMap { $0["unique_id"] as? String }).count == all.count)
     }
@@ -57,13 +57,26 @@ private func components(_ payload: String) throws -> [String: [String: Any]] {
     }
 
     @Test func missingHardwareAndEmptyListsAreLeftOut() throws {
-        let discovery = makeDiscovery(hasBattery: false, apps: [], screenSavers: [])
+        let discovery = makeDiscovery(hasBattery: false, apps: [], screenSavers: [], hasCamera: false)
         let all = try components(discovery.payload())
-        for key in ["battery", "power_source", "app", "screensaver"] { #expect(all[key] == nil) }
+        for key in ["battery", "power_source", "app", "screensaver", "snapshot", "take_snapshot"] { #expect(all[key] == nil) }
 
         let removing = try components(discovery.payload(removingAbsent: true))
         #expect(removing["battery"] as? [String: String] == ["platform": "sensor"])
         #expect(removing["app"] as? [String: String] == ["platform": "select"])
+        #expect(removing["snapshot"] as? [String: String] == ["platform": "image"])
+        #expect(removing["take_snapshot"] as? [String: String] == ["platform": "button"])
+    }
+
+    @Test func snapshotIsAnImageWithAButton() throws {
+        let all = try components(makeDiscovery().payload())
+        let image = try #require(all["snapshot"]), button = try #require(all["take_snapshot"])
+        #expect(image["platform"] as? String == "image")
+        #expect(image["image_topic"] as? String == "mac2mqtt/my-macbook/status/snapshot")
+        #expect(image["content_type"] as? String == "image/jpeg")
+        #expect(image["image_encoding"] == nil)   // das Bild kommt binär, nicht als Base64
+        #expect(button["platform"] as? String == "button")
+        #expect(button["command_topic"] as? String == "mac2mqtt/my-macbook/command/snapshot")
     }
 
     @Test func namesFollowTheLanguage() throws {
@@ -120,7 +133,7 @@ private func components(_ payload: String) throws -> [String: [String: Any]] {
             for payload in payloads {
                 #expect(throws: Never.self, "\(key) \(payload)") {
                     try Command.parse(name: String(topic.dropFirst(prefix.count)), payload: payload,
-                                      apps: ["Safari"], screenSavers: ["Fliqlo"])
+                                      apps: ["Safari"], screenSavers: ["Fliqlo"], camera: true)
                 }
             }
         }

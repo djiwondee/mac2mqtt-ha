@@ -17,16 +17,18 @@ intervals: {volumeSeconds: 2, batterySeconds: 60}
         #expect(config.discoveryEnabled)
         #expect(config.discoveryPrefix == "homeassistant")
         #expect(config.allowedApps.isEmpty)
+        #expect(!config.snapshotsEnabled)
         #expect(config.baseTopic == "mac2mqtt/my-macbook")
     }
 
     @Test func savingKeepsHomeAssistantAndApps() throws {
-        let yaml = minimal + "homeAssistant: {discovery: false, suggestedArea: Büro}\napps: [Safari]\n"
+        let yaml = minimal + "homeAssistant: {discovery: false, suggestedArea: Büro}\napps: [Safari]\ncamera: {snapshots: true}\n"
         let config = try YAMLDecoder().decode(AppConfig.self, from: yaml)
         let again = try YAMLDecoder().decode(AppConfig.self, from: try YAMLEncoder().encode(config))
         #expect(again == config)
         #expect(again.homeAssistant?.suggestedArea == "Büro")
         #expect(!again.discoveryEnabled)
+        #expect(again.snapshotsEnabled)
     }
 
     @Test func appListIsCleanedUp() throws {

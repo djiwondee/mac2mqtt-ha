@@ -1,8 +1,8 @@
 import Testing
 @testable import Mac2MQTTCore
 
-private func parse(_ name: String, _ payload: String) throws -> Command {
-    try Command.parse(name: name, payload: payload, apps: ["Safari", "com.apple.mail"], screenSavers: ["Fliqlo"])
+private func parse(_ name: String, _ payload: String, camera: Bool = true) throws -> Command {
+    try Command.parse(name: name, payload: payload, apps: ["Safari", "com.apple.mail"], screenSavers: ["Fliqlo"], camera: camera)
 }
 
 @Suite struct CommandTests {
@@ -15,7 +15,7 @@ private func parse(_ name: String, _ payload: String) throws -> Command {
         ("media_playback", "pause", .media(.pause)), ("play_pause", "", .media(.toggle)),
         ("screensaver", "start", .startScreenSaver), ("screensaver", "fliqlo", .screenSaver("Fliqlo")),
         ("app", "safari", .app("Safari")), ("app", "com.apple.mail", .app("com.apple.mail")),
-        ("say", "-o /tmp/x", .say("-o /tmp/x"))
+        ("say", "-o /tmp/x", .say("-o /tmp/x")), ("snapshot", "snapshot", .snapshot)
     ])
     func valid(name: String, payload: String, expected: Command) throws {
         #expect(try parse(name, payload) == expected)
@@ -26,7 +26,8 @@ private func parse(_ name: String, _ payload: String) throws -> Command {
         ("mute", "yes"), ("mute", ""), ("sleep", ""), ("sleep", "now"), ("shutdown", "true"),
         ("display", "off"), ("media_playback", "stop"), ("screensaver", "Unbekannt"),
         ("app", "Terminal"), ("app", "/tmp/evil.command"), ("app", ""), ("say", "  "),
-        ("notification", ""), ("notification", #"{"title":"x"}"#), ("shell", "ls")
+        ("notification", ""), ("notification", #"{"title":"x"}"#), ("shell", "ls"),
+        ("snapshot", ""), ("snapshot", "/tmp/x.jpg")
     ])
     func rejected(name: String, payload: String) {
         #expect(throws: Command.Rejected.self) { try parse(name, payload) }
@@ -46,6 +47,10 @@ private func parse(_ name: String, _ payload: String) throws -> Command {
     @Test func notificationAcceptsTextAndJSON() throws {
         #expect(try parse("notification", "Hallo") == .notification(title: "Mac2MQTT-HA", message: "Hallo"))
         #expect(try parse("notification", #"{"title":"Tür","message":"Offen"}"#) == .notification(title: "Tür", message: "Offen"))
+    }
+
+    @Test func snapshotNeedsTheSetting() {
+        #expect(throws: Command.Rejected.self) { try parse("snapshot", "snapshot", camera: false) }
     }
 
     @Test func textLengthIsLimited() {

@@ -26,10 +26,11 @@ public struct Discovery {
     public let hasBattery: Bool
     public let apps: [String]
     public let screenSavers: [String]
+    public let hasCamera: Bool
     public let language: Language
 
     public init(device: Device, baseTopic: String, prefix: String, version: String,
-                hasBattery: Bool, apps: [String], screenSavers: [String], language: Language) {
+                hasBattery: Bool, apps: [String], screenSavers: [String], hasCamera: Bool, language: Language) {
         self.device = device
         self.baseTopic = baseTopic
         self.prefix = prefix
@@ -37,6 +38,7 @@ public struct Discovery {
         self.hasBattery = hasBattery
         self.apps = apps
         self.screenSavers = screenSavers
+        self.hasCamera = hasCamera
         self.language = language
     }
 
@@ -53,7 +55,8 @@ public struct Discovery {
     }
 
     private var optionalPlatforms: [String: String] {
-        ["battery": "sensor", "power_source": "sensor", "app": "select", "screensaver": "select"]
+        ["battery": "sensor", "power_source": "sensor", "app": "select", "screensaver": "select",
+         "snapshot": "image", "take_snapshot": "button"]
     }
 
     /// - Parameter removingAbsent: Nennt fehlende Entitäten nur mit ihrem Typ. Home Assistant löscht
@@ -165,6 +168,13 @@ public struct Discovery {
             add("screensaver", "select", "Screensaver", icon: "mdi:monitor-star", [
                 "state_topic": status("screensaver"), "command_topic": command("screensaver"), "options": screenSavers
             ])
+        }
+
+        if hasCamera {
+            add("snapshot", "image", "Camera snapshot", icon: "mdi:camera", [
+                "image_topic": status("snapshot"), "content_type": "image/jpeg"
+            ])
+            button("take_snapshot", "Take snapshot", icon: "mdi:camera-iris", command: "snapshot", press: "snapshot")
         }
 
         // Eingabefelder für die Oberfläche; „notify“ hat dort keine, taugt aber für Automationen und lange Texte.

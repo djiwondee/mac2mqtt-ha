@@ -29,6 +29,7 @@
 "Media interval (s)" = "Intervall Medien (s)";
 "Enable MQTT TLS" = "MQTT TLS aktivieren";
 "Announce this Mac to Home Assistant" = "Diesen Mac bei Home Assistant anmelden";
+"Allow camera snapshots from Home Assistant" = "Schnappschüsse der Kamera durch Home Assistant erlauben";
 "Home Assistant area" = "Bereich in Home Assistant";
 "Names in Home Assistant" = "Namen in Home Assistant";
 "optional, used when the device is first created" = "optional, gilt beim ersten Anlegen des Geräts";

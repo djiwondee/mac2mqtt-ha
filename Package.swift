@@ -33,7 +33,11 @@ let package = Package(
                 "Yams",
                 "Mac2MQTTCore",
                 "Mac2MQTTKeychain"
-            ]
+            ],
+            exclude: ["Info.plist"],
+            // Der Dienst hat kein Bundle; ohne diese Angaben beendet macOS ihn beim Zugriff auf die Kamera.
+            linkerSettings: [.unsafeFlags(["-Xlinker", "-sectcreate", "-Xlinker", "__TEXT", "-Xlinker", "__info_plist",
+                                           "-Xlinker", "\(Context.packageDirectory)/Sources/Mac2MQTTDaemon/Info.plist"])]
         ),
         .plugin(
             name: "VersionPlugin",
