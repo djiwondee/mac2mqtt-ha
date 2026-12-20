@@ -49,7 +49,7 @@ The app is in English and German and follows the system language.
 
 You need macOS 14 or later, an MQTT broker, and Home Assistant with the MQTT integration connected to that broker.
 
-1. Download the file for your Mac from [Releases](https://github.com/djiwondee/mac2mqtt/releases), or [build the app yourself](#build):
+1. Download the file for your Mac from [Releases](https://github.com/djiwondee/mac2mqtt-ha/releases), or [build the app yourself](#build):
    - Apple silicon: `Mac2MQTT-HA-ARM.zip`
    - Intel: `Mac2MQTT-HA-Intel_x64.zip`
 2. Unpack it, move `Mac2MQTT-HA.app` to *Applications* and open it. If macOS blocks it, see [Troubleshooting](#macos-does-not-open-the-app).
@@ -212,8 +212,8 @@ cards:
 You need Swift 6, either from Xcode or from the Command Line Tools (`xcode-select --install`).
 
 ```bash
-git clone https://github.com/djiwondee/mac2mqtt
-cd mac2mqtt
+git clone https://github.com/djiwondee/mac2mqtt-ha
+cd mac2mqtt-ha
 ./build-app.sh
 ```
 

@@ -21,7 +21,7 @@ enum UpdateError: LocalizedError {
 /// beendet ist, ersetzt das Bundle und startet es neu. Die neue App bringt beim Start den Dienst
 /// (mac2mqttd + Now-Playing-Helfer) selbst auf ihren Stand (siehe syncRuntimeIfBundleChanged).
 enum Updater {
-    static let repo = "djiwondee/mac2mqtt"
+    static let repo = "djiwondee/mac2mqtt-ha"
 
     static let currentVersion = appVersion
 
