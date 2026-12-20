@@ -3,14 +3,12 @@ import Foundation
 import Mac2MQTTCore
 
 enum UpdateError: LocalizedError {
-    case installDisabled
     case badResponse(Int)
     case invalidBundle(String)
     case installFailed(String)
 
     var errorDescription: String? {
         switch self {
-        case .installDisabled: return String(localized: "This build does not install updates itself.")
         case .badResponse(let code): return String(localized: "GitHub responded with status \(code).")
         case .invalidBundle(let why): return String(localized: "The downloaded app is invalid: \(why)")
         case .installFailed(let why): return String(localized: "Installation failed: \(why)")
@@ -23,17 +21,9 @@ enum UpdateError: LocalizedError {
 /// beendet ist, ersetzt das Bundle und startet es neu. Die neue App bringt beim Start den Dienst
 /// (mac2mqttd + Now-Playing-Helfer) selbst auf ihren Stand (siehe syncRuntimeIfBundleChanged).
 enum Updater {
-    /// Eigener Build: nur auf neue Original-Versionen hinweisen. Mit true würde das Original-Release
-    /// diese App ersetzen.
-    static let installsUpdates = false
-    /// Original-Version, auf der dieser Build beruht. Beim Übernehmen einer neueren mit anpassen.
-    static let upstreamVersion = "0.13.1"
-    static let repo = "dr-apple/mac2mqtt"
+    static let repo = "djiwondee/mac2mqtt"
 
     static let currentVersion = appVersion
-
-    /// Womit das neueste Release verglichen wird.
-    static var referenceVersion: String { installsUpdates ? currentVersion : upstreamVersion }
 
     static func isNewer(_ candidate: String, than current: String) -> Bool {
         guard let candidate = AppVersion(candidate), let current = AppVersion(current) else { return false }
@@ -51,13 +41,12 @@ enum Updater {
         let status = (response as? HTTPURLResponse)?.statusCode ?? 0
         guard status == 200 else { throw UpdateError.badResponse(status) }
         return try ReleaseInfo.newest(inReleases: data, for: .current,
-                                      includePrereleases: AppVersion(referenceVersion)?.isPrerelease ?? false)
+                                      includePrereleases: AppVersion(currentVersion)?.isPrerelease ?? false)
     }
 
     /// Lädt, prüft und installiert die Version. Beendet bei Erfolg diese App (das Skript startet die neue).
     @MainActor
     static func install(_ release: ReleaseInfo) async throws {
-        guard installsUpdates else { throw UpdateError.installDisabled }
         let fm = FileManager.default
         let work = fm.temporaryDirectory.appendingPathComponent("mac2mqtt-update-\(UUID().uuidString)")
         try fm.createDirectory(at: work, withIntermediateDirectories: true)

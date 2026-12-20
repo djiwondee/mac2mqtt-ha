@@ -21,7 +21,7 @@ A modernised Swift version of [`mac2mqtt`](https://github.com/bessarabov/mac2mqt
 
 ## Quick start
 
-1. Download the latest version from [Releases](https://github.com/dr-apple/mac2mqtt/releases) or build it yourself (see below) and drag `Mac2MQTT.app` to *Applications*.
+1. Download the latest version from [Releases](https://github.com/djiwondee/mac2mqtt/releases) or build it yourself (see below) and drag `Mac2MQTT.app` to *Applications*.
 2. Launch it → menu bar icon → **Settings**: enter MQTT host, user, password and computer name.
 3. After the first save the app offers to start the service (or use **Start Service** in the menu) – done. The topics appear in MQTT under `mac2mqtt/<computerName>/…`.
 4. Home Assistant finds the Mac by itself if its MQTT integration is set up on the same broker – you get one device per Mac with all entities. Nothing else needs to be installed there.
@@ -68,13 +68,7 @@ Topic scheme: `<base>/<computerName>/status/...` and `<base>/<computerName>/comm
 
 ## Updates
 
-This build only tells you about new versions of the [original](https://github.com/dr-apple/mac2mqtt): it asks GitHub shortly after launch and then every 24 hours (or right away via **Check for Updates …**). A new version is announced once, with a link to the release page; nothing is downloaded or installed. It looks for the newest release that has a file for the processor of this Mac: `Mac2MQTT-ARM.zip` (Apple Silicon) or `Mac2MQTT-Intel_x64.zip` (Intel), otherwise `Mac2MQTT.zip` (both, as the original publishes it). The comparison uses the original version this build is based on, not its own version number (shown in the menu).
-
-To bring in a new original version:
-
-1. `git fetch origin` and `git merge origin/main`
-2. Set `upstreamVersion` in `Sources/Mac2MQTTControl/Updater.swift` to the new version
-3. Run `./build-app.sh` and replace the app – on launch it updates the service by itself
+The app asks GitHub for new [releases](https://github.com/djiwondee/mac2mqtt/releases) shortly after launch and then every 24 hours (or right away via **Check for Updates …**). It looks for the newest release that has a file for the processor of this Mac: `Mac2MQTT-ARM.zip` (Apple Silicon) or `Mac2MQTT-Intel_x64.zip` (Intel), otherwise `Mac2MQTT.zip` (both). A new version is announced once and installed only when you confirm; the app then replaces itself, restarts and updates the service.
 
 The app's own version number is kept only in the file `VERSION`. The build passes it on to the app, the service and Home Assistant. `./build-app.sh` also creates both release files in `dist/`.
 
@@ -124,7 +118,7 @@ The menu bar app writes this file for you; you only need to edit it by hand when
 ## Build as a drag & drop .app
 
 ```bash
-git clone https://github.com/dr-apple/mac2mqtt
+git clone https://github.com/djiwondee/mac2mqtt
 cd mac2mqtt
 ./build-app.sh
 ```
