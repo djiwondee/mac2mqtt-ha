@@ -35,8 +35,13 @@ let package = Package(
                 "Mac2MQTTKeychain"
             ]
         ),
+        .plugin(
+            name: "VersionPlugin",
+            capability: .buildTool()
+        ),
         .target(
-            name: "Mac2MQTTCore"
+            name: "Mac2MQTTCore",
+            plugins: ["VersionPlugin"]
         ),
         .testTarget(
             name: "Mac2MQTTCoreTests",

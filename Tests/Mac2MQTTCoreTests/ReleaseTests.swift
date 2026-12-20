@@ -1,0 +1,55 @@
+import Foundation
+import Testing
+@testable import Mac2MQTTCore
+
+@Suite struct ReleaseTests {
+    private func release(_ tag: String, _ assets: [String], prerelease: Bool = false, draft: Bool = false) -> [String: Any] {
+        ["tag_name": tag, "html_url": "https://example.com/\(tag)", "body": NSNull(), "draft": draft, "prerelease": prerelease,
+         "assets": assets.map { ["name": $0, "browser_download_url": "https://example.com/\(tag)/\($0)"] }]
+    }
+
+    private func newest(_ releases: [[String: Any]], _ architecture: MacArchitecture, beta: Bool = false) throws -> String? {
+        try ReleaseInfo.newest(inReleases: JSONSerialization.data(withJSONObject: releases), for: architecture,
+                               includePrereleases: beta)?.zipURL.path
+    }
+
+    @Test func versionComesFromTheVersionFile() throws {
+        let file = URL(fileURLWithPath: #filePath).deletingLastPathComponent().appending(path: "../../VERSION").standardized
+        #expect(try String(contentsOf: file, encoding: .utf8).trimmingCharacters(in: .whitespacesAndNewlines) == appVersion)
+        #expect(AppVersion(appVersion) != nil)
+    }
+
+    @Test func versionsAreOrdered() throws {
+        let ordered = ["0.9", "0.13", "v0.13.1", "0.14", "1.0-alpha", "1.0-beta", "1.0-beta.2", "1.0-beta.10", "1.0", "1.0.1", "1.10"]
+        let versions = try ordered.map { try #require(AppVersion($0)) }
+        for (a, b) in zip(versions, versions.dropFirst()) { #expect(a < b && !(b < a)) }
+        #expect(AppVersion("1.0") == AppVersion("v1.0.0"))
+        #expect(AppVersion("latest") == nil)
+    }
+
+    @Test func eachArchitectureGetsItsOwnFile() throws {
+        let both = [release("1.0", ["Mac2MQTT-ARM.zip", "Mac2MQTT-Intel_x64.zip", "Mac2MQTT.zip"])]
+        #expect(try newest(both, .arm) == "/1.0/Mac2MQTT-ARM.zip")
+        #expect(try newest(both, .intel) == "/1.0/Mac2MQTT-Intel_x64.zip")
+    }
+
+    @Test func architecturesMayBeOnDifferentVersions() throws {
+        let releases = [release("1.0", ["Mac2MQTT-ARM.zip", "Mac2MQTT-Intel_x64.zip"]), release("1.1", ["Mac2MQTT-ARM.zip"])]
+        #expect(try newest(releases, .arm) == "/1.1/Mac2MQTT-ARM.zip")
+        #expect(try newest(releases, .intel) == "/1.0/Mac2MQTT-Intel_x64.zip")
+        #expect(try newest([release("1.0", ["source.zip"])], .intel) == nil)
+    }
+
+    @Test func universalFileServesBoth() throws {
+        for architecture in MacArchitecture.allCases {
+            #expect(try newest([release("0.14.1", ["Mac2MQTT.zip"])], architecture) == "/0.14.1/Mac2MQTT.zip")
+        }
+    }
+
+    @Test func prereleasesOnlyOnRequest() throws {
+        let file = ["Mac2MQTT-ARM.zip"]
+        let releases = [release("1.1-beta", file, prerelease: true), release("1.0", file), release("2.0", file, draft: true)]
+        #expect(try newest(releases, .arm) == "/1.0/Mac2MQTT-ARM.zip")
+        #expect(try newest(releases, .arm, beta: true) == "/1.1-beta/Mac2MQTT-ARM.zip")
+    }
+}

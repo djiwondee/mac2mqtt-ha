@@ -30,13 +30,15 @@ Modernisierte Swift-Version von [`mac2mqtt`](https://github.com/bessarabov/mac2m
 
 ## Updates
 
-Dieser Build weist nur auf neue Versionen des [Originals](https://github.com/dr-apple/mac2mqtt) hin: Er fragt kurz nach dem Start und danach alle 24 Stunden bei GitHub nach (oder sofort über **Nach Updates suchen …**). Eine neue Version meldet er einmal, mit Link zur Release-Seite; heruntergeladen oder installiert wird nichts. Verglichen wird mit der Original-Version, auf der dieser Build beruht, nicht mit seiner eigenen Versionsnummer (steht im Menü).
+Dieser Build weist nur auf neue Versionen des [Originals](https://github.com/dr-apple/mac2mqtt) hin: Er fragt kurz nach dem Start und danach alle 24 Stunden bei GitHub nach (oder sofort über **Nach Updates suchen …**). Eine neue Version meldet er einmal, mit Link zur Release-Seite; heruntergeladen oder installiert wird nichts. Gesucht wird das neueste Release mit einer Datei für den Prozessor dieses Macs: `Mac2MQTT-ARM.zip` (Apple Silicon) oder `Mac2MQTT-Intel_x64.zip` (Intel), sonst `Mac2MQTT.zip` (beide, wie beim Original). Verglichen wird mit der Original-Version, auf der dieser Build beruht, nicht mit seiner eigenen Versionsnummer (steht im Menü).
 
 So übernimmst du eine neue Original-Version:
 
 1. `git fetch origin` und `git merge origin/main`
 2. `upstreamVersion` in `Sources/Mac2MQTTControl/Updater.swift` auf die neue Version setzen
 3. `./build-app.sh` ausführen und die App ersetzen – den Dienst aktualisiert sie beim Start selbst
+
+Die eigene Versionsnummer steht nur in der Datei `VERSION`. Beim Bauen übernehmen sie App, Dienst und Home Assistant. `./build-app.sh` legt außerdem beide Release-Dateien in `dist/` ab.
 
 ## Konfiguration (`~/Library/Application Support/Mac2MQTT/mac2mqtt.yaml`)
 

@@ -11,6 +11,8 @@ BUILD_DIR="${MAC2MQTT_BUILD_DIR:-/tmp/mac2mqtt-main-build}"
 # Je Prozessor eine eigene App; beide lassen sich auf jedem Mac bauen.
 typeset -A OUTPUT_DIRS=(x86_64 "./dist/Intel" arm64 "./dist/AppleSilicon")
 
+typeset -A ASSETS=(x86_64 "Mac2MQTT-Intel_x64.zip" arm64 "Mac2MQTT-ARM.zip")
+
 # Erst alles bauen: schlägt ein Build fehl, bleibt das bisherige dist erhalten.
 for ARCH in x86_64 arm64; do
   echo "Building release binaries (${ARCH})..."
@@ -75,7 +77,7 @@ cat > "${APP_DIR}/Contents/Info.plist" <<'EOF'
 </plist>
 EOF
 
-# Versionsnummer aus VERSION (wird von der Update-Funktion verglichen)
+# Versionsnummer aus VERSION; App und Dienst bekommen sie über Plugins/VersionPlugin
 VERSION="$(tr -d '[:space:]' < ./VERSION)"
 /usr/libexec/PlistBuddy -c "Set :CFBundleShortVersionString ${VERSION}" "${APP_DIR}/Contents/Info.plist"
 /usr/libexec/PlistBuddy -c "Set :CFBundleVersion ${VERSION}" "${APP_DIR}/Contents/Info.plist"
@@ -90,6 +92,9 @@ strip -S -x "${APP_DIR}/Contents/MacOS/mac2mqtt-ui" "${APP_DIR}/Contents/Resourc
 # Ad-hoc-Signatur: Ohne sie lässt macOS die App keine Mitteilungen senden.
 codesign --force --sign - "${APP_DIR}"
 echo "Done: ${APP_DIR}"
+
+# Datei für das GitHub-Release; die Update-Suche erkennt sie am Namen (MacArchitecture.assetName).
+ditto -c -k --norsrc --keepParent "${APP_DIR}" "./dist/${ASSETS[$ARCH]}"
 done
 rm "${ICNS}"
 

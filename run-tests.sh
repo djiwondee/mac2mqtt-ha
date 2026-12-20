@@ -2,10 +2,6 @@
 set -euo pipefail
 cd "$(dirname "$0")"
 
-VERSION="$(tr -d '[:space:]' < VERSION)"
-grep -qF "let daemonVersion = \"${VERSION}\"" Sources/Mac2MQTTDaemon/main.swift || {
-  echo "daemonVersion in Sources/Mac2MQTTDaemon/main.swift does not match VERSION (${VERSION})" >&2; exit 1; }
-
 # Ohne Xcode (nur Command Line Tools) findet SwiftPM das Testing-Framework nicht von selbst.
 DEV_DIR="$(xcode-select -p)"
 FLAGS=()

@@ -14,9 +14,6 @@ import Mac2MQTTKeychain
 import Network
 import Yams
 
-/// Muss zur Datei VERSION passen; run-tests.sh prüft das.
-let daemonVersion = "0.14"
-
 /// Ordner für Dienst, Now-Playing-Helfer, Config und Sperrdatei.
 let supportDir = "\(NSHomeDirectory())/Library/Application Support/Mac2MQTT"
 
@@ -831,7 +828,7 @@ final class Daemon: NSObject, CocoaMQTTDelegate, @unchecked Sendable {
         nowPlaying.start()
         currentMediaPlaying = { [weak self] in self?.combinedMediaPlaying() }
         currentNowPlayingPID = { [weak self] in self?.nowPlaying.nowPlayingPID }
-        logMessage("Starting mac2mqttd \(daemonVersion) ...")
+        logMessage("Starting mac2mqttd \(appVersion) ...")
         reportConnection(.connecting)
         registerPowerNotifications()
         registerSignals()
@@ -1013,7 +1010,7 @@ final class Daemon: NSObject, CocoaMQTTDelegate, @unchecked Sendable {
             device: .init(id: deviceIdentifier, name: config.computerName, model: hardwareModel(),
                           osVersion: "\(version.majorVersion).\(version.minorVersion)" + (version.patchVersion > 0 ? ".\(version.patchVersion)" : ""),
                           suggestedArea: config.homeAssistant?.suggestedArea),
-            baseTopic: baseTopic, prefix: config.discoveryPrefix, version: daemonVersion,
+            baseTopic: baseTopic, prefix: config.discoveryPrefix, version: appVersion,
             hasBattery: batteryStatus() != nil, apps: config.allowedApps,
             screenSavers: installedScreenSavers().map(\.name), language: config.language)
         do {

@@ -1,17 +1,8 @@
 import AppKit
 import Foundation
-
-/// Neueste Version aus den GitHub-Releases.
-struct ReleaseInfo: Sendable {
-    let version: String
-    /// nil, wenn das Release kein Mac2MQTT.zip enthält; nur für die Installation nötig.
-    let zipURL: URL?
-    let pageURL: URL
-    let notes: String
-}
+import Mac2MQTTCore
 
 enum UpdateError: LocalizedError {
-    case noZip
     case installDisabled
     case badResponse(Int)
     case invalidBundle(String)
@@ -19,7 +10,6 @@ enum UpdateError: LocalizedError {
 
     var errorDescription: String? {
         switch self {
-        case .noZip: return String(localized: "The release does not contain Mac2MQTT.zip.")
         case .installDisabled: return String(localized: "This build does not install updates itself.")
         case .badResponse(let code): return String(localized: "GitHub responded with status \(code).")
         case .invalidBundle(let why): return String(localized: "The downloaded app is invalid: \(why)")
@@ -39,59 +29,43 @@ enum Updater {
     /// Original-Version, auf der dieser Build beruht. Beim Übernehmen einer neueren mit anpassen.
     static let upstreamVersion = "0.13.1"
     static let repo = "dr-apple/mac2mqtt"
-    static let assetName = "Mac2MQTT.zip"
 
-    static var currentVersion: String {
-        Bundle.main.infoDictionary?["CFBundleShortVersionString"] as? String ?? "0"
-    }
+    static let currentVersion = appVersion
 
     /// Womit das neueste Release verglichen wird.
     static var referenceVersion: String { installsUpdates ? currentVersion : upstreamVersion }
 
-    /// "0.13" > "0.12", "0.12.1" > "0.12"; ein führendes "v" wird ignoriert.
     static func isNewer(_ candidate: String, than current: String) -> Bool {
-        func parts(_ v: String) -> [Int] {
-            v.trimmingCharacters(in: CharacterSet(charactersIn: "vV "))
-                .split(separator: ".").map { Int($0.prefix(while: \.isNumber)) ?? 0 }
-        }
-        let a = parts(candidate), b = parts(current)
-        for i in 0..<max(a.count, b.count) {
-            let x = i < a.count ? a[i] : 0, y = i < b.count ? b[i] : 0
-            if x != y { return x > y }
-        }
-        return false
+        guard let candidate = AppVersion(candidate), let current = AppVersion(current) else { return false }
+        return candidate > current
     }
 
-    static func fetchLatest() async throws -> ReleaseInfo {
-        var request = URLRequest(url: URL(string: "https://api.github.com/repos/\(repo)/releases/latest")!)
+    /// Das neueste Release mit einer Datei für den Prozessor dieses Macs; nil, wenn es keines gibt.
+    /// Vorabversionen zählen nur, wenn selbst eine läuft.
+    static func fetchLatest() async throws -> ReleaseInfo? {
+        var request = URLRequest(url: URL(string: "https://api.github.com/repos/\(repo)/releases?per_page=30")!)
         request.setValue("application/vnd.github+json", forHTTPHeaderField: "Accept")
         request.setValue("Mac2MQTT-Updater", forHTTPHeaderField: "User-Agent")
         request.timeoutInterval = 20
         let (data, response) = try await URLSession.shared.data(for: request)
         let status = (response as? HTTPURLResponse)?.statusCode ?? 0
         guard status == 200 else { throw UpdateError.badResponse(status) }
-        let json = try JSONSerialization.jsonObject(with: data) as? [String: Any] ?? [:]
-        let tag = json["tag_name"] as? String ?? "0"
-        let assets = json["assets"] as? [[String: Any]] ?? []
-        let zip = assets.first { ($0["name"] as? String) == assetName }
-        let url = (zip?["browser_download_url"] as? String).flatMap(URL.init(string:))
-        let page = URL(string: json["html_url"] as? String ?? "https://github.com/\(repo)/releases")!
-        return ReleaseInfo(version: tag, zipURL: url, pageURL: page, notes: json["body"] as? String ?? "")
+        return try ReleaseInfo.newest(inReleases: data, for: .current,
+                                      includePrereleases: AppVersion(referenceVersion)?.isPrerelease ?? false)
     }
 
     /// Lädt, prüft und installiert die Version. Beendet bei Erfolg diese App (das Skript startet die neue).
     @MainActor
     static func install(_ release: ReleaseInfo) async throws {
         guard installsUpdates else { throw UpdateError.installDisabled }
-        guard let zipURL = release.zipURL else { throw UpdateError.noZip }
         let fm = FileManager.default
         let work = fm.temporaryDirectory.appendingPathComponent("mac2mqtt-update-\(UUID().uuidString)")
         try fm.createDirectory(at: work, withIntermediateDirectories: true)
 
-        let (downloaded, response) = try await URLSession.shared.download(from: zipURL)
+        let (downloaded, response) = try await URLSession.shared.download(from: release.zipURL)
         let status = (response as? HTTPURLResponse)?.statusCode ?? 0
         guard status == 200 else { throw UpdateError.badResponse(status) }
-        let zip = work.appendingPathComponent(assetName)
+        let zip = work.appendingPathComponent(release.zipURL.lastPathComponent)
         try fm.moveItem(at: downloaded, to: zip)
 
         let unpacked = work.appendingPathComponent("neu")
@@ -99,7 +73,7 @@ enum Updater {
         guard code == 0 else { throw UpdateError.installFailed(String(localized: "Unpacking: \(out)")) }
         let newApp = unpacked.appendingPathComponent("Mac2MQTT.app")
 
-        // Prüfen: gleiche App, neuere Version, Dienst und Helfer enthalten
+        // Prüfen: gleiche App, neuere Version, Dienst enthalten, passender Prozessor
         guard let info = NSDictionary(contentsOf: newApp.appendingPathComponent("Contents/Info.plist")) else {
             throw UpdateError.invalidBundle(String(localized: "\("Info.plist") is missing"))
         }
@@ -114,6 +88,10 @@ enum Updater {
             guard fm.fileExists(atPath: newApp.appendingPathComponent(file).path) else {
                 throw UpdateError.invalidBundle(String(localized: "\(file) is missing"))
             }
+        }
+        let needed = MacArchitecture.current == .arm ? NSBundleExecutableArchitectureARM64 : NSBundleExecutableArchitectureX86_64
+        guard Bundle(url: newApp)?.executableArchitectures?.contains(NSNumber(value: needed)) == true else {
+            throw UpdateError.invalidBundle(String(localized: "built for a different processor"))
         }
         _ = run("/usr/bin/xattr", ["-dr", "com.apple.quarantine", newApp.path])
 

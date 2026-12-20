@@ -478,8 +478,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate, UNUser
         Task { @MainActor in
             defer { updateBusy = false }
             do {
-                let release = try await Updater.fetchLatest()
-                guard Updater.isNewer(release.version, than: Updater.referenceVersion) else {
+                guard let release = try await Updater.fetchLatest(), Updater.isNewer(release.version, than: Updater.referenceVersion) else {
                     availableRelease = nil
                     updateMenuItem?.title = String(localized: "Check for Updates …")
                     if interactive { showAlert(String(localized: "No update"), Updater.installsUpdates
@@ -515,7 +514,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate, UNUser
     private func showNewVersion(_ release: ReleaseInfo) {
         let alert = NSAlert()
         alert.messageText = String(localized: "The original Mac2MQTT \(release.version) is available")
-        alert.informativeText = String(localized: "This is your own build, based on \(Updater.upstreamVersion). It is not updated automatically.\n\n\(shortNotes(release))")
+        alert.informativeText = String(localized: "This is your own build, based on \(Updater.upstreamVersion). It is not updated automatically.\n\nFile for this Mac: \(release.zipURL.lastPathComponent)\n\n\(shortNotes(release))")
         alert.addButton(withTitle: String(localized: "View Release"))
         alert.addButton(withTitle: String(localized: "Later"))
         NSApp.activate(ignoringOtherApps: true)

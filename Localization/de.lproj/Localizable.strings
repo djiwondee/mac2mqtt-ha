@@ -79,7 +79,7 @@
 "There is no newer original version. This build is based on %@." = "Es gibt keine neuere Original-Version. Dieser Build beruht auf %@.";
 "View new original version %@ …" = "Neue Original-Version %@ ansehen …";
 "The original Mac2MQTT %@ is available" = "Das Original Mac2MQTT %@ ist verfügbar";
-"This is your own build, based on %@. It is not updated automatically.\n\n%@" = "Dies ist ein eigener Build auf Basis von %@. Er wird nicht automatisch aktualisiert.\n\n%@";
+"This is your own build, based on %@. It is not updated automatically.\n\nFile for this Mac: %@\n\n%@" = "Dies ist ein eigener Build auf Basis von %@. Er wird nicht automatisch aktualisiert.\n\nDatei für diesen Mac: %@\n\n%@";
 "This build does not install updates itself." = "Dieser Build installiert Updates nicht selbst.";
 "No update" = "Kein Update";
 "Mac2MQTT %@ is up to date." = "Mac2MQTT %@ ist aktuell.";
@@ -91,12 +91,12 @@
 "Installed: %@\n\n%@\n\nThe app will be replaced and restarted; the service is then updated automatically." = "Installiert: %@\n\n%@\n\nDie App wird ersetzt und neu gestartet, der Dienst danach automatisch aktualisiert.";
 "Install" = "Installieren";
 "View Release" = "Release ansehen";
-"The release does not contain Mac2MQTT.zip." = "Im Release fehlt Mac2MQTT.zip.";
 "GitHub responded with status %lld." = "GitHub antwortet mit Status %lld.";
 "The downloaded app is invalid: %@" = "Die heruntergeladene App ist ungültig: %@";
 "Installation failed: %@" = "Installation fehlgeschlagen: %@";
 "Unpacking: %@" = "Entpacken: %@";
 "%@ is missing" = "%@ fehlt";
 "different bundle ID" = "andere Bundle-ID";
+"built for a different processor" = "für einen anderen Prozessor gebaut";
 "version %@ is not newer than %@" = "Version %@ ist nicht neuer als %@";
 "No write permission for %@" = "Keine Schreibrechte für %@";
