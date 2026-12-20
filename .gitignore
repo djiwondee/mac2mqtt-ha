@@ -1,3 +1,11 @@
+# Build
 .build/
-.DS_Store
 dist/
+
+# Own settings, may contain a password
+/mac2mqtt.yaml
+
+# Editor and macOS
+.vscode/
+.swiftpm/
+.DS_Store
