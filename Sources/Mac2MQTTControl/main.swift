@@ -8,7 +8,10 @@ import Yams
 enum Paths {
     static let home = NSHomeDirectory()
     static let appDir = AppIdentity.current.supportDirectory()
-    static let daemonPath = "\(appDir)/mac2mqttd"
+    /// Heißt wie die App, weil macOS in den Anmeldeobjekten den Dateinamen anzeigt.
+    static let daemonPath = "\(appDir)/\(AppIdentity.current.name)"
+    /// Bisheriger Dateiname.
+    static let oldDaemonPath = "\(appDir)/mac2mqttd"
     static let nowPlayingLibName = "libMac2MQTTNowPlaying.dylib"
     static let configPath = "\(appDir)/mac2mqtt.yaml"
     static let plistPath = AppIdentity.current.launchAgentPath()
@@ -197,6 +200,7 @@ func launchAgentPlist() -> String {
 func writeLaunchAgentPlist() -> String? {
     do {
         try launchAgentPlist().write(toFile: Paths.plistPath, atomically: true, encoding: .utf8)
+        try? FileManager.default.removeItem(atPath: Paths.oldDaemonPath)   // verweist niemand mehr darauf
         return nil
     } catch {
         return String(localized: "The LaunchAgent plist could not be written: \(error.localizedDescription)")
@@ -353,7 +357,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate, UNUser
             try? await Task.sleep(for: .seconds(2))
             refreshStateTitle()
             if serviceState() == .notRunning {
-                showAlert(String(localized: "The service is not running"), String(localized: "mac2mqttd was started but quit again immediately. The cause is shown under “Logs” in the menu."))
+                showAlert(String(localized: "The service is not running"), String(localized: "The service was started but quit again immediately. The cause is shown under “Logs” in the menu."))
             }
         }
         return true

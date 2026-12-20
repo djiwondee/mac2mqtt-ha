@@ -56,7 +56,7 @@
 "Installation error" = "Installationsfehler";
 "The service could not be started" = "Der Dienst konnte nicht gestartet werden";
 "The service is not running" = "Der Dienst läuft nicht";
-"mac2mqttd was started but quit again immediately. The cause is shown under “Logs” in the menu." = "mac2mqttd wurde gestartet, hat sich aber sofort wieder beendet. Die Ursache steht im Menü unter „Logs“.";
+"The service was started but quit again immediately. The cause is shown under “Logs” in the menu." = "Der Dienst wurde gestartet, hat sich aber sofort wieder beendet. Die Ursache steht im Menü unter „Logs“.";
 "Bundled daemon not found. Please rebuild the app." = "Der mitgelieferte Dienst wurde nicht gefunden. Bitte die App neu bauen.";
 "Runtime installation failed: %@" = "Installation des Dienstes fehlgeschlagen: %@";
 "The LaunchAgent plist could not be written: %@" = "Die LaunchAgent-Datei konnte nicht geschrieben werden: %@";

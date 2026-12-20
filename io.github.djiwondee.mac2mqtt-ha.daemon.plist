@@ -7,7 +7,7 @@
 
     <key>ProgramArguments</key>
     <array>
-        <string>/Users/USERNAME/Library/Application Support/Mac2MQTT-HA/mac2mqttd</string>
+        <string>/Users/USERNAME/Library/Application Support/Mac2MQTT-HA/Mac2MQTT-HA</string>
         <string>--config</string>
         <string>/Users/USERNAME/Library/Application Support/Mac2MQTT-HA/mac2mqtt.yaml</string>
     </array>

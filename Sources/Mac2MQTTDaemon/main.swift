@@ -1358,7 +1358,7 @@ final class Daemon: NSObject, CocoaMQTTDelegate, @unchecked Sendable {
         logMessage("Disconnected: \(reason)", .warning)
         if !localNetworkHintLogged, reason.localizedCaseInsensitiveContains("no route to host") {
             localNetworkHintLogged = true
-            logMessage("If other programs reach the broker, allow mac2mqttd in System Settings > Privacy & Security > Local Network", .warning)
+            logMessage("If other programs reach the broker, allow \(AppIdentity.current.name) in System Settings > Privacy & Security > Local Network", .warning)
         }
         connectionActive = false
         reportConnection(loginRejected ? .rejected : .disconnected)
