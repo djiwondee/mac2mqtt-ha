@@ -1,60 +1,46 @@
 import AppKit
 
-/// Gemeinsames Motiv von App- und Menüleisten-Symbol: links ein halbes Haus mit Ast und Knoten,
-/// rechts ein halbes Gesicht. build-app.sh übersetzt diese Datei zusammen mit IconRenderer/main.swift.
+/// Gemeinsames Motiv von App- und Menüleisten-Symbol: ein Haus auf dem Bildschirm eines MacBooks.
+/// build-app.sh übersetzt diese Datei zusammen mit IconRenderer/main.swift.
 struct IconMotif {
     let rect: CGRect
     let lineWidth: CGFloat
-    /// Kleine Größen: gefüllter statt offener Knoten.
-    let small: Bool
 
-    private var house: NSBezierPath {
-        let k = rect.width, path = NSBezierPath()
-        path.move(to: point(0.5, 1))
-        path.appendArc(from: point(0, 0.5), to: point(0, 0), radius: 0.10 * k)
-        path.appendArc(from: point(0, 0), to: point(0.5, 0), radius: 0.10 * k)
-        path.line(to: point(0.5, 0))
-        return path
+    func drawMacBook() {
+        let k = rect.width, screen = NSBezierPath()
+        screen.move(to: point(0.09, 0.20))
+        screen.appendArc(from: point(0.09, 0.93), to: point(0.91, 0.93), radius: 0.10 * k)
+        screen.appendArc(from: point(0.91, 0.93), to: point(0.91, 0.20), radius: 0.10 * k)
+        screen.line(to: point(0.91, 0.20))
+        stroke(screen, width: lineWidth)
+
+        let base = NSBezierPath()
+        base.move(to: point(-0.04, 0.10))
+        base.line(to: point(1.04, 0.10))
+        stroke(base, width: 1.2 * lineWidth)
+
+        let notch = CGRect(origin: point(0.41, 0.865), size: CGSize(width: 0.18 * k, height: 0.075 * k))
+        NSBezierPath(roundedRect: notch, xRadius: 0.03 * k, yRadius: 0.03 * k).fill()
     }
 
-    private var face: NSBezierPath {
-        let k = rect.width, path = NSBezierPath()
-        path.move(to: point(0.5, 1))
-        path.appendArc(from: point(1, 1), to: point(1, 0), radius: 0.20 * k)
-        path.appendArc(from: point(1, 0), to: point(0.5, 0), radius: 0.20 * k)
-        path.line(to: point(0.5, 0))
-        return path
-    }
-
-    func drawLeft() {
-        stroke(house)
-        stroke(line(point(0.5, 1), point(0.5, 0)))
-        let radius = (small ? 0.075 : 0.08) * rect.width
-        let start = point(0.5, 0.14), node = point(0.235, 0.44)
-        let length = hypot(node.x - start.x, node.y - start.y)
-        stroke(line(start, CGPoint(x: node.x - (node.x - start.x) / length * radius,
-                                   y: node.y - (node.y - start.y) / length * radius)))
-        let ring = NSBezierPath(ovalIn: CGRect(x: node.x - radius, y: node.y - radius, width: 2 * radius, height: 2 * radius))
-        if small { ring.fill() } else { stroke(ring) }
-    }
-
-    func drawRight() {
-        stroke(face)
-        stroke(line(point(0.5, 1), point(0.5, 0)))
-        stroke(line(point(0.745, 0.72), point(0.745, 0.60)))
-        let smile = NSBezierPath()
-        smile.move(to: point(0.5, 0.275))
-        smile.curve(to: point(0.82, 0.39), controlPoint1: point(0.62, 0.275), controlPoint2: point(0.74, 0.31))
-        stroke(smile)
+    func drawHouse() {
+        let house = NSBezierPath()
+        house.move(to: point(0.5, 0.74))
+        for (x, y) in [(0.27, 0.53), (0.335, 0.53), (0.335, 0.31), (0.665, 0.31), (0.665, 0.53), (0.73, 0.53)] {
+            house.line(to: point(x, y))
+        }
+        house.close()
+        house.fill()
+        stroke(house, width: 0.045 * rect.width)   // rundet die Ecken ab
     }
 
     /// Einfarbig mit transparentem Grund; macOS färbt es passend zur Menüleiste.
     static func menuBarImage() -> NSImage {
         let image = NSImage(size: NSSize(width: 18, height: 18), flipped: false) { bounds in
             NSColor.black.set()
-            let motif = IconMotif(rect: bounds.insetBy(dx: 1.5, dy: 1.5), lineWidth: 1.4, small: true)
-            motif.drawLeft()
-            motif.drawRight()
+            let motif = IconMotif(rect: bounds.insetBy(dx: 1.7, dy: 1.7), lineWidth: 1.35)
+            motif.drawMacBook()
+            motif.drawHouse()
             return true
         }
         image.isTemplate = true
@@ -66,15 +52,8 @@ struct IconMotif {
         CGPoint(x: rect.minX + x * rect.width, y: rect.minY + y * rect.height)
     }
 
-    private func line(_ from: CGPoint, _ to: CGPoint) -> NSBezierPath {
-        let path = NSBezierPath()
-        path.move(to: from)
-        path.line(to: to)
-        return path
-    }
-
-    private func stroke(_ path: NSBezierPath) {
-        path.lineWidth = lineWidth
+    private func stroke(_ path: NSBezierPath, width: CGFloat) {
+        path.lineWidth = width
         path.lineCapStyle = .round
         path.lineJoinStyle = .round
         path.stroke()
