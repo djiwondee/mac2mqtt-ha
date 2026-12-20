@@ -29,7 +29,8 @@ struct Migration {
         let isOurs = fm.fileExists(atPath: "\(oldDir)/\(AppLocation.fileName)")
         do {
             try fm.createDirectory(atPath: newDir, withIntermediateDirectories: true)
-            if let password = try MQTTPassword.read(service: old.keychainService) {
+            if let password = try MQTTPassword.read(service: old.keychainService)
+                ?? MQTTPassword.read(service: old.keychainService, account: MQTTPassword.originalAccount) {
                 try MQTTPassword.save(password, service: new.keychainService)
             }
             try fm.copyItem(atPath: oldConfig, toPath: newConfig)

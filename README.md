@@ -259,7 +259,7 @@ The app is not notarized by Apple, so macOS blocks a downloaded copy the first t
 
 ### "No connection", although the broker is running
 
-On macOS 15 and later the service needs permission for the local network. Without it, the log shows failed connections even though other programs reach the broker. Check *System Settings → Privacy & Security → Local Network*. macOS can ask again after an update, because the app is not signed with a developer certificate.
+On macOS 15 and later the service needs permission for the local network. Without it, the log shows `No route to host` even though other programs reach the broker. Check *System Settings → Privacy & Security → Local Network*. macOS can ask again after an update, because the app is not signed with a developer certificate.
 
 With TLS, the usual cause is the certificate: entering the broker's IP address fails if the certificate is issued for its host name.
 

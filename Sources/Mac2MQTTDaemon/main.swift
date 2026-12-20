@@ -772,6 +772,7 @@ final class Daemon: NSObject, CocoaMQTTDelegate, @unchecked Sendable {
     private var signalSources: [DispatchSourceSignal] = []
     private var lastStatus: ConnectionStatus?
     private var loginRejected = false
+    private var localNetworkHintLogged = false
 
     // Verbindungsüberwachung. Alles hier läuft auf der Main-Queue, wie auch die MQTT-Rückrufe.
     private static let connectTimeout: TimeInterval = 15
@@ -1353,7 +1354,12 @@ final class Daemon: NSObject, CocoaMQTTDelegate, @unchecked Sendable {
         stopResponseTimer()
     }
     func mqttDidDisconnect(_ mqtt: CocoaMQTT, withError err: Error?) {
-        logMessage("Disconnected: \(err?.localizedDescription ?? "none")", .warning)
+        let reason = err?.localizedDescription ?? "none"
+        logMessage("Disconnected: \(reason)", .warning)
+        if !localNetworkHintLogged, reason.localizedCaseInsensitiveContains("no route to host") {
+            localNetworkHintLogged = true
+            logMessage("If other programs reach the broker, allow mac2mqttd in System Settings > Privacy & Security > Local Network", .warning)
+        }
         connectionActive = false
         reportConnection(loginRejected ? .rejected : .disconnected)
         loginRejected = false

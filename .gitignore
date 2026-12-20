@@ -1,5 +1,3 @@
 .build/
 .DS_Store
-dist/Intel/
-dist/AppleSilicon/
-dist/*.zip
+dist/

@@ -216,7 +216,12 @@ func loadService(_ label: String = AppIdentity.current.serviceLabel, plist: Stri
     let domain = "gui/\(getuid())"
     unloadService(label)
     _ = run("/bin/launchctl", ["enable", "\(domain)/\(label)"])
-    let (code, out) = run("/bin/launchctl", ["bootstrap", domain, plist])
+    var (code, out) = run("/bin/launchctl", ["bootstrap", domain, plist])
+    // launchd baut den alten Dienst manchmal noch ab, obwohl er schon als entladen gilt.
+    for _ in 0..<3 where code != 0 {
+        usleep(700_000)
+        (code, out) = run("/bin/launchctl", ["bootstrap", domain, plist])
+    }
     return code == 0 ? nil : out.trimmingCharacters(in: .whitespacesAndNewlines)
 }
 

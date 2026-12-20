@@ -22,11 +22,13 @@ public enum KeychainError: LocalizedError {
 /// nach jedem neuen Build erneut um Erlaubnis fragen.
 public enum MQTTPassword {
     public static let service = AppIdentity.current.keychainService
-    static let account = "mqtt"
+    public static let account = "mqtt"
+    /// So heißt der Eintrag beim Original ab 0.14.
+    public static let originalAccount = "mqtt-password"
     private static let notFound: Int32 = 44
 
     /// nil, wenn kein Passwort gespeichert ist.
-    public static func read(service: String = service) throws -> String? {
+    public static func read(service: String = service, account: String = account) throws -> String? {
         // -g statt -w: -w gibt Nicht-ASCII-Passwörter als Hex aus, ohne das kenntlich zu machen.
         let (code, output) = try security(["find-generic-password", "-s", service, "-a", account, "-g"])
         if code == notFound { return nil }
