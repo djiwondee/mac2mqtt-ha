@@ -1,82 +1,81 @@
 # Mac2MQTT-HA
 
-**English** · [Deutsch](README.de.md)
+A lightweight macOS menu bar app with a background service that connects your Mac to Home Assistant over MQTT. The Mac reports its state, and Home Assistant can control volume, display, media playback, notifications and more.
 
-<img src="dist/icon-1024.png" alt="Mac2MQTT-HA app icon" width="96" align="right">
+Home Assistant needs nothing but its standard [MQTT integration](https://www.home-assistant.io/integrations/mqtt/). The Mac shows up there by itself as one device with all its entities.
 
-![mac2mqtt](docs/images/banner.svg)
+This is an unofficial project. It is not affiliated with Apple or Home Assistant.
 
-A modernised Swift version of [`mac2mqtt`](https://github.com/bessarabov/mac2mqtt) for current macOS versions. Your Mac reports its state via MQTT and accepts commands – a perfect fit for Home Assistant.
+## Why this app
 
-- `mac2mqttd` = daemon (MQTT + macOS control)
-- `mac2mqtt-ui` = menu bar app (start/stop/restart, settings, logs)
+Mac2MQTT-HA started as a fork and became a project of its own. These are the ideas behind it:
 
-![How it works: menu bar app → mac2mqttd → MQTT → Home Assistant](docs/images/how-it-works.svg)
-
-## Video
-
-[![Video: “Dein Mac. In Home Assistant.” – Mac2MQTT on YouTube](docs/images/video-thumbnail.jpg)](https://youtu.be/dFKfCVW2rZc)
-
-▶ **[Watch on YouTube](https://youtu.be/dFKfCVW2rZc)** (German, about 3 minutes): installation via the Home Assistant Marketplace and every feature in action. There is also a [40-second Short](https://youtube.com/shorts/s4F8T1BCyOY).
-
-## Quick start
-
-1. Download the latest version from [Releases](https://github.com/djiwondee/mac2mqtt/releases) or build it yourself (see below) and drag `Mac2MQTT-HA.app` to *Applications*.
-2. Launch it → menu bar icon → **Settings**: enter MQTT host, user, password and computer name.
-3. After the first save the app offers to start the service (or use **Start Service** in the menu) – done. The topics appear in MQTT under `mac2mqtt/<computerName>/…`.
-4. Home Assistant finds the Mac by itself if its MQTT integration is set up on the same broker – you get one device per Mac with all entities. Nothing else needs to be installed there.
-
-![Example: watching the status topics and sending commands](docs/images/mqtt-topics.svg)
+- **Home Assistant does the discovering.** The service describes the Mac and all its entities in one MQTT discovery message. There is no custom integration to install, update or repair after a Home Assistant release.
+- **As little work as possible.** The service runs all day, so it should not be noticeable. It reads the state directly from macOS instead of starting command line tools over and over, lets macOS report media changes instead of polling for them, and publishes a value only when it changes. The one regular message is a sign of life every minute.
+- **macOS does what macOS is good at.** `launchd` starts the service at login and restarts it after a crash, the keychain holds the password, Notification Center shows the messages, and the log opens in your default log viewer. The app does not bring its own version of any of these.
+- **The service does not need the app.** The menu bar app sets things up and shows the status. You can quit it, and the Mac stays connected.
+- **One native build per processor.** Each Mac gets only the code it can run, which keeps the app small. On Apple silicon the app runs natively and does not depend on Rosetta, which Apple supports for Intel apps [only up to macOS 27](https://developer.apple.com/news/?id=w5ngl9k2).
+- **A fixed set of commands.** MQTT can trigger only the actions listed below, with strictly checked values. There is no command that runs a shell script, and apps can be started only if you put them on a list.
+- **Honest availability.** The service signs off before the Mac sleeps or shuts down, and the broker does it if the connection breaks. Entities then become unavailable instead of showing old values.
 
 ## Features
 
-Publishes:
+### Entities in Home Assistant
 
-- `status/alive`
-- `status/volume`
-- `status/mute`
-- `status/battery` (only on Macs with an internal battery)
-- `status/power_source` (`ac_power` or `battery`, only on Macs with an internal battery)
-- `status/display` (`true` = monitor on, `false` = monitor off)
-- `status/display_changed_at` (ISO-8601 timestamp of the last monitor state change)
-- `status/locked` (`true` = user session is locked)
-- `status/media_playing` (`true` = playing, `false` = paused/stopped)
-- `status/media` (what is playing or paused, as JSON: `{"app":"Music","artist":"…","title":"…"}`; missing values are `null`; Home Assistant keeps them in its history)
+| Type | Entities |
+|---|---|
+| Binary sensor | Alive, Display, Locked, Media playing |
+| Sensor | Media title, Media artist, Media app, Display changed at; on MacBooks also Battery and Power source |
+| Number | Volume |
+| Switch | Mute, Display power, Media playback |
+| Button | Play pause, Sleep, Display sleep, Display wake, Start screensaver, Shutdown |
+| Select | App (from your list), Screensaver (installed `.saver` files) |
+| Text | Notification text, Say text: type and press Enter, up to 255 characters |
+| Notify | Notification, Say: for automations, up to 2000 characters |
 
-Reacts to:
+The entity names are in English or German, depending on the language of the Mac.
 
-- `command/volume` (integer from `0` to `100`)
-- `command/mute` (`true` or `false`)
-- `command/sleep`
-- `command/shutdown` (shuts down like the Apple menu; apps with unsaved changes can hold it up)
-- `command/displaysleep`
-- `command/displaywake`
-- `command/display` (`sleep` or `wake`)
-- `command/say` (payload is spoken with macOS text-to-speech; playback and mute are paused/changed before and restored afterwards)
-- `command/notification` (payload as text or JSON: `{"title":"Title","message":"Text"}`; shown in Notification Center; as a dialog if the app may not send notifications yet)
-- `command/screensaver` (`start` or the name of an installed `.saver`)
-- `command/app` (launch or activate an app from the `apps` list in the configuration)
-- `command/media_playback` (`play`, `pause` or `toggle`)
-- `command/play_pause` (alias for `toggle`)
+### Menu bar app
 
-For example, `<base>/<computerName>/status/display` tells you whether at least one connected monitor is active, and `<base>/<computerName>/status/display_changed_at` when that last changed.
-On Macs without an internal battery, `status/battery` and `status/power_source` are not published; existing retained values are cleared once.
-Commands are checked strictly: anything else is rejected, and so are retained commands. `sleep`, `shutdown`, `displaysleep` and `displaywake` expect their own name as payload. Each command is logged, texts only with their length.
-Media state has its own polling interval (`intervals.mediaSeconds`, default `1`) so play/pause is detected faster than display or battery state.
+- shows whether the service is running and connected to the broker
+- starts, stops and restarts the service
+- edits all common settings, including the list of apps that may be started
+- opens the service log
+- looks for new releases and installs them if you agree
 
-Topic scheme: `<base>/<computerName>/status/...` and `<base>/<computerName>/command/...`
+The app is in English and German and follows the system language.
 
-## Updates
+## Quickstart
 
-The app asks GitHub for new [releases](https://github.com/djiwondee/mac2mqtt/releases) shortly after launch and then every 24 hours (or right away via **Check for Updates …**). It looks for the newest release that has a file for the processor of this Mac: `Mac2MQTT-HA-ARM.zip` (Apple Silicon) or `Mac2MQTT-HA-Intel_x64.zip` (Intel), otherwise `Mac2MQTT-HA.zip` (both). A new version is announced once and installed only when you confirm; the app then replaces itself, restarts and updates the service.
+You need macOS 14 or later, an MQTT broker, and Home Assistant with the MQTT integration connected to that broker.
 
-The app's own version number is kept only in the file `VERSION`. The build passes it on to the app, the service and Home Assistant. `./build-app.sh` also creates both release files in `dist/`.
+1. Download the file for your Mac from [Releases](https://github.com/djiwondee/mac2mqtt/releases), or [build the app yourself](#build):
+   - Apple silicon: `Mac2MQTT-HA-ARM.zip`
+   - Intel: `Mac2MQTT-HA-Intel_x64.zip`
+2. Unpack it, move `Mac2MQTT-HA.app` to *Applications* and open it. If macOS blocks it, see [Troubleshooting](#macos-does-not-open-the-app).
+3. Click the icon in the menu bar, choose **Settings** and enter the broker's host, user and password and a name for this Mac.
+4. Save, and let the app start the service.
+5. Allow what macOS asks for (see [Permissions](#permissions)).
 
-### Coming from Mac2MQTT
+The menu now shows *connected to …*, and the Mac appears in Home Assistant under *Settings → Devices & services → MQTT*.
 
-On first launch Mac2MQTT-HA copies the settings and the password from *Mac2MQTT*. If that was an earlier version of this app, it also takes over the service and removes the old files; then move `Mac2MQTT.app` to the Trash. An installation of the [original](https://github.com/dr-apple/mac2mqtt) is left alone – stop its service before you start this one, because both use the same topics.
+**Coming from Mac2MQTT?** On first launch the app copies the settings and the password. If they came from an earlier version of this app, it also takes over the service and removes the old files, and you can delete `Mac2MQTT.app`. Any other installation is left alone. Stop its service first, because both would use the same topics.
 
-## Configuration (`~/Library/Application Support/Mac2MQTT-HA/mac2mqtt.yaml`)
+### Permissions
+
+| Permission | Needed for |
+|---|---|
+| Notifications | showing notifications in Notification Center |
+| Local network | reaching a broker in your network (macOS 15 and later) |
+| Automation | shutting down, and resuming playback in some players after *Say* |
+
+You can change them later under *System Settings → Notifications* and *System Settings → Privacy & Security*.
+
+## Configuration
+
+The **Settings** window covers everything most people need. Saving restarts a running service.
+
+The settings are stored in `~/Library/Application Support/Mac2MQTT-HA/mac2mqtt.yaml`. If you edit the file by hand, choose **Restart Service** afterwards.
 
 ```yaml
 computerName: "my-macbook"
@@ -85,9 +84,6 @@ mqtt:
   host: "192.168.1.10"
   port: 1883
   username: "mac2mqtt"
-  # The app stores the password in the login keychain, not here.
-  # Only set it when running without the app; it then takes precedence:
-  # password: "secret"
   useTLS: false
   keepAliveSeconds: 30
 
@@ -97,10 +93,10 @@ topics:
 homeAssistant:
   discovery: true
   discoveryPrefix: "homeassistant"
-  suggestedArea: "Office"   # optional
-  language: "en"            # optional, "en" or "de"; default: the language of the Mac
+  suggestedArea: "Office"
+  language: "en"
 
-apps:                       # only these can be started via MQTT
+apps:
   - "Safari"
   - "com.apple.mail"
 
@@ -111,123 +107,60 @@ intervals:
   mediaSeconds: 1
 ```
 
-**Password:** The menu bar app stores the MQTT password in the login keychain (item `Mac2MQTT-HA`), not in this file; an existing password is moved there when the app starts. Without the app you can still set `password` here – a value in the file takes precedence over the keychain. Access goes through `/usr/bin/security`, so other programs running as your user can read the item too. On the network only `useTLS: true` protects the password.
-
-**TLS:** With `useTLS: true` the broker needs a certificate that this Mac trusts and that is issued for exactly the name entered as `host`; otherwise the daemon does not connect. The broker must support TLS 1.2, and the port is usually 8883.
-
-The intervals set how often the state is checked. Only changes are sent; `status/alive` alone is repeated once a minute.
-
-The menu bar app writes this file for you; you only need to edit it by hand when running without the app.
-
-## Build as a drag & drop .app
-
-```bash
-git clone https://github.com/djiwondee/mac2mqtt
-cd mac2mqtt
-./build-app.sh
-```
-
-This builds one app per processor, on any Mac:
-
-- Intel: `dist/Intel/Mac2MQTT-HA.app`
-- Apple Silicon: `dist/AppleSilicon/Mac2MQTT-HA.app`
-
-Drag the one matching your Mac to *Applications*. The icon is set automatically.
-
-On the first **Start Service** in the menu bar the app does everything itself:
-
-- installs `mac2mqttd` to `~/Library/Application Support/Mac2MQTT-HA/`
-- creates `~/Library/Application Support/Mac2MQTT-HA/mac2mqtt.yaml` (if missing)
-- creates and starts the `launchd` LaunchAgent
-
-## Build (development)
-
-```bash
-swift build -c release
-```
-
-Binaries are then in `./.build/release/mac2mqttd` and `./.build/release/mac2mqtt-ui`.
-
-Run the tests with `./run-tests.sh` (works with Xcode or just the Command Line Tools).
-
-## Manual setup without the app
-
-1. Create a working folder: `mkdir -p "$HOME/Library/Application Support/Mac2MQTT-HA"`
-2. Copy daemon and config:
-
-   ```bash
-   cp ./.build/release/mac2mqttd "$HOME/Library/Application Support/Mac2MQTT-HA/"
-   cp ./mac2mqtt.yaml.example "$HOME/Library/Application Support/Mac2MQTT-HA/mac2mqtt.yaml"
-   chmod +x "$HOME/Library/Application Support/Mac2MQTT-HA/mac2mqttd"
-   ```
-
-3. Edit `mac2mqtt.yaml`.
-
-### Run as a daemon (launchd)
-
-For per-user background services, a `LaunchAgent` is the modern and safe way.
-
-```bash
-cp ./io.github.djiwondee.mac2mqtt-ha.daemon.plist ~/Library/LaunchAgents/io.github.djiwondee.mac2mqtt-ha.daemon.plist
-```
-
-Replace `USERNAME` in the plist, then load it:
-
-```bash
-launchctl bootstrap gui/$(id -u) ~/Library/LaunchAgents/io.github.djiwondee.mac2mqtt-ha.daemon.plist
-launchctl enable gui/$(id -u)/io.github.djiwondee.mac2mqtt-ha.daemon
-launchctl kickstart -k gui/$(id -u)/io.github.djiwondee.mac2mqtt-ha.daemon
-```
-
-Stop:
-
-```bash
-launchctl bootout gui/$(id -u)/io.github.djiwondee.mac2mqtt-ha.daemon
-```
-
-### Test run without launchd
-
-```bash
-"$HOME/Library/Application Support/Mac2MQTT-HA/mac2mqttd" --config "$HOME/Library/Application Support/Mac2MQTT-HA/mac2mqtt.yaml"
-```
-
-### Menu bar app without a bundle
-
-The UI manages `launchd` for you and writes config/plist to the right places.
-
-```bash
-./.build/release/mac2mqtt-ui
-```
-
-In the menu bar:
-
-- `Status` shows whether the service runs and is connected to the broker
-- `Settings` for MQTT, poll intervals, Home Assistant area and the apps that may be started; saving restarts a running service
-- `Start Service` / `Stop Service` / `Restart Service`
-- `Logs` opens the service log (`~/Library/Logs/mac2mqtt-ha.log`) in the default app for log files, usually Console. At 1000 KB it is archived as `mac2mqtt-ha.log.0.bz2`; five archives are kept, like macOS does with its own logs. One line per event in syslog style: `2026-01-31T12:00:00+01:00 my-mac mac2mqttd[123] <Notice>: Connected to MQTT`
-
-The app follows the system language: German, otherwise English (translations live in `Localization/`). The log is always in English. Started without an app bundle, the UI is in English too.
-
-## Home Assistant
-
-After every connect the daemon publishes one retained message to `homeassistant/device/mac2mqtt_<id>/config` ([MQTT device discovery](https://www.home-assistant.io/integrations/mqtt/)). Home Assistant creates the device and its entities from it. `<id>` is derived from the Mac's hardware ID, so the device survives a new computer name.
-
-| Type | Entities |
+| Setting | Meaning |
 |---|---|
-| `binary_sensor` | Alive, Display, Locked, Media playing |
-| `sensor` | Display changed at; Media title, Media artist and Media app; Battery and Power source only with an internal battery |
-| `number` | Volume |
-| `switch` | Mute, Display power, Media playback |
-| `button` | Play pause, Sleep, Display sleep, Display wake, Start screensaver, Shutdown |
-| `select` | App (from the `apps` list), Screensaver (installed `.saver` files); only if there is something to choose |
-| `text` | Notification text, Say text: type into the field and press Enter (up to 255 characters); the field shows “…” and is then empty again |
-| `notify` | Notification, Say: for automations and longer texts; Home Assistant shows no input field for them |
+| `computerName` | Name of the device in Home Assistant and part of every topic |
+| `mqtt.useTLS` | Encrypts the connection; the port is then usually 8883 |
+| `topics.base` | First part of every topic |
+| `homeAssistant.discovery` | `false` keeps the Mac from announcing itself |
+| `homeAssistant.discoveryPrefix` | Must match the prefix in Home Assistant's MQTT options |
+| `homeAssistant.suggestedArea` | Optional; used only when the device is first created |
+| `homeAssistant.language` | Optional; `en` or `de` for the entity names, otherwise the language of the Mac |
+| `apps` | Apps that may be started, by name, bundle ID or path; empty means none |
+| `intervals` | How often the state is checked, in seconds; only changes are sent |
 
-When the Mac sleeps or the daemon stops, all entities become unavailable, except **Alive**, which turns off.
+**Password.** The app keeps it in the login keychain (item `Mac2MQTT-HA`), not in the file. Other programs running under your user account can read that item too. If you run the service without the app, you can set `mqtt.password` in the file; it then takes precedence.
 
-If you used the HACS integration [mac2mqtt-for-home-assistant](https://github.com/dr-apple/mac2mqtt-for-home-assistant), remove it, otherwise every entity exists twice. To remove the Mac from Home Assistant for good, set `discovery: false`, restart the service and delete the retained discovery topic on the broker.
+**TLS.** Without it, the password crosses the network unencrypted. The broker must offer TLS 1.2, with a certificate that this Mac trusts and that is issued for exactly the name you entered as `host`.
 
-Send a notification from an automation:
+### MQTT topics
+
+Home Assistant takes care of these by itself. They are useful for other MQTT clients and for debugging. All topics start with `<base>/<computerName>/`, for example `mac2mqtt/my-macbook/status/volume`.
+
+| State topic | Values |
+|---|---|
+| `status/alive` | `true`, `false` |
+| `status/volume` | `0` to `100` |
+| `status/mute` | `true`, `false` |
+| `status/display` | `true` if at least one display is on |
+| `status/display_changed_at` | time of the last change, ISO 8601 |
+| `status/locked` | `true` if the session is locked |
+| `status/media_playing` | `true`, `false` |
+| `status/media` | JSON: `{"app":"Music","artist":"…","title":"…"}`, unknown values are `null` |
+| `status/battery` | percent, only with an internal battery |
+| `status/power_source` | `ac_power` or `battery`, only with an internal battery |
+
+| Command topic | Payload |
+|---|---|
+| `command/volume` | `0` to `100` |
+| `command/mute` | `true`, `false` |
+| `command/display` | `wake`, `sleep` |
+| `command/displaywake`, `command/displaysleep` | the command's own name |
+| `command/sleep`, `command/shutdown` | the command's own name |
+| `command/media_playback` | `play`, `pause`, `toggle` |
+| `command/play_pause` | any |
+| `command/screensaver` | `start` or the name of an installed screen saver |
+| `command/app` | an entry from `apps` |
+| `command/say` | text |
+| `command/notification` | text, or JSON: `{"title":"…","message":"…"}` |
+
+Anything else is rejected, and so are retained commands.
+
+### Using it in Home Assistant
+
+Entity IDs depend on the name of your Mac, so replace the ones in these examples with yours.
+
+Send a notification from an automation. The title is the name of your home:
 
 ```yaml
 action: notify.send_message
@@ -237,7 +170,7 @@ data:
   message: "Someone rang the bell"
 ```
 
-The title is the name of your home in Home Assistant. With a title of its own:
+With a title of its own:
 
 ```yaml
 action: mqtt.publish
@@ -246,16 +179,130 @@ data:
   payload: '{"title":"Front door","message":"Someone rang the bell"}'
 ```
 
+A small dashboard section with [Mushroom](https://github.com/piitaya/lovelace-mushroom) cards:
+
+```yaml
+type: vertical-stack
+cards:
+  - type: custom:mushroom-title-card
+    title: My MacBook
+  - type: custom:mushroom-number-card
+    entity: number.my_macbook_volume
+    display_mode: slider
+  - type: horizontal-stack
+    cards:
+      - type: custom:mushroom-entity-card
+        entity: switch.my_macbook_display_power
+        tap_action:
+          action: toggle
+      - type: custom:mushroom-entity-card
+        entity: switch.my_macbook_media_playback
+        tap_action:
+          action: toggle
+  - type: custom:mushroom-entity-card
+    entity: sensor.my_macbook_media_title
+  - type: entities
+    entities:
+      - text.my_macbook_notification_text
+      - text.my_macbook_say_text
+```
+
+## Build
+
+You need Swift 6, either from Xcode or from the Command Line Tools (`xcode-select --install`).
+
+```bash
+git clone https://github.com/djiwondee/mac2mqtt
+cd mac2mqtt
+./build-app.sh
+```
+
+The script builds both versions on any Mac:
+
+| Processor | App | Release file |
+|---|---|---|
+| Apple silicon | `dist/AppleSilicon/Mac2MQTT-HA.app` | `dist/Mac2MQTT-HA-ARM.zip` |
+| Intel | `dist/Intel/Mac2MQTT-HA.app` | `dist/Mac2MQTT-HA-Intel_x64.zip` |
+
+To update an installed app, quit it, replace it in *Applications* and open it again. It then updates the service.
+
+For development:
+
+```bash
+swift build
+```
+
+```bash
+./run-tests.sh
+```
+
+The version number is kept only in the file `VERSION`; the build passes it on to the app, the service and Home Assistant.
+
+### Where things are installed
+
+| What | Where |
+|---|---|
+| Service and settings | `~/Library/Application Support/Mac2MQTT-HA/` |
+| LaunchAgent | `~/Library/LaunchAgents/io.github.djiwondee.mac2mqtt-ha.daemon.plist` |
+| Log | `~/Library/Logs/mac2mqtt-ha.log` |
+| Password | login keychain, item `Mac2MQTT-HA` |
+
+To uninstall, choose **Stop Service**, quit the app, delete the device in Home Assistant and remove these items and the app.
+
 ## Troubleshooting
 
-| Problem | Fix |
-|---|---|
-| No topics in the broker | Open **Logs** in the menu bar – usually a wrong host or credentials. |
-| No notifications | Start the app once and allow notifications, or turn them on under *System Settings → Notifications → Mac2MQTT-HA*. A Focus can also hold them back. |
-| Volume/media don't react | macOS asks for Automation/Accessibility permissions the first time – allow them. |
-| `media_playing` is wrong / play resumes the wrong app | Since macOS 15.4 Apple blocks “Now Playing” for third-party processes. mac2mqttd therefore queries it through `/usr/bin/perl` with `libMac2MQTTNowPlaying.dylib` (next to `mac2mqttd`). The log must show “Now Playing: helper started”. |
-| Service doesn't start after reboot | Check `launchctl print gui/$(id -u)/io.github.djiwondee.mac2mqtt-ha.daemon` or press **Start Service** in the app again. |
+Start with the status in the menu and with **Logs**. Every connection, every command and every rejected command has its own line there. The log is archived at 1000 KB, and five archives are kept.
 
-## License
+### macOS does not open the app
 
-MIT – see [LICENSE](LICENSE).
+The app is not notarized by Apple, so macOS blocks a downloaded copy the first time. Try to open it once, then choose **Open Anyway** under *System Settings → Privacy & Security*. An app you built yourself is not affected.
+
+### "No connection", although the broker is running
+
+On macOS 15 and later the service needs permission for the local network. Without it, the log shows failed connections even though other programs reach the broker. Check *System Settings → Privacy & Security → Local Network*. macOS can ask again after an update, because the app is not signed with a developer certificate.
+
+With TLS, the usual cause is the certificate: entering the broker's IP address fails if the certificate is issued for its host name.
+
+### Connected, but no device in Home Assistant
+
+- The log should say `Discovery published to homeassistant/device/…`. If that line is missing, discovery is turned off.
+- The broker user may lack permission to write to `homeassistant/#`. Many brokers drop such messages silently, so the service cannot notice.
+- The discovery prefix may differ from the one in Home Assistant's MQTT options.
+
+### The Mac appears twice or comes back after deleting
+
+Another app or integration that announces the same Mac creates a second device, so keep only one of them.
+
+A deleted device comes back because the service announces the Mac after every connect. Turn off **Announce this Mac to Home Assistant** in the settings first, then delete the device. If it still returns, delete the retained discovery topic on the broker; its name is in the log.
+
+### Old entity IDs after changing the name or language
+
+Home Assistant forms entity IDs once, when it first sees an entity, and keeps them so that automations do not break. Rename them in Home Assistant if you want to. After a change of `computerName`, the state topics under the old name also remain on the broker until you delete them.
+
+### Everything is unavailable
+
+- **The Mac is asleep.** That is intended. MQTT cannot wake a sleeping Mac; use Wake-on-LAN for that.
+- **Nobody is logged in.** The service belongs to your user account and starts at login. After a restart it is offline until you log in.
+
+### A command does nothing
+
+- `Command rejected` in the log names the value that was expected.
+- `Command ignored because it is retained` means the sender set the retain flag. The service ignores such commands because they would run again after every reconnect.
+- *Shutdown* works like the Apple menu. An app with unsaved changes can hold it up. It also needs the Automation permission for *System Events*.
+- *Volume* has no effect on outputs without a software volume control, such as many HDMI and DisplayPort monitors.
+
+### Notifications do not appear
+
+Open the app once and allow notifications. If they arrive only in Notification Center, check for an active Focus and the notification style in System Settings. If they are turned off, the log says so. If a dialog appears instead, the app has not been allowed to send notifications yet, or the service cannot find it. Open it once from *Applications*.
+
+### Wrong or missing media information
+
+Since macOS 15.4, only Apple's own programs can read what is playing. The service therefore loads a small helper library into the system's `/usr/bin/perl`. The log should say `Now Playing: helper started`. Without the helper, the service can only tell whether something is playing. A future macOS version may close this path.
+
+Browsers report the title of a video as well. If you do not want that in your history, disable the media sensors in Home Assistant.
+
+## License and credits
+
+MIT, see [LICENSE](LICENSE).
+
+Mac2MQTT-HA is based on [mac2mqtt](https://github.com/dr-apple/mac2mqtt) by dr-apple, a Swift version of the original [mac2mqtt](https://github.com/bessarabov/mac2mqtt) by Ivan Bessarabov.
