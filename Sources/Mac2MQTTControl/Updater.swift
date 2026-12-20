@@ -128,7 +128,7 @@ func syncRuntimeIfBundleChanged() {
     if let lib = bundledResourcePath(Paths.nowPlayingLibName), fm.fileExists(atPath: lib) {
         changed = changed || filesDiffer(lib, "\(Paths.appDir)/\(Paths.nowPlayingLibName)")
     }
-    guard changed else { return }
+    guard changed else { return setDaemonIconIfNeeded() }
     if installBundledRuntimeIfNeeded() == nil {
         let state = serviceState()
         // Änderungen am LaunchAgent wirken erst, wenn launchd ihn neu lädt.

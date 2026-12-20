@@ -52,6 +52,15 @@ func filesDiffer(_ firstPath: String, _ secondPath: String) -> Bool {
     return first != second
 }
 
+/// Gibt der Programmdatei des Dienstes das App-Symbol, damit es in den Anmeldeobjekten erscheint.
+/// Der Schlüssel AssociatedBundleIdentifiers wirkt nur mit einer Team-ID, also nicht bei Ad-hoc-Signatur.
+/// Das Symbol liegt neben dem eigentlichen Inhalt der Datei; filesDiffer sieht es nicht.
+func setDaemonIconIfNeeded() {
+    guard getxattr(Paths.daemonPath, XATTR_RESOURCEFORK_NAME, nil, 0, 0, 0) <= 0,
+          let path = bundledResourcePath("AppIcon.icns"), let icon = NSImage(contentsOfFile: path) else { return }
+    NSWorkspace.shared.setIcon(icon, forFile: Paths.daemonPath, options: [])
+}
+
 func installBundledRuntimeIfNeeded() -> String? {
     let fm = FileManager.default
 
@@ -68,6 +77,7 @@ func installBundledRuntimeIfNeeded() -> String? {
             try fm.copyItem(atPath: bundledDaemon, toPath: Paths.daemonPath)
             _ = run("/bin/chmod", ["755", Paths.daemonPath])
         }
+        setDaemonIconIfNeeded()
 
         // Now-Playing-Helfer (wird von mac2mqttd über /usr/bin/perl geladen)
         if let bundledLib = bundledResourcePath(Paths.nowPlayingLibName), fm.fileExists(atPath: bundledLib) {
