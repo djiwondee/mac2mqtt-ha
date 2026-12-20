@@ -289,7 +289,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate, UNUser
         menu.addItem(NSMenuItem(title: String(localized: "Restart Service"), action: #selector(restartService), keyEquivalent: "r"))
         menu.addItem(.separator())
         menu.addItem(NSMenuItem(title: String(localized: "Settings"), action: #selector(openSettings), keyEquivalent: ","))
-        menu.addItem(NSMenuItem(title: String(localized: "Logs"), action: #selector(openLogs), keyEquivalent: "l"))
+        menu.addItem(NSMenuItem(title: String(localized: "Log"), action: #selector(openLog), keyEquivalent: "l"))
         menu.addItem(.separator())
         let update = NSMenuItem(title: String(localized: "Check for Updates …"), action: #selector(updateMenuClicked), keyEquivalent: "u")
         menu.addItem(update)
@@ -317,7 +317,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate, UNUser
     private func refreshStateTitle() {
         switch serviceState() {
         case .running: setStatus(runningStatus())
-        case .notRunning: setStatus(String(localized: "not running – see Logs"))
+        case .notRunning: setStatus(String(localized: "not running – see Log"))
         case .stopped: setStatus(String(localized: "stopped"))
         }
     }
@@ -327,7 +327,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate, UNUser
         switch status.state {
         case .connecting: return String(localized: "connecting to \(status.broker) …")
         case .connected: return String(localized: "connected to \(status.broker)")
-        case .disconnected: return String(localized: "no connection to \(status.broker) – see Logs")
+        case .disconnected: return String(localized: "no connection to \(status.broker) – see Log")
         case .rejected: return String(localized: "\(status.broker) rejects user or password")
         }
     }
@@ -357,7 +357,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate, UNUser
             try? await Task.sleep(for: .seconds(2))
             refreshStateTitle()
             if serviceState() == .notRunning {
-                showAlert(String(localized: "The service is not running"), String(localized: "The service was started but quit again immediately. The cause is shown under “Logs” in the menu."))
+                showAlert(String(localized: "The service is not running"), String(localized: "The service was started but quit again immediately. The cause is shown under “Log” in the menu."))
             }
         }
         return true
@@ -441,10 +441,10 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate, UNUser
     }
 
     /// Öffnet das Protokoll im Standardprogramm für .log-Dateien, normalerweise „Konsole“.
-    @objc private func openLogs() {
+    @objc private func openLog() {
         let log = URL(fileURLWithPath: Paths.logsPath)
         if !FileManager.default.fileExists(atPath: log.path) {
-            showAlert(String(localized: "Logs"), String(localized: "There are no log entries yet."))
+            showAlert(String(localized: "Log"), String(localized: "There are no log entries yet."))
         } else if !NSWorkspace.shared.open(log) {
             NSWorkspace.shared.activateFileViewerSelecting([log])
         }

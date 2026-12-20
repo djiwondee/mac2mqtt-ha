@@ -251,7 +251,7 @@ To uninstall, choose **Stop Service**, quit the app, delete the device in Home A
 
 ## Troubleshooting
 
-Start with the status in the menu and with **Logs**. Every connection, every command and every rejected command has its own line there. The log is archived at 1000 KB, and five archives are kept.
+Start with the status in the menu and with **Log**. Every connection, every command and every rejected command has its own line there. The log is archived at 1000 KB, and five archives are kept.
 
 ### macOS does not open the app
 

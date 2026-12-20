@@ -1,17 +1,25 @@
 #!/usr/bin/env zsh
 set -euo pipefail
 
-APP_NAME="Mac2MQTT-HA.app"
-ICONSET_DIR="./dist/Mac2MQTT.iconset"
+NAME="Mac2MQTT-HA"
+BUNDLE_ID="io.github.djiwondee.mac2mqtt-ha"
+VERSION="$(tr -d '[:space:]' < ./VERSION)"   # App und Dienst bekommen sie über Plugins/VersionPlugin
+
+# App und Dienst legen ihre Dateien unter dem Namen aus AppIdentity.swift ab; er muss zum Bundle passen.
+grep -qF "name: \"${NAME}\", bundleID: \"${BUNDLE_ID}\"" ./Sources/Mac2MQTTCore/AppIdentity.swift \
+  || { echo "NAME oder BUNDLE_ID passt nicht zu AppIdentity.swift" >&2; exit 1; }
+
+APP_NAME="${NAME}.app"
+ICONSET_DIR="./dist/${NAME}.iconset"
 ICON_PNG="./dist/icon-1024.png"
-ICON_RENDERER="${TMPDIR:-/tmp}/mac2mqtt-render-icon"
+ICON_RENDERER="${TMPDIR:-/tmp}/mac2mqtt-ha-render-icon"
 ICNS="./dist/AppIcon.icns"
-BUILD_DIR="${MAC2MQTT_BUILD_DIR:-/tmp/mac2mqtt-main-build}"
+BUILD_DIR="${MAC2MQTT_BUILD_DIR:-/tmp/mac2mqtt-ha-build}"
 
 # Je Prozessor eine eigene App; beide lassen sich auf jedem Mac bauen.
 typeset -A OUTPUT_DIRS=(x86_64 "./dist/Intel" arm64 "./dist/AppleSilicon")
 
-typeset -A ASSETS=(x86_64 "Mac2MQTT-HA-Intel_x64.zip" arm64 "Mac2MQTT-HA-ARM.zip")
+typeset -A ASSETS=(x86_64 "${NAME}-Intel_x64.zip" arm64 "${NAME}-ARM.zip")
 
 # Erst alles bauen: schlägt ein Build fehl, bleibt das bisherige dist erhalten.
 for ARCH in x86_64 arm64; do
@@ -46,7 +54,7 @@ cp -R ./Localization/*.lproj "${APP_DIR}/Contents/Resources/"
 chmod +x "${APP_DIR}/Contents/MacOS/mac2mqtt-ui"
 chmod +x "${APP_DIR}/Contents/Resources/mac2mqttd"
 
-cat > "${APP_DIR}/Contents/Info.plist" <<'EOF'
+cat > "${APP_DIR}/Contents/Info.plist" <<EOF
 <?xml version="1.0" encoding="UTF-8"?>
 <!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
 <plist version="1.0">
@@ -56,19 +64,19 @@ cat > "${APP_DIR}/Contents/Info.plist" <<'EOF'
   <key>CFBundleExecutable</key>
   <string>mac2mqtt-ui</string>
   <key>CFBundleIdentifier</key>
-  <string>io.github.djiwondee.mac2mqtt-ha</string>
+  <string>${BUNDLE_ID}</string>
   <key>CFBundleInfoDictionaryVersion</key>
   <string>6.0</string>
   <key>CFBundleIconFile</key>
   <string>AppIcon</string>
   <key>CFBundleName</key>
-  <string>Mac2MQTT-HA</string>
+  <string>${NAME}</string>
   <key>CFBundlePackageType</key>
   <string>APPL</string>
   <key>CFBundleShortVersionString</key>
-  <string>1.0.0</string>
+  <string>${VERSION}</string>
   <key>CFBundleVersion</key>
-  <string>1</string>
+  <string>${VERSION}</string>
   <key>LSMinimumSystemVersion</key>
   <string>14.0</string>
   <key>LSUIElement</key>
@@ -76,11 +84,6 @@ cat > "${APP_DIR}/Contents/Info.plist" <<'EOF'
 </dict>
 </plist>
 EOF
-
-# Versionsnummer aus VERSION; App und Dienst bekommen sie über Plugins/VersionPlugin
-VERSION="$(tr -d '[:space:]' < ./VERSION)"
-/usr/libexec/PlistBuddy -c "Set :CFBundleShortVersionString ${VERSION}" "${APP_DIR}/Contents/Info.plist"
-/usr/libexec/PlistBuddy -c "Set :CFBundleVersion ${VERSION}" "${APP_DIR}/Contents/Info.plist"
 
 for BINARY in MacOS/mac2mqtt-ui Resources/mac2mqttd Resources/libMac2MQTTNowPlaying.dylib; do
   FOUND="$(lipo -archs "${APP_DIR}/Contents/${BINARY}")"

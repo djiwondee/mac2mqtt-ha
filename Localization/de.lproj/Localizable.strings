@@ -3,15 +3,15 @@
 "running" = "läuft";
 "connecting to %@ …" = "verbindet sich mit %@ …";
 "connected to %@" = "verbunden mit %@";
-"no connection to %@ – see Logs" = "keine Verbindung zu %@ – siehe Logs";
+"no connection to %@ – see Log" = "keine Verbindung zu %@ – siehe Log";
 "%@ rejects user or password" = "%@ lehnt Benutzer oder Passwort ab";
-"not running – see Logs" = "läuft nicht – siehe Logs";
+"not running – see Log" = "läuft nicht – siehe Log";
 "stopped" = "gestoppt";
 "Start Service" = "Dienst starten";
 "Stop Service" = "Dienst stoppen";
 "Restart Service" = "Dienst neu starten";
 "Settings" = "Einstellungen";
-"Logs" = "Logs";
+"Log" = "Log";
 "Version %@" = "Version %@";
 "Quit" = "Beenden";
 
@@ -56,13 +56,13 @@
 "Installation error" = "Installationsfehler";
 "The service could not be started" = "Der Dienst konnte nicht gestartet werden";
 "The service is not running" = "Der Dienst läuft nicht";
-"The service was started but quit again immediately. The cause is shown under “Logs” in the menu." = "Der Dienst wurde gestartet, hat sich aber sofort wieder beendet. Die Ursache steht im Menü unter „Logs“.";
+"The service was started but quit again immediately. The cause is shown under “Log” in the menu." = "Der Dienst wurde gestartet, hat sich aber sofort wieder beendet. Die Ursache steht im Menü unter „Log“.";
 "Bundled daemon not found. Please rebuild the app." = "Der mitgelieferte Dienst wurde nicht gefunden. Bitte die App neu bauen.";
 "Runtime installation failed: %@" = "Installation des Dienstes fehlgeschlagen: %@";
 "The LaunchAgent plist could not be written: %@" = "Die LaunchAgent-Datei konnte nicht geschrieben werden: %@";
 "Moving the settings from Mac2MQTT failed" = "Umzug der Einstellungen von Mac2MQTT fehlgeschlagen";
 
-/* Logs */
+/* Log */
 "There are no log entries yet." = "Es gibt noch keine Einträge.";
 
 /* Schlüsselbund */
