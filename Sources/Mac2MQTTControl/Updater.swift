@@ -35,7 +35,7 @@ enum Updater {
     static func fetchLatest() async throws -> ReleaseInfo? {
         var request = URLRequest(url: URL(string: "https://api.github.com/repos/\(repo)/releases?per_page=30")!)
         request.setValue("application/vnd.github+json", forHTTPHeaderField: "Accept")
-        request.setValue("Mac2MQTT-Updater", forHTTPHeaderField: "User-Agent")
+        request.setValue("Mac2MQTT-HA-Updater", forHTTPHeaderField: "User-Agent")
         request.timeoutInterval = 20
         let (data, response) = try await URLSession.shared.data(for: request)
         let status = (response as? HTTPURLResponse)?.statusCode ?? 0
@@ -60,7 +60,7 @@ enum Updater {
         let unpacked = work.appendingPathComponent("neu")
         let (code, out) = run("/usr/bin/ditto", ["-x", "-k", zip.path, unpacked.path])
         guard code == 0 else { throw UpdateError.installFailed(String(localized: "Unpacking: \(out)")) }
-        let newApp = unpacked.appendingPathComponent("Mac2MQTT.app")
+        let newApp = unpacked.appendingPathComponent("\(AppIdentity.current.name).app")
 
         // Prüfen: gleiche App, neuere Version, Dienst enthalten, passender Prozessor
         guard let info = NSDictionary(contentsOf: newApp.appendingPathComponent("Contents/Info.plist")) else {
@@ -92,7 +92,7 @@ enum Updater {
         // Austausch erst, wenn diese App beendet ist; bei Fehler alte App zurücklegen.
         // Läuft als eigener launchd-Job: Kindprozesse der App räumt macOS beim Beenden mit ab.
         // Der Job läuft nur einmal (WORK als Marker) und entfernt sich danach selbst.
-        let label = "com.example.mac2mqtt-update.\(UUID().uuidString.prefix(8))"
+        let label = "\(AppIdentity.current.bundleID).update.\(UUID().uuidString.prefix(8))"
         let script = """
         APP="$1"; NEW="$2"; PID="$3"; WORK="$4"; LABEL="$5"
         if [ -d "$WORK" ]; then
@@ -134,10 +134,8 @@ func syncRuntimeIfBundleChanged() {
         // Änderungen am LaunchAgent wirken erst, wenn launchd ihn neu lädt.
         if (try? String(contentsOfFile: Paths.plistPath, encoding: .utf8)) != launchAgentPlist(), writeLaunchAgentPlist() == nil {
             if state != .stopped { _ = loadService() }
-            let size = try? fm.attributesOfItem(atPath: Paths.legacyErrorsPath)[.size] as? Int
-            if size == 0 { try? fm.removeItem(atPath: Paths.legacyErrorsPath) }
         } else if state != .stopped {
-            _ = run("/bin/launchctl", ["kickstart", "-k", "gui/\(getuid())/com.example.mac2mqttd"])
+            _ = run("/bin/launchctl", ["kickstart", "-k", "gui/\(getuid())/\(AppIdentity.current.serviceLabel)"])
         }
     }
 }

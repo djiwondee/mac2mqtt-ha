@@ -41,13 +41,13 @@ public enum MacArchitecture: String, CaseIterable, Sendable {
     /// So heißen die Dateien, die build-app.sh für ein Release erzeugt.
     public var assetName: String {
         switch self {
-        case .arm: return "Mac2MQTT-ARM.zip"
-        case .intel: return "Mac2MQTT-Intel_x64.zip"
+        case .arm: return "Mac2MQTT-HA-ARM.zip"
+        case .intel: return "Mac2MQTT-HA-Intel_x64.zip"
         }
     }
 
-    /// Eine Datei für beide Prozessoren, wie sie das Original veröffentlicht.
-    public static let universalAssetName = "Mac2MQTT.zip"
+    /// Eine Datei für beide Prozessoren, falls ein Release die getrennten nicht hat.
+    public static let universalAssetName = "Mac2MQTT-HA.zip"
 
     /// Der Prozessor dieses Macs, auch wenn die App unter Rosetta läuft.
     public static var current: MacArchitecture {

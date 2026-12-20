@@ -1,4 +1,5 @@
 import Foundation
+import Mac2MQTTCore
 
 /// Fehler enthalten bewusst nie das Passwort oder die Rohausgabe von `security`.
 /// Übersetzt wird nur in der App; der Dienst hat keine Sprachdateien und protokolliert daher Englisch.
@@ -20,12 +21,12 @@ public enum KeychainError: LocalizedError {
 /// Zugriff über /usr/bin/security: App und Dienst sind unsigniert, bei direktem Zugriff würde macOS
 /// nach jedem neuen Build erneut um Erlaubnis fragen.
 public enum MQTTPassword {
-    static let service = "Mac2MQTT"
+    public static let service = AppIdentity.current.keychainService
     static let account = "mqtt"
     private static let notFound: Int32 = 44
 
     /// nil, wenn kein Passwort gespeichert ist.
-    public static func read() throws -> String? {
+    public static func read(service: String = service) throws -> String? {
         // -g statt -w: -w gibt Nicht-ASCII-Passwörter als Hex aus, ohne das kenntlich zu machen.
         let (code, output) = try security(["find-generic-password", "-s", service, "-a", account, "-g"])
         if code == notFound { return nil }
@@ -33,16 +34,16 @@ public enum MQTTPassword {
         return try parse(output)
     }
 
-    public static func save(_ password: String) throws {
+    public static func save(_ password: String, service: String = service) throws {
         // Über stdin, damit das Passwort nicht in der Prozessliste steht; Hex erspart das Quoting.
         let hex = password.utf8.map { String(format: "%02x", $0) }.joined()
         let (code, _) = try security(["-i"], input: "add-generic-password -U -s \(service) -a \(account) -X \(hex)\n")
         guard code == 0 else { throw KeychainError.toolFailed(String(localized: "save"), code) }
         // `security -i` meldet Fehler einzelner Befehle nicht zuverlässig, daher zurücklesen.
-        guard try read() == password else { throw KeychainError.verifyFailed }
+        guard try read(service: service) == password else { throw KeychainError.verifyFailed }
     }
 
-    public static func delete() throws {
+    public static func delete(service: String = service) throws {
         let (code, _) = try security(["delete-generic-password", "-s", service, "-a", account])
         guard code == 0 || code == notFound else { throw KeychainError.toolFailed(String(localized: "delete"), code) }
     }

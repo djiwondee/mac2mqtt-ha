@@ -7,16 +7,12 @@ import Yams
 
 enum Paths {
     static let home = NSHomeDirectory()
-    static let appDir = "\(home)/Library/Application Support/Mac2MQTT"
-    /// Früherer Ablageort, wird beim Start der App einmalig umgezogen.
-    static let legacyDir = "\(home)/mac2mqtt"
+    static let appDir = AppIdentity.current.supportDirectory()
     static let daemonPath = "\(appDir)/mac2mqttd"
     static let nowPlayingLibName = "libMac2MQTTNowPlaying.dylib"
     static let configPath = "\(appDir)/mac2mqtt.yaml"
-    static let plistPath = "\(home)/Library/LaunchAgents/com.example.mac2mqttd.plist"
-    static let logsPath = "\(home)/Library/Logs/mac2mqttd.log"
-    /// Nur noch aus älteren Versionen; der Dienst schreibt alles in ein Protokoll.
-    static let legacyErrorsPath = "\(home)/Library/Logs/mac2mqttd.error.log"
+    static let plistPath = AppIdentity.current.launchAgentPath()
+    static let logsPath = AppIdentity.current.logPath()
 }
 
 @discardableResult
@@ -83,10 +79,7 @@ func installBundledRuntimeIfNeeded() -> String? {
         }
 
         if !fm.fileExists(atPath: Paths.configPath) {
-            let legacyConfig = "\(Paths.legacyDir)/mac2mqtt.yaml"
-            if fm.fileExists(atPath: legacyConfig) {
-                try fm.copyItem(atPath: legacyConfig, toPath: Paths.configPath)
-            } else if let bundledConfig = bundledResourcePath("mac2mqtt.yaml.example"), fm.fileExists(atPath: bundledConfig) {
+            if let bundledConfig = bundledResourcePath("mac2mqtt.yaml.example"), fm.fileExists(atPath: bundledConfig) {
                 try fm.copyItem(atPath: bundledConfig, toPath: Paths.configPath)
             } else {
                 let yaml = try YAMLEncoder().encode(defaultConfig())
@@ -169,7 +162,7 @@ func launchAgentPlist() -> String {
     <plist version="1.0">
     <dict>
         <key>Label</key>
-        <string>com.example.mac2mqttd</string>
+        <string>\(AppIdentity.current.serviceLabel)</string>
         <key>ProgramArguments</key>
         <array>
             <string>\(Paths.daemonPath)</string>
@@ -206,49 +199,25 @@ enum ServiceState {
     case running
 }
 
-func serviceState() -> ServiceState {
-    let (code, out) = run("/bin/launchctl", ["print", "gui/\(getuid())/com.example.mac2mqttd"])
+func serviceState(_ label: String = AppIdentity.current.serviceLabel) -> ServiceState {
+    let (code, out) = run("/bin/launchctl", ["print", "gui/\(getuid())/\(label)"])
     guard code == 0 else { return .stopped }
     return out.contains("\n\tstate = running") ? .running : .notRunning
 }
 
-/// Lädt den Dienst (neu) in launchd; RunAtLoad startet ihn dabei. Gibt bei Misserfolg den Fehlertext zurück.
-func loadService() -> String? {
-    let domain = "gui/\(getuid())"
-    _ = run("/bin/launchctl", ["bootout", "\(domain)/com.example.mac2mqttd"])
-    // bootout kehrt evtl. zurück, bevor der Dienst beendet ist; bootstrap würde dann scheitern.
-    for _ in 0..<50 where serviceState() != .stopped { usleep(100_000) }
-    _ = run("/bin/launchctl", ["enable", "\(domain)/com.example.mac2mqttd"])
-    let (code, out) = run("/bin/launchctl", ["bootstrap", domain, Paths.plistPath])
-    return code == 0 ? nil : out.trimmingCharacters(in: .whitespacesAndNewlines)
+/// Beendet den Dienst und wartet darauf: bootout kehrt evtl. vorher zurück, ein bootstrap würde dann scheitern.
+func unloadService(_ label: String = AppIdentity.current.serviceLabel) {
+    _ = run("/bin/launchctl", ["bootout", "gui/\(getuid())/\(label)"])
+    for _ in 0..<50 where serviceState(label) != .stopped { usleep(100_000) }
 }
 
-/// Zieht eine Installation aus ~/mac2mqtt nach Application Support um: kopieren, LaunchAgent umstellen,
-/// Dienst (falls er lief) neu starten. Alte Dateien werden erst gelöscht, wenn alles geklappt hat.
-func migrateLegacyInstallIfNeeded() -> String? {
-    let fm = FileManager.default
-    let legacyConfig = "\(Paths.legacyDir)/mac2mqtt.yaml"
-    let legacyDaemon = "\(Paths.legacyDir)/mac2mqttd"
-    guard fm.fileExists(atPath: legacyConfig) || fm.fileExists(atPath: legacyDaemon),
-          let bundledDaemon = bundledResourcePath("mac2mqttd"), fm.fileExists(atPath: bundledDaemon) else { return nil }
-
-    if let error = installBundledRuntimeIfNeeded() { return error }
-
-    if fm.fileExists(atPath: Paths.plistPath) {
-        let wasLoaded = serviceState() != .stopped
-        if let error = writeLaunchAgentPlist() { return error }
-        if wasLoaded, let error = loadService() {
-            return String(localized: "The service could not be started after the move: \(error)")
-        }
-    }
-
-    // Nur eigene Dateien löschen; die alte Config nur, wenn sie unverändert übernommen wurde.
-    for name in ["mac2mqttd", Paths.nowPlayingLibName, "mac2mqttd.lock"] {
-        try? fm.removeItem(atPath: "\(Paths.legacyDir)/\(name)")
-    }
-    if !filesDiffer(legacyConfig, Paths.configPath) { try? fm.removeItem(atPath: legacyConfig) }
-    rmdir(Paths.legacyDir)   // löscht den Ordner nur, wenn er leer ist
-    return nil
+/// Lädt den Dienst (neu) in launchd; RunAtLoad startet ihn dabei. Gibt bei Misserfolg den Fehlertext zurück.
+func loadService(_ label: String = AppIdentity.current.serviceLabel, plist: String = Paths.plistPath) -> String? {
+    let domain = "gui/\(getuid())"
+    unloadService(label)
+    _ = run("/bin/launchctl", ["enable", "\(domain)/\(label)"])
+    let (code, out) = run("/bin/launchctl", ["bootstrap", domain, plist])
+    return code == 0 ? nil : out.trimmingCharacters(in: .whitespacesAndNewlines)
 }
 
 @MainActor
@@ -262,7 +231,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate, UNUser
 
     func applicationDidFinishLaunching(_ notification: Notification) {
         ensureBaseFiles()
-        let migrationError = migrateLegacyInstallIfNeeded()
+        let migrationError = Migration(installRuntime: installBundledRuntimeIfNeeded, writeLaunchAgent: writeLaunchAgentPlist).runIfNeeded()
         if migrationError == nil { syncRuntimeIfBundleChanged() }
         buildMenu()
         refreshStateTitle()
@@ -272,7 +241,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate, UNUser
             UserNotifications.requestPermission()
         }
         if let migrationError {
-            showAlert(String(localized: "Moving to Application Support failed"), migrationError)
+            showAlert(String(localized: "Moving the settings from Mac2MQTT failed"), migrationError)
         } else if let error = movePasswordToKeychainIfNeeded() {
             showAlert(String(localized: "The password was not moved to the keychain"), error)
         }
@@ -376,8 +345,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate, UNUser
     }
 
     @objc private func stopService() {
-        let uid = String(getuid())
-        _ = run("/bin/launchctl", ["bootout", "gui/\(uid)/com.example.mac2mqttd"])
+        unloadService()
         refreshStateTitle()
     }
 
@@ -481,7 +449,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate, UNUser
                 guard let release = try await Updater.fetchLatest(), Updater.isNewer(release.version, than: Updater.currentVersion) else {
                     availableRelease = nil
                     updateMenuItem?.title = String(localized: "Check for Updates …")
-                    if interactive { showAlert(String(localized: "No update"), String(localized: "Mac2MQTT \(Updater.currentVersion) is up to date.")) }
+                    if interactive { showAlert(String(localized: "No update"), String(localized: "Mac2MQTT-HA \(Updater.currentVersion) is up to date.")) }
                     return
                 }
                 availableRelease = release
@@ -504,7 +472,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate, UNUser
 
     private func offer(_ release: ReleaseInfo) {
         let alert = NSAlert()
-        alert.messageText = String(localized: "Mac2MQTT \(release.version) is available")
+        alert.messageText = String(localized: "Mac2MQTT-HA \(release.version) is available")
         alert.informativeText = String(localized: "Installed: \(Updater.currentVersion)\n\n\(shortNotes(release))\n\nThe app will be replaced and restarted; the service is then updated automatically.")
         alert.addButton(withTitle: String(localized: "Install"))
         alert.addButton(withTitle: String(localized: "Later"))

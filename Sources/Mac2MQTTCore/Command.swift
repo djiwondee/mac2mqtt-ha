@@ -89,7 +89,7 @@ public enum Command: Equatable, Sendable {
 
     /// Reiner Text oder {"title": "...", "message": "..."}. Die Entitäten schicken „default_title“ statt
     /// „title“; ihre „message“ darf selbst wieder beides sein, ein Titel darin hat Vorrang.
-    private static func notification(_ value: String, _ name: String, defaultTitle: String = "Mac2MQTT") throws -> Command {
+    private static func notification(_ value: String, _ name: String, defaultTitle: String = AppIdentity.current.name) throws -> Command {
         guard let object = try? JSONSerialization.jsonObject(with: Data(value.utf8)) as? [String: Any] else {
             return .notification(title: defaultTitle, message: try text(value, name))
         }

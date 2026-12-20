@@ -1,7 +1,7 @@
 #!/usr/bin/env zsh
 set -euo pipefail
 
-APP_NAME="Mac2MQTT.app"
+APP_NAME="Mac2MQTT-HA.app"
 ICONSET_DIR="./dist/Mac2MQTT.iconset"
 ICON_PNG="./dist/icon-1024.png"
 ICON_RENDERER="${TMPDIR:-/tmp}/mac2mqtt-render-icon"
@@ -11,7 +11,7 @@ BUILD_DIR="${MAC2MQTT_BUILD_DIR:-/tmp/mac2mqtt-main-build}"
 # Je Prozessor eine eigene App; beide lassen sich auf jedem Mac bauen.
 typeset -A OUTPUT_DIRS=(x86_64 "./dist/Intel" arm64 "./dist/AppleSilicon")
 
-typeset -A ASSETS=(x86_64 "Mac2MQTT-Intel_x64.zip" arm64 "Mac2MQTT-ARM.zip")
+typeset -A ASSETS=(x86_64 "Mac2MQTT-HA-Intel_x64.zip" arm64 "Mac2MQTT-HA-ARM.zip")
 
 # Erst alles bauen: schlägt ein Build fehl, bleibt das bisherige dist erhalten.
 for ARCH in x86_64 arm64; do
@@ -56,13 +56,13 @@ cat > "${APP_DIR}/Contents/Info.plist" <<'EOF'
   <key>CFBundleExecutable</key>
   <string>mac2mqtt-ui</string>
   <key>CFBundleIdentifier</key>
-  <string>com.example.mac2mqtt-ui</string>
+  <string>io.github.djiwondee.mac2mqtt-ha</string>
   <key>CFBundleInfoDictionaryVersion</key>
   <string>6.0</string>
   <key>CFBundleIconFile</key>
   <string>AppIcon</string>
   <key>CFBundleName</key>
-  <string>Mac2MQTT</string>
+  <string>Mac2MQTT-HA</string>
   <key>CFBundlePackageType</key>
   <string>APPL</string>
   <key>CFBundleShortVersionString</key>

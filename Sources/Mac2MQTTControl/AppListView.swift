@@ -4,7 +4,7 @@ import UniformTypeIdentifiers
 
 /// Bearbeitbare Liste der erlaubten Apps. Die Reihenfolge ist auch die der Auswahl in Home Assistant.
 final class AppListView: NSView, NSTableViewDataSource, NSTableViewDelegate {
-    private static let dragType = NSPasteboard.PasteboardType("com.example.mac2mqtt.app-row")
+    private static let dragType = NSPasteboard.PasteboardType("io.github.djiwondee.mac2mqtt-ha.app-row")
 
     private let table = DeletableTableView()
     private var addButton: NSButton!

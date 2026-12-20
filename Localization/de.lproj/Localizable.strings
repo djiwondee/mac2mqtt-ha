@@ -60,8 +60,7 @@
 "Bundled daemon not found. Please rebuild the app." = "Der mitgelieferte Dienst wurde nicht gefunden. Bitte die App neu bauen.";
 "Runtime installation failed: %@" = "Installation des Dienstes fehlgeschlagen: %@";
 "The LaunchAgent plist could not be written: %@" = "Die LaunchAgent-Datei konnte nicht geschrieben werden: %@";
-"Moving to Application Support failed" = "Umzug nach Application Support fehlgeschlagen";
-"The service could not be started after the move: %@" = "Der Dienst konnte nach dem Umzug nicht gestartet werden: %@";
+"Moving the settings from Mac2MQTT failed" = "Umzug der Einstellungen von Mac2MQTT fehlgeschlagen";
 
 /* Logs */
 "There are no log entries yet." = "Es gibt noch keine Einträge.";
@@ -77,8 +76,8 @@
 /* Updates */
 "Check for Updates …" = "Nach Updates suchen …";
 "No update" = "Kein Update";
-"Mac2MQTT %@ is up to date." = "Mac2MQTT %@ ist aktuell.";
-"Mac2MQTT %@ is available" = "Mac2MQTT %@ ist verfügbar";
+"Mac2MQTT-HA %@ is up to date." = "Mac2MQTT-HA %@ ist aktuell.";
+"Mac2MQTT-HA %@ is available" = "Mac2MQTT-HA %@ ist verfügbar";
 "Install update %@ …" = "Update auf %@ installieren …";
 "Installing update …" = "Update wird installiert …";
 "Update check failed" = "Update-Prüfung fehlgeschlagen";

@@ -28,28 +28,28 @@ import Testing
     }
 
     @Test func eachArchitectureGetsItsOwnFile() throws {
-        let both = [release("1.0", ["Mac2MQTT-ARM.zip", "Mac2MQTT-Intel_x64.zip", "Mac2MQTT.zip"])]
-        #expect(try newest(both, .arm) == "/1.0/Mac2MQTT-ARM.zip")
-        #expect(try newest(both, .intel) == "/1.0/Mac2MQTT-Intel_x64.zip")
+        let both = [release("1.0", ["Mac2MQTT-HA-ARM.zip", "Mac2MQTT-HA-Intel_x64.zip", "Mac2MQTT-HA.zip"])]
+        #expect(try newest(both, .arm) == "/1.0/Mac2MQTT-HA-ARM.zip")
+        #expect(try newest(both, .intel) == "/1.0/Mac2MQTT-HA-Intel_x64.zip")
     }
 
     @Test func architecturesMayBeOnDifferentVersions() throws {
-        let releases = [release("1.0", ["Mac2MQTT-ARM.zip", "Mac2MQTT-Intel_x64.zip"]), release("1.1", ["Mac2MQTT-ARM.zip"])]
-        #expect(try newest(releases, .arm) == "/1.1/Mac2MQTT-ARM.zip")
-        #expect(try newest(releases, .intel) == "/1.0/Mac2MQTT-Intel_x64.zip")
+        let releases = [release("1.0", ["Mac2MQTT-HA-ARM.zip", "Mac2MQTT-HA-Intel_x64.zip"]), release("1.1", ["Mac2MQTT-HA-ARM.zip"])]
+        #expect(try newest(releases, .arm) == "/1.1/Mac2MQTT-HA-ARM.zip")
+        #expect(try newest(releases, .intel) == "/1.0/Mac2MQTT-HA-Intel_x64.zip")
         #expect(try newest([release("1.0", ["source.zip"])], .intel) == nil)
     }
 
     @Test func universalFileServesBoth() throws {
         for architecture in MacArchitecture.allCases {
-            #expect(try newest([release("0.14.1", ["Mac2MQTT.zip"])], architecture) == "/0.14.1/Mac2MQTT.zip")
+            #expect(try newest([release("0.14.1", ["Mac2MQTT-HA.zip"])], architecture) == "/0.14.1/Mac2MQTT-HA.zip")
         }
     }
 
     @Test func prereleasesOnlyOnRequest() throws {
-        let file = ["Mac2MQTT-ARM.zip"]
+        let file = ["Mac2MQTT-HA-ARM.zip"]
         let releases = [release("1.1-beta", file, prerelease: true), release("1.0", file), release("2.0", file, draft: true)]
-        #expect(try newest(releases, .arm) == "/1.0/Mac2MQTT-ARM.zip")
-        #expect(try newest(releases, .arm, beta: true) == "/1.1-beta/Mac2MQTT-ARM.zip")
+        #expect(try newest(releases, .arm) == "/1.0/Mac2MQTT-HA-ARM.zip")
+        #expect(try newest(releases, .arm, beta: true) == "/1.1-beta/Mac2MQTT-HA-ARM.zip")
     }
 }

@@ -15,7 +15,7 @@ import Network
 import Yams
 
 /// Ordner für Dienst, Now-Playing-Helfer, Config und Sperrdatei.
-let supportDir = "\(NSHomeDirectory())/Library/Application Support/Mac2MQTT"
+let supportDir = AppIdentity.current.supportDirectory()
 
 enum ShellError: Error {
     case failed(String)
@@ -54,7 +54,7 @@ private let logRotation: LogRotation? = {
     guard fstat(STDOUT_FILENO, &info) == 0, info.st_mode & S_IFMT == S_IFREG,
           fcntl(STDOUT_FILENO, F_GETPATH, &buffer) == 0 else { return nil }
     let path = String(decoding: buffer.prefix { $0 != 0 }.map(UInt8.init(bitPattern:)), as: UTF8.self)
-    guard path.hasSuffix("/mac2mqttd.log") else { return nil }
+    guard path.hasSuffix("/\(AppIdentity.current.logName)") else { return nil }
     dup2(STDOUT_FILENO, STDERR_FILENO)   // Abstürze von Swift gehören ins selbe Protokoll
     return LogRotation(path: path)
 }()
@@ -586,7 +586,7 @@ func showNotification(title: String, message: String) throws {
         let answer = try? runProcess("\(app)/Contents/MacOS/mac2mqtt-ui", ["--notify"], input: String(decoding: request, as: UTF8.self))
         switch answer.flatMap(NotificationResult.init) {
         case .posted: return
-        case .denied: throw ShellError.failed("notifications from Mac2MQTT are turned off in System Settings")
+        case .denied: throw ShellError.failed("notifications from \(AppIdentity.current.name) are turned off in System Settings")
         case .unavailable, nil: logMessage("Notification Center not available, showing a dialog instead", .warning)
         }
     }
@@ -742,8 +742,8 @@ func networkSignature(_ path: NWPath) -> [String] {
 final class Daemon: NSObject, CocoaMQTTDelegate, @unchecked Sendable {
     private let config: AppConfig
     private let mqtt: CocoaMQTT
-    private let workQueue = DispatchQueue(label: "com.example.mac2mqttd.status", qos: .utility)
-    private let commandQueue = DispatchQueue(label: "com.example.mac2mqttd.commands", qos: .userInitiated)
+    private let workQueue = DispatchQueue(label: "mac2mqttd.status", qos: .utility)
+    private let commandQueue = DispatchQueue(label: "mac2mqttd.commands", qos: .userInitiated)
     private let nowPlaying = NowPlayingMonitor()
     private var lockedState = isSessionLocked()
     private var volumeTimer: DispatchSourceTimer?

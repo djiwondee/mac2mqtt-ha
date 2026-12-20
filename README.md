@@ -1,8 +1,8 @@
-# mac2mqtt (`mac2mqttd` + `mac2mqtt-ui`)
+# Mac2MQTT-HA
 
 **English** · [Deutsch](README.de.md)
 
-<img src="dist/icon-1024.png" alt="Mac2MQTT app icon" width="96" align="right">
+<img src="dist/icon-1024.png" alt="Mac2MQTT-HA app icon" width="96" align="right">
 
 ![mac2mqtt](docs/images/banner.svg)
 
@@ -21,7 +21,7 @@ A modernised Swift version of [`mac2mqtt`](https://github.com/bessarabov/mac2mqt
 
 ## Quick start
 
-1. Download the latest version from [Releases](https://github.com/djiwondee/mac2mqtt/releases) or build it yourself (see below) and drag `Mac2MQTT.app` to *Applications*.
+1. Download the latest version from [Releases](https://github.com/djiwondee/mac2mqtt/releases) or build it yourself (see below) and drag `Mac2MQTT-HA.app` to *Applications*.
 2. Launch it → menu bar icon → **Settings**: enter MQTT host, user, password and computer name.
 3. After the first save the app offers to start the service (or use **Start Service** in the menu) – done. The topics appear in MQTT under `mac2mqtt/<computerName>/…`.
 4. Home Assistant finds the Mac by itself if its MQTT integration is set up on the same broker – you get one device per Mac with all entities. Nothing else needs to be installed there.
@@ -68,11 +68,15 @@ Topic scheme: `<base>/<computerName>/status/...` and `<base>/<computerName>/comm
 
 ## Updates
 
-The app asks GitHub for new [releases](https://github.com/djiwondee/mac2mqtt/releases) shortly after launch and then every 24 hours (or right away via **Check for Updates …**). It looks for the newest release that has a file for the processor of this Mac: `Mac2MQTT-ARM.zip` (Apple Silicon) or `Mac2MQTT-Intel_x64.zip` (Intel), otherwise `Mac2MQTT.zip` (both). A new version is announced once and installed only when you confirm; the app then replaces itself, restarts and updates the service.
+The app asks GitHub for new [releases](https://github.com/djiwondee/mac2mqtt/releases) shortly after launch and then every 24 hours (or right away via **Check for Updates …**). It looks for the newest release that has a file for the processor of this Mac: `Mac2MQTT-HA-ARM.zip` (Apple Silicon) or `Mac2MQTT-HA-Intel_x64.zip` (Intel), otherwise `Mac2MQTT-HA.zip` (both). A new version is announced once and installed only when you confirm; the app then replaces itself, restarts and updates the service.
 
 The app's own version number is kept only in the file `VERSION`. The build passes it on to the app, the service and Home Assistant. `./build-app.sh` also creates both release files in `dist/`.
 
-## Configuration (`~/Library/Application Support/Mac2MQTT/mac2mqtt.yaml`)
+### Coming from Mac2MQTT
+
+On first launch Mac2MQTT-HA copies the settings and the password from *Mac2MQTT*. If that was an earlier version of this app, it also takes over the service and removes the old files; then move `Mac2MQTT.app` to the Trash. An installation of the [original](https://github.com/dr-apple/mac2mqtt) is left alone – stop its service before you start this one, because both use the same topics.
+
+## Configuration (`~/Library/Application Support/Mac2MQTT-HA/mac2mqtt.yaml`)
 
 ```yaml
 computerName: "my-macbook"
@@ -107,7 +111,7 @@ intervals:
   mediaSeconds: 1
 ```
 
-**Password:** The menu bar app stores the MQTT password in the login keychain (item `Mac2MQTT`), not in this file; an existing password is moved there when the app starts. Without the app you can still set `password` here – a value in the file takes precedence over the keychain. Access goes through `/usr/bin/security`, so other programs running as your user can read the item too. On the network only `useTLS: true` protects the password.
+**Password:** The menu bar app stores the MQTT password in the login keychain (item `Mac2MQTT-HA`), not in this file; an existing password is moved there when the app starts. Without the app you can still set `password` here – a value in the file takes precedence over the keychain. Access goes through `/usr/bin/security`, so other programs running as your user can read the item too. On the network only `useTLS: true` protects the password.
 
 **TLS:** With `useTLS: true` the broker needs a certificate that this Mac trusts and that is issued for exactly the name entered as `host`; otherwise the daemon does not connect. The broker must support TLS 1.2, and the port is usually 8883.
 
@@ -125,15 +129,15 @@ cd mac2mqtt
 
 This builds one app per processor, on any Mac:
 
-- Intel: `dist/Intel/Mac2MQTT.app`
-- Apple Silicon: `dist/AppleSilicon/Mac2MQTT.app`
+- Intel: `dist/Intel/Mac2MQTT-HA.app`
+- Apple Silicon: `dist/AppleSilicon/Mac2MQTT-HA.app`
 
 Drag the one matching your Mac to *Applications*. The icon is set automatically.
 
 On the first **Start Service** in the menu bar the app does everything itself:
 
-- installs `mac2mqttd` to `~/Library/Application Support/Mac2MQTT/`
-- creates `~/Library/Application Support/Mac2MQTT/mac2mqtt.yaml` (if missing)
+- installs `mac2mqttd` to `~/Library/Application Support/Mac2MQTT-HA/`
+- creates `~/Library/Application Support/Mac2MQTT-HA/mac2mqtt.yaml` (if missing)
 - creates and starts the `launchd` LaunchAgent
 
 ## Build (development)
@@ -148,13 +152,13 @@ Run the tests with `./run-tests.sh` (works with Xcode or just the Command Line T
 
 ## Manual setup without the app
 
-1. Create a working folder: `mkdir -p "$HOME/Library/Application Support/Mac2MQTT"`
+1. Create a working folder: `mkdir -p "$HOME/Library/Application Support/Mac2MQTT-HA"`
 2. Copy daemon and config:
 
    ```bash
-   cp ./.build/release/mac2mqttd "$HOME/Library/Application Support/Mac2MQTT/"
-   cp ./mac2mqtt.yaml.example "$HOME/Library/Application Support/Mac2MQTT/mac2mqtt.yaml"
-   chmod +x "$HOME/Library/Application Support/Mac2MQTT/mac2mqttd"
+   cp ./.build/release/mac2mqttd "$HOME/Library/Application Support/Mac2MQTT-HA/"
+   cp ./mac2mqtt.yaml.example "$HOME/Library/Application Support/Mac2MQTT-HA/mac2mqtt.yaml"
+   chmod +x "$HOME/Library/Application Support/Mac2MQTT-HA/mac2mqttd"
    ```
 
 3. Edit `mac2mqtt.yaml`.
@@ -164,27 +168,27 @@ Run the tests with `./run-tests.sh` (works with Xcode or just the Command Line T
 For per-user background services, a `LaunchAgent` is the modern and safe way.
 
 ```bash
-cp ./com.example.mac2mqttd.plist ~/Library/LaunchAgents/com.example.mac2mqttd.plist
+cp ./io.github.djiwondee.mac2mqtt-ha.daemon.plist ~/Library/LaunchAgents/io.github.djiwondee.mac2mqtt-ha.daemon.plist
 ```
 
 Replace `USERNAME` in the plist, then load it:
 
 ```bash
-launchctl bootstrap gui/$(id -u) ~/Library/LaunchAgents/com.example.mac2mqttd.plist
-launchctl enable gui/$(id -u)/com.example.mac2mqttd
-launchctl kickstart -k gui/$(id -u)/com.example.mac2mqttd
+launchctl bootstrap gui/$(id -u) ~/Library/LaunchAgents/io.github.djiwondee.mac2mqtt-ha.daemon.plist
+launchctl enable gui/$(id -u)/io.github.djiwondee.mac2mqtt-ha.daemon
+launchctl kickstart -k gui/$(id -u)/io.github.djiwondee.mac2mqtt-ha.daemon
 ```
 
 Stop:
 
 ```bash
-launchctl bootout gui/$(id -u)/com.example.mac2mqttd
+launchctl bootout gui/$(id -u)/io.github.djiwondee.mac2mqtt-ha.daemon
 ```
 
 ### Test run without launchd
 
 ```bash
-"$HOME/Library/Application Support/Mac2MQTT/mac2mqttd" --config "$HOME/Library/Application Support/Mac2MQTT/mac2mqtt.yaml"
+"$HOME/Library/Application Support/Mac2MQTT-HA/mac2mqttd" --config "$HOME/Library/Application Support/Mac2MQTT-HA/mac2mqtt.yaml"
 ```
 
 ### Menu bar app without a bundle
@@ -200,7 +204,7 @@ In the menu bar:
 - `Status` shows whether the service runs and is connected to the broker
 - `Settings` for MQTT, poll intervals, Home Assistant area and the apps that may be started; saving restarts a running service
 - `Start Service` / `Stop Service` / `Restart Service`
-- `Logs` opens the service log (`~/Library/Logs/mac2mqttd.log`) in the default app for log files, usually Console. At 1000 KB it is archived as `mac2mqttd.log.0.bz2`; five archives are kept, like macOS does with its own logs. One line per event in syslog style: `2026-01-31T12:00:00+01:00 my-mac mac2mqttd[123] <Notice>: Connected to MQTT`
+- `Logs` opens the service log (`~/Library/Logs/mac2mqtt-ha.log`) in the default app for log files, usually Console. At 1000 KB it is archived as `mac2mqtt-ha.log.0.bz2`; five archives are kept, like macOS does with its own logs. One line per event in syslog style: `2026-01-31T12:00:00+01:00 my-mac mac2mqttd[123] <Notice>: Connected to MQTT`
 
 The app follows the system language: German, otherwise English (translations live in `Localization/`). The log is always in English. Started without an app bundle, the UI is in English too.
 
@@ -247,10 +251,10 @@ data:
 | Problem | Fix |
 |---|---|
 | No topics in the broker | Open **Logs** in the menu bar – usually a wrong host or credentials. |
-| No notifications | Start the app once and allow notifications, or turn them on under *System Settings → Notifications → Mac2MQTT*. A Focus can also hold them back. |
+| No notifications | Start the app once and allow notifications, or turn them on under *System Settings → Notifications → Mac2MQTT-HA*. A Focus can also hold them back. |
 | Volume/media don't react | macOS asks for Automation/Accessibility permissions the first time – allow them. |
 | `media_playing` is wrong / play resumes the wrong app | Since macOS 15.4 Apple blocks “Now Playing” for third-party processes. mac2mqttd therefore queries it through `/usr/bin/perl` with `libMac2MQTTNowPlaying.dylib` (next to `mac2mqttd`). The log must show “Now Playing: helper started”. |
-| Service doesn't start after reboot | Check `launchctl print gui/$(id -u)/com.example.mac2mqttd` or press **Start Service** in the app again. |
+| Service doesn't start after reboot | Check `launchctl print gui/$(id -u)/io.github.djiwondee.mac2mqtt-ha.daemon` or press **Start Service** in the app again. |
 
 ## License
 

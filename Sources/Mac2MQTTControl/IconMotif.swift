@@ -58,7 +58,7 @@ struct IconMotif {
             return true
         }
         image.isTemplate = true
-        image.accessibilityDescription = "Mac2MQTT"
+        image.accessibilityDescription = "Mac2MQTT-HA"
         return image
     }
 

@@ -48,7 +48,8 @@ let package = Package(
             dependencies: ["Mac2MQTTCore", "Yams"]
         ),
         .target(
-            name: "Mac2MQTTKeychain"
+            name: "Mac2MQTTKeychain",
+            dependencies: ["Mac2MQTTCore"]
         ),
         .target(
             name: "Mac2MQTTNowPlaying",
