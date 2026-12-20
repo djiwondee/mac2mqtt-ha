@@ -215,7 +215,7 @@ Dann in der Menu-Bar:
 - `Status` zeigt, ob der Dienst läuft und mit dem Broker verbunden ist
 - `Einstellungen` für MQTT, Poll-Intervalle, Bereich in Home Assistant und erlaubte Apps; Speichern startet einen laufenden Dienst neu
 - `Dienst starten` / `Dienst stoppen` / `Dienst neu starten`
-- `Logs` für das Protokoll des Dienstes (`~/Library/Logs/mac2mqttd.log`), eine Zeile pro Ereignis im syslog-Stil: `2026-01-31T12:00:00+01:00 mein-mac mac2mqttd[123] <Notice>: Connected to MQTT`
+- `Logs` öffnet das Protokoll des Dienstes (`~/Library/Logs/mac2mqttd.log`) im Standardprogramm für Log-Dateien, normalerweise „Konsole“. Ab 1000 KB wird es als `mac2mqttd.log.0.bz2` archiviert; fünf Archive bleiben erhalten, so wie macOS es mit seinen eigenen Protokollen macht. Eine Zeile pro Ereignis im syslog-Stil: `2026-01-31T12:00:00+01:00 mein-mac mac2mqttd[123] <Notice>: Connected to MQTT`
 
 Die App folgt der Systemsprache: Deutsch, sonst Englisch (Übersetzungen liegen in `Localization/`). Das Log ist immer Englisch. Ohne App-Bundle gestartet, ist auch die Oberfläche Englisch.
 

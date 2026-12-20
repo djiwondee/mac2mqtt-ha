@@ -163,7 +163,14 @@ func syncRuntimeIfBundleChanged() {
     }
     guard changed else { return }
     if installBundledRuntimeIfNeeded() == nil {
-        let uid = String(getuid())
-        _ = run("/bin/launchctl", ["kickstart", "-k", "gui/\(uid)/com.example.mac2mqttd"])
+        let state = serviceState()
+        // Änderungen am LaunchAgent wirken erst, wenn launchd ihn neu lädt.
+        if (try? String(contentsOfFile: Paths.plistPath, encoding: .utf8)) != launchAgentPlist(), writeLaunchAgentPlist() == nil {
+            if state != .stopped { _ = loadService() }
+            let size = try? fm.attributesOfItem(atPath: Paths.legacyErrorsPath)[.size] as? Int
+            if size == 0 { try? fm.removeItem(atPath: Paths.legacyErrorsPath) }
+        } else if state != .stopped {
+            _ = run("/bin/launchctl", ["kickstart", "-k", "gui/\(getuid())/com.example.mac2mqttd"])
+        }
     }
 }

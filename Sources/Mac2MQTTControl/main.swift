@@ -15,7 +15,8 @@ enum Paths {
     static let configPath = "\(appDir)/mac2mqtt.yaml"
     static let plistPath = "\(home)/Library/LaunchAgents/com.example.mac2mqttd.plist"
     static let logsPath = "\(home)/Library/Logs/mac2mqttd.log"
-    static let errorsPath = "\(home)/Library/Logs/mac2mqttd.error.log"
+    /// Nur noch aus älteren Versionen; der Dienst schreibt alles in ein Protokoll.
+    static let legacyErrorsPath = "\(home)/Library/Logs/mac2mqttd.error.log"
 }
 
 @discardableResult
@@ -161,8 +162,8 @@ func movePasswordToKeychainIfNeeded() -> String? {
     return saveSettings(config)
 }
 
-func writeLaunchAgentPlist() -> String? {
-    let content = """
+func launchAgentPlist() -> String {
+    """
     <?xml version="1.0" encoding="UTF-8"?>
     <!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
     <plist version="1.0">
@@ -184,12 +185,15 @@ func writeLaunchAgentPlist() -> String? {
         <key>StandardOutPath</key>
         <string>\(Paths.logsPath)</string>
         <key>StandardErrorPath</key>
-        <string>\(Paths.errorsPath)</string>
+        <string>\(Paths.logsPath)</string>
     </dict>
     </plist>
     """
+}
+
+func writeLaunchAgentPlist() -> String? {
     do {
-        try content.write(toFile: Paths.plistPath, atomically: true, encoding: .utf8)
+        try launchAgentPlist().write(toFile: Paths.plistPath, atomically: true, encoding: .utf8)
         return nil
     } catch {
         return String(localized: "The LaunchAgent plist could not be written: \(error.localizedDescription)")
@@ -251,7 +255,6 @@ func migrateLegacyInstallIfNeeded() -> String? {
 final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate, UNUserNotificationCenterDelegate {
     private var statusItem: NSStatusItem!
     private var settingsWindow: NSWindow?
-    private var logsWindow: NSWindow?
     private var updateTimer: Timer?
     private var updateMenuItem: NSMenuItem?
     private var availableRelease: ReleaseInfo?
@@ -450,20 +453,14 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate, UNUser
         return alert.runModal() == .alertFirstButtonReturn
     }
 
+    /// Öffnet das Protokoll im Standardprogramm für .log-Dateien, normalerweise „Konsole“.
     @objc private func openLogs() {
-        if let logsWindow, logsWindow.isVisible || logsWindow.isMiniaturized {
-            bringToFront(logsWindow)
-            return
+        let log = URL(fileURLWithPath: Paths.logsPath)
+        if !FileManager.default.fileExists(atPath: log.path) {
+            showAlert(String(localized: "Logs"), String(localized: "There are no log entries yet."))
+        } else if !NSWorkspace.shared.open(log) {
+            NSWorkspace.shared.activateFileViewerSelecting([log])
         }
-        let vc = LogsViewController()
-        let window = NSWindow(contentViewController: vc)
-        window.isReleasedWhenClosed = false
-        window.title = String(localized: "mac2mqtt Logs")
-        window.setContentSize(NSSize(width: 820, height: 500))
-        window.styleMask = [.titled, .closable, .miniaturizable, .resizable]
-        window.center()
-        bringToFront(window)
-        logsWindow = window
     }
 
     @objc private func updateMenuClicked() {
@@ -715,62 +712,6 @@ final class SettingsViewController: NSViewController {
         config.homeAssistant = homeAssistant
         config.apps = apps.apps
         onSave(config)
-    }
-}
-
-final class LogsViewController: NSViewController {
-    private let textView = NSTextView()
-    private var timer: Timer?
-
-    override func loadView() {
-        let root = NSView()
-        view = root
-
-        let scroll = NSScrollView()
-        scroll.translatesAutoresizingMaskIntoConstraints = false
-        scroll.hasVerticalScroller = true
-        scroll.documentView = textView
-        textView.isEditable = false
-        textView.font = .monospacedSystemFont(ofSize: 12, weight: .regular)
-        textView.autoresizingMask = [.width]
-        root.addSubview(scroll)
-
-        NSLayoutConstraint.activate([
-            scroll.leadingAnchor.constraint(equalTo: root.leadingAnchor, constant: 10),
-            scroll.trailingAnchor.constraint(equalTo: root.trailingAnchor, constant: -10),
-            scroll.topAnchor.constraint(equalTo: root.topAnchor, constant: 10),
-            scroll.bottomAnchor.constraint(equalTo: root.bottomAnchor, constant: -10)
-        ])
-    }
-
-    override func viewDidAppear() {
-        super.viewDidAppear()
-        refresh()
-        timer = Timer.scheduledTimer(withTimeInterval: 2, repeats: true) { [weak self] _ in
-            Task { @MainActor in
-                self?.refresh()
-            }
-        }
-    }
-
-    override func viewWillDisappear() {
-        super.viewWillDisappear()
-        timer?.invalidate()
-        timer = nil
-    }
-
-    private func refresh() {
-        var text = (try? String(contentsOfFile: Paths.logsPath, encoding: .utf8)) ?? ""
-        // stderr enthält nur noch, was nicht vom Dienst selbst protokolliert wird (z. B. Swift-Abstürze).
-        if let errors = try? String(contentsOfFile: Paths.errorsPath, encoding: .utf8), !errors.isEmpty {
-            text += "\n=== stderr ===\n\(errors)"
-        }
-        if text.isEmpty { text = String(localized: "(no log entries yet)") }
-        guard text != textView.string else { return }
-        // Neueste Einträge stehen unten: mitlaufen, außer es wurde hochgescrollt.
-        let atEnd = textView.string.isEmpty || textView.visibleRect.maxY >= textView.bounds.maxY - 20
-        textView.string = text
-        if atEnd { textView.scrollToEndOfDocument(nil) }
     }
 }
 

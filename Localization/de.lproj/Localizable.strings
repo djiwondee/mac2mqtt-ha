@@ -64,8 +64,7 @@
 "The service could not be started after the move: %@" = "Der Dienst konnte nach dem Umzug nicht gestartet werden: %@";
 
 /* Logs */
-"mac2mqtt Logs" = "mac2mqtt – Logs";
-"(no log entries yet)" = "(noch keine Einträge)";
+"There are no log entries yet." = "Es gibt noch keine Einträge.";
 
 /* Schlüsselbund */
 "Keychain: “%@” failed (code %d)." = "Schlüsselbund: %@ fehlgeschlagen (Code %d).";

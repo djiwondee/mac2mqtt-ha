@@ -204,7 +204,7 @@ In the menu bar:
 - `Status` shows whether the service runs and is connected to the broker
 - `Settings` for MQTT, poll intervals, Home Assistant area and the apps that may be started; saving restarts a running service
 - `Start Service` / `Stop Service` / `Restart Service`
-- `Logs` for the service log (`~/Library/Logs/mac2mqttd.log`), one line per event in syslog style: `2026-01-31T12:00:00+01:00 my-mac mac2mqttd[123] <Notice>: Connected to MQTT`
+- `Logs` opens the service log (`~/Library/Logs/mac2mqttd.log`) in the default app for log files, usually Console. At 1000 KB it is archived as `mac2mqttd.log.0.bz2`; five archives are kept, like macOS does with its own logs. One line per event in syslog style: `2026-01-31T12:00:00+01:00 my-mac mac2mqttd[123] <Notice>: Connected to MQTT`
 
 The app follows the system language: German, otherwise English (translations live in `Localization/`). The log is always in English. Started without an app bundle, the UI is in English too.
 

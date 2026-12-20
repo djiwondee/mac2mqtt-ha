@@ -25,6 +25,6 @@
     <string>/Users/USERNAME/Library/Logs/mac2mqttd.log</string>
 
     <key>StandardErrorPath</key>
-    <string>/Users/USERNAME/Library/Logs/mac2mqttd.error.log</string>
+    <string>/Users/USERNAME/Library/Logs/mac2mqttd.log</string>
 </dict>
 </plist>

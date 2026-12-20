@@ -84,6 +84,9 @@ for BINARY in MacOS/mac2mqtt-ui Resources/mac2mqttd Resources/libMac2MQTTNowPlay
   FOUND="$(lipo -archs "${APP_DIR}/Contents/${BINARY}")"
   [[ "${FOUND}" == "${ARCH}" ]] || { echo "${APP_DIR}: ${BINARY} ist ${FOUND} statt ${ARCH}" >&2; exit 1; }
 done
+# Symboltabellen entfernen, das spart rund ein Drittel der Größe.
+strip -S -x "${APP_DIR}/Contents/MacOS/mac2mqtt-ui" "${APP_DIR}/Contents/Resources/mac2mqttd"
+
 # Ad-hoc-Signatur: Ohne sie lässt macOS die App keine Mitteilungen senden.
 codesign --force --sign - "${APP_DIR}"
 echo "Done: ${APP_DIR}"

@@ -41,8 +41,38 @@ let logHost: String = {
 func logMessage(_ message: String, _ level: LogLevel = .notice) {
     let time = Date().ISO8601Format(.init(timeZoneSeparator: .colon, timeZone: .current))
     let text = message.split(whereSeparator: \.isNewline).joined(separator: " ")
+    logLock.lock()
+    defer { logLock.unlock() }
+    rotateLogIfNeeded()
     print("\(time) \(logHost) mac2mqttd[\(getpid())] <\(level.rawValue)>: \(text)")
     fflush(stdout)
+}
+
+private let logLock = NSLock()
+
+/// Die Protokolldatei, auf die launchd die Ausgabe umleitet; nil im Terminal oder bei anderer Umleitung.
+private let logRotation: LogRotation? = {
+    var info = stat()
+    var buffer = [CChar](repeating: 0, count: Int(MAXPATHLEN))
+    guard fstat(STDOUT_FILENO, &info) == 0, info.st_mode & S_IFMT == S_IFREG,
+          fcntl(STDOUT_FILENO, F_GETPATH, &buffer) == 0 else { return nil }
+    let path = String(decoding: buffer.prefix { $0 != 0 }.map(UInt8.init(bitPattern:)), as: UTF8.self)
+    guard path.hasSuffix("/mac2mqttd.log") else { return nil }
+    dup2(STDOUT_FILENO, STDERR_FILENO)   // Abstürze von Swift gehören ins selbe Protokoll
+    return LogRotation(path: path)
+}()
+
+private func rotateLogIfNeeded() {
+    var info = stat()
+    guard let logRotation, fstat(STDOUT_FILENO, &info) == 0, info.st_size >= logRotation.maxBytes,
+          (try? logRotation.rotate()) != nil else { return }
+    // launchd hat die alte Datei geöffnet; die Ausgabe muss auf die neue zeigen.
+    let fd = open(logRotation.path, O_WRONLY | O_CREAT | O_APPEND | O_CLOEXEC, 0o644)
+    guard fd >= 0 else { return }
+    dup2(fd, STDOUT_FILENO)
+    dup2(fd, STDERR_FILENO)
+    close(fd)
+    DispatchQueue.global(qos: .utility).async { logRotation.compressNewest() }
 }
 
 @discardableResult
