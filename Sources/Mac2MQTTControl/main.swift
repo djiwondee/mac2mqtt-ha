@@ -280,9 +280,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate, NSWind
         } else if !showInMenuBar {
             openSettings()
         }
-        // Automatically look for updates: shortly after start, then every 24 hours.
-        // Not in a local beta build: an update would replace it with a release.
-        guard !AppIdentity.current.isBeta else { return }
+        // Automatisch nach Updates suchen: kurz nach dem Start, danach alle 24 Stunden
         DispatchQueue.main.asyncAfter(deadline: .now() + 15) { [weak self] in self?.checkForUpdates(interactive: false) }
         updateTimer = Timer.scheduledTimer(withTimeInterval: 24 * 3600, repeats: true) { [weak self] _ in
             Task { @MainActor in self?.checkForUpdates(interactive: false) }
@@ -338,14 +336,11 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate, NSWind
         menu.addItem(NSMenuItem(title: String(localized: "Settings…"), action: #selector(openSettings), keyEquivalent: ","))
         menu.addItem(NSMenuItem(title: String(localized: "Log"), action: #selector(openLog), keyEquivalent: ""))
         menu.addItem(.separator())
-        if !AppIdentity.current.isBeta {
-            let update = NSMenuItem(title: availableRelease.map { String(localized: "Install Update \($0.version)…") }
-                                        ?? String(localized: "Check for Updates…"), action: #selector(updateMenuClicked), keyEquivalent: "")
-            menu.addItem(update)
-            updateMenuItem = update
-        }
-        let version = NSMenuItem(title: AppIdentity.current.isBeta ? String(localized: "Version \(Updater.currentVersion), local beta build")
-                                     : String(localized: "Version \(Updater.currentVersion)"), action: nil, keyEquivalent: "")
+        let update = NSMenuItem(title: availableRelease.map { String(localized: "Install Update \($0.version)…") }
+                                    ?? String(localized: "Check for Updates…"), action: #selector(updateMenuClicked), keyEquivalent: "")
+        menu.addItem(update)
+        updateMenuItem = update
+        let version = NSMenuItem(title: String(localized: "Version \(Updater.currentVersion)"), action: nil, keyEquivalent: "")
         version.isEnabled = false
         menu.addItem(version)
         menu.addItem(.separator())
@@ -559,7 +554,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate, NSWind
 
     /// interactive = vom Menü ausgelöst (dann auch „aktuell“/Fehler melden).
     private func checkForUpdates(interactive: Bool) {
-        guard !updateBusy, !AppIdentity.current.isBeta else { return }
+        guard !updateBusy else { return }
         updateBusy = true
         Task { @MainActor in
             defer { updateBusy = false }

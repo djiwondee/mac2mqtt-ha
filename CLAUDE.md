@@ -56,8 +56,6 @@ swift build
 ./build-app.sh      # both apps: dist/AppleSilicon, dist/Intel and the zips
 ```
 
-Local `build-app.sh` runs build **Mac2MQTT-HA-Beta** (flag `MAC2MQTT_BETA`): its own bundle ID, service, settings, log, keychain entry, MQTT topics (`-beta`) and Home Assistant device ("<name> Beta"), so it installs next to a release. It does not update itself. In GitHub Actions (or with `./build-app.sh --release`) the script builds the release identity.
-
 **Careful:** every `mac2mqtt-ui` build you start copies its service into the real installation and restarts it. For end-to-end tests, change `AppIdentity.current` in a copy without `.build`, and check with `strings` that the binaries carry the test name before you start them.
 
 ## Rules
@@ -93,7 +91,7 @@ Local `build-app.sh` runs build **Mac2MQTT-HA-Beta** (flag `MAC2MQTT_BETA`): its
 
 ## Open items (as of 2026-12-21)
 
-- **Next version: 2.1, starting with the beta `2.1b`** (decided by the user). Everything for it is on branch `feature/camera-stream` (built on `feature/readable-update-name`), not pushed yet: readable name in the update dialogs, the camera stream, the Camera settings pane, the service's permission status in the settings, the issue tracker link in About, local beta builds.
+- **Next version: 2.1, starting with the beta `2.1b`** (decided by the user). Everything for it is on branch `feature/camera-stream` (built on `feature/readable-update-name`), not pushed yet: readable name in the update dialogs, the camera stream, the Camera settings pane, the service's permission status in the settings and the issue tracker link in About.
 - **Camera stream** (decided by the user): helper process `mac2mqttd --stream` with its own RTSP server (Network.framework, TCP interleaved only, Digest auth, at most 2 clients), H.264 from VideoToolbox, AVFoundation capture only while a client plays, stopped 10 s after the last one. Two steps: `camera.stream.enabled` in the settings and the `camera_stream` switch in HA, which is always off after restart and wake. Separate stream password in the keychain (account `camera-stream`), optional allowed clients, no sound. HA adds the video once by hand through Generic Camera (digest, TCP). Tested live on the Intel iMac and in HA by the user; ARM not measured yet. Ideas for later: RTSPS.
 - **Issue tracker:** enabled on GitHub with issue forms (`.github/ISSUE_TEMPLATE`), area and platform labels, and private vulnerability reporting.
 - **Siri:** postponed.

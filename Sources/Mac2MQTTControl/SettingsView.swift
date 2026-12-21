@@ -664,10 +664,7 @@ struct AboutPane: View {
                 .multilineTextAlignment(.center)
             Text("Version \(appVersion)").foregroundStyle(.secondary)
             Group {
-                if AppIdentity.current.isBeta {
-                    Text("Local beta build: it runs next to the release, with its own settings and its own device in Home Assistant. It does not update itself.")
-                        .font(.footnote).foregroundStyle(.secondary).multilineTextAlignment(.center).frame(maxWidth: 420)
-                } else if let update = model.availableUpdate {
+                if let update = model.availableUpdate {
                     Button("Install Update \(update)…", action: model.onCheckForUpdates).buttonStyle(.borderedProminent)
                 } else {
                     Button("Check for Updates…", action: model.onCheckForUpdates)

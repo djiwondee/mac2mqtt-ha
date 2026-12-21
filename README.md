@@ -360,7 +360,7 @@ You need Swift 6, either from Xcode or from the Command Line Tools (`xcode-selec
 ```bash
 git clone https://github.com/djiwondee/mac2mqtt-ha
 cd mac2mqtt-ha
-./build-app.sh --release
+./build-app.sh
 ```
 
 The script builds both versions on any Mac:
@@ -369,8 +369,6 @@ The script builds both versions on any Mac:
 |---|---|---|
 | Apple silicon | `dist/AppleSilicon/Mac2MQTT-HA.app` | `dist/Mac2MQTT-HA-ARM.zip` |
 | Intel | `dist/Intel/Mac2MQTT-HA.app` | `dist/Mac2MQTT-HA-Intel_x64.zip` |
-
-Without `--release`, the script builds a **beta**, `Mac2MQTT-HA-Beta.app`, for testing next to an installed release. It has its own settings, service, log and keychain item (all named `Mac2MQTT-HA-Beta`), adds `-beta` to its topics, and appears in Home Assistant as a separate device "<name> Beta" with its own entities. It does not look for updates. To remove it, quit it, delete its device in Home Assistant and remove its files.
 
 To update an installed app, quit it, replace it in *Applications* and open it again. It then updates the service.
 
