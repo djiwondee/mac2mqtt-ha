@@ -4,6 +4,15 @@ A macOS app with a background service: it reports the state of the Mac to an MQT
 
 Independent fork of `dr-apple/mac2mqtt` (Swift, MIT). The license notice and the original author's credit stay in the repository.
 
+## Principles
+
+Every change is measured against these, in this order of weight:
+
+1. **Security first.** MQTT gives other machines read and write access to the Mac. Validate every incoming payload strictly, run only commands from the fixed whitelist, never execute arbitrary shell commands from MQTT, reject retained commands, keep secrets in the keychain, support TLS and authentication, and keep new features (such as the camera) off by default.
+2. **Efficiency and a light footprint.** Every feature has to justify its cost. The app and the background service use as little CPU, memory, energy and network traffic as possible: events instead of polling, nothing running while nobody needs it, no helper programs such as ffmpeg, expensive work in short-lived processes, and no more MQTT messages than necessary.
+3. **Use macOS, do not rebuild it.** Where macOS already offers a service, framework or resource (notifications, keychain, launchd, AVFoundation, VideoToolbox, CoreAudio, IOKit, …), use it instead of reimplementing the function.
+4. **Languages.** The app is offered in English by default, with a German translation. Every text people see exists in both languages.
+
 ## Language
 
 - **The development language is English.** Code, comments, commit messages, CHANGELOG, README, issues, pull requests and this file are written in English.
@@ -56,7 +65,6 @@ swift build
 - Add tests (above all for discovery payloads, the command parser and core logic).
 - Write `CHANGELOG.md` for people who use the app, not for developers; one section `## <VERSION>` per version.
 - The README is English only, without images or videos, and without a direct comparison with the original.
-- **Lightweight:** little CPU, memory and network traffic; no helper programs such as ffmpeg; move expensive work into short-lived processes.
 - Put open decisions to the user before implementing them.
 
 ## Branches
@@ -82,12 +90,14 @@ swift build
 
 ## Open items (as of 2026-12-21)
 
-- **Next beta:** `1.2b`, started on branch `feature/readable-update-name` (readable name in the update dialogs, not pushed yet). The user wrote "2.1b"; under the version rules above, a beta with new small features is `1.2b`. Not confirmed yet.
+- **Next version: 2.1, starting with the beta `2.1b`** (decided by the user). Work so far is on branch `feature/readable-update-name` (readable name in the update dialogs, not pushed yet). Planned for 2.1:
+  - the RTSP camera stream (below);
+  - a link to the GitHub issue tracker in the About screen of the settings.
 - **RTSP camera stream** (scope of the next beta). Proposal: a small RTSP server inside the service, H.264 via VideoToolbox, the camera in its own process only while someone is watching, off by default, user and password from the keychain, local network only. Open questions to the user:
   1. Is a one-time setup in Home Assistant through "Generic Camera" acceptable? (MQTT discovery cannot create a video stream; the stream address would be published as a sensor.)
   2. Camera only while someone is watching (recommended), or always on with the green light lit?
   3. Include sound? (recommended: no)
-- **Issue tracker:** issue forms on branch `feature/issue-tracker`; issues, labels and private vulnerability reporting not yet enabled on GitHub.
+- **Issue tracker:** enabled on GitHub with issue forms (`.github/ISSUE_TEMPLATE`), area and platform labels, and private vulnerability reporting.
 - **Siri:** postponed.
 - **Apple signing and notarization:** missing; after an update macOS may ask for permissions again (see "Updates" in the README).
 - **German code comments:** to be translated to English as code is touched.
