@@ -12,7 +12,7 @@ Mac2MQTT-HA started as a fork and became a project of its own. These are the ide
 
 - **Home Assistant does the discovering.** The service describes the Mac and all its entities in one MQTT discovery message. There is no custom integration to install, update or repair after a Home Assistant release.
 - **As little work as possible.** The service runs all day, so it should not be noticeable. It reads the state directly from macOS instead of starting command line tools over and over, and publishes a value only when it changes.
-- **macOS reports changes, the service does not poll.** The service does not ask every few seconds whether something has changed. It uses the system events macOS offers and gets told about it: volume and mute at once, the display after about a second, battery and power source on every change, and media from the apps that report it. Changes therefore arrive sooner, and the processor wakes up less often, which also saves battery on a MacBook. Only media from apps that report nothing, such as a browser tab, are checked every 5 seconds, and once a minute the service sends a sign of life and compares all values in case a message got lost. There are no intervals to set.
+- **macOS reports changes, the service does not poll.** The service does not ask every few seconds whether something has changed. It uses the system events macOS offers and gets told about it: volume and mute at once, the display after about a second, battery, power adapter and charging on every change, and media from the apps that report it. Changes therefore arrive sooner, and the processor wakes up less often, which also saves battery on a MacBook. Only media from apps that report nothing, such as a browser tab, are checked every 5 seconds, and once a minute the service sends a sign of life and compares all values in case a message got lost. There are no intervals to set.
 - **macOS does what macOS is good at.** `launchd` starts the service at login and restarts it after a crash, the keychain holds the password, Notification Center shows the messages, and the log opens in your default log viewer. The app does not bring its own version of any of these.
 - **The service does not need the app.** The menu bar app sets things up and shows the status. You can quit it, and the Mac stays connected.
 - **One native build per processor.** Each Mac gets only the code it can run, which keeps the app small. On Apple silicon the app runs natively and does not depend on Rosetta, which Apple supports for Intel apps [only up to macOS 27](https://developer.apple.com/news/?id=w5ngl9k2).
@@ -25,8 +25,8 @@ Mac2MQTT-HA started as a fork and became a project of its own. These are the ide
 
 | Type | Entities |
 |---|---|
-| Binary sensor | Alive, Display, Locked, Media playing |
-| Sensor | Media title, Media artist, Media app, Display changed at, MAC address, IP address; on MacBooks also Battery and Power source |
+| Binary sensor | Alive, Display, Locked, Media playing; on MacBooks also Power adapter (plugged in or unplugged) and Charging |
+| Sensor | Media title, Media artist, Media app, Display changed at, MAC address, IP address; on MacBooks also Battery |
 | Number | Volume |
 | Switch | Mute, Display power, Media playback |
 | Button | Play pause, Sleep, Lock screen, Display sleep, Display wake, Start screensaver, Shutdown; with camera snapshots turned on also Take snapshot |
@@ -142,7 +142,8 @@ Home Assistant takes care of these by itself. They are useful for other MQTT cli
 | `status/media` | JSON: `{"app":"Music","artist":"…","title":"…"}`, unknown values are `null` |
 | `status/snapshot` | the last camera picture as binary JPEG, not retained |
 | `status/battery` | percent, only with an internal battery |
-| `status/power_source` | `ac_power` or `battery`, only with an internal battery |
+| `status/plugged_in` | `true` on the power adapter, `false` on battery, only with an internal battery |
+| `status/charging` | `true` while the battery charges, only with an internal battery |
 
 | Command topic | Payload |
 |---|---|
@@ -208,6 +209,12 @@ On a Mac with Wi-Fi only, waking is less reliable:
 - The private Wi-Fi address macOS uses per network is no problem. The service reports the address the Mac actually uses in that network.
 
 If such a Mac must stay reachable from Home Assistant, turn off only the display instead of putting it to sleep. It stays connected, and *Display wake* is enough.
+
+### Battery and power adapter
+
+On a MacBook, *Power adapter* shows *Plugged in* or *Unplugged*, and *Charging* whether the battery is charging right now. Home Assistant shows these states in its own language. A MacBook can be plugged in and still not charge, for example when it is full or when macOS holds the battery at 80 % to protect it.
+
+Up to version 1.0b there was a *Power source* sensor with values like `ac_power`. Home Assistant cannot translate such values, so the service now removes it. Automations that used it should use *Power adapter* instead.
 
 ### Using it in Home Assistant
 

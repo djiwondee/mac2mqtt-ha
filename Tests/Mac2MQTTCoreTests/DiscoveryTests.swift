@@ -54,7 +54,7 @@ private func components(_ payload: String) throws -> [String: [String: Any]] {
 
     @Test func everyComponentHasPlatformAndUniqueID() throws {
         let all = try components(makeDiscovery().payload())
-        #expect(all.count == 31)
+        #expect(all.count == 32)
         #expect(all.values.allSatisfy { $0["platform"] is String && $0["name"] is String })
         #expect(Set(all.values.compactMap { $0["unique_id"] as? String }).count == all.count)
     }
@@ -69,13 +69,23 @@ private func components(_ payload: String) throws -> [String: [String: Any]] {
     @Test func missingHardwareAndEmptyListsAreLeftOut() throws {
         let discovery = makeDiscovery(hasBattery: false, apps: [], screenSavers: [], hasCamera: false)
         let all = try components(discovery.payload())
-        for key in ["battery", "power_source", "app", "screensaver", "snapshot", "take_snapshot"] { #expect(all[key] == nil) }
+        for key in ["battery", "plugged_in", "charging", "power_source", "app", "screensaver", "snapshot", "take_snapshot"] { #expect(all[key] == nil) }
 
         let removing = try components(discovery.payload(removingAbsent: true))
         #expect(removing["battery"] as? [String: String] == ["platform": "sensor"])
+        #expect(removing["charging"] as? [String: String] == ["platform": "binary_sensor"])
         #expect(removing["app"] as? [String: String] == ["platform": "select"])
         #expect(removing["snapshot"] as? [String: String] == ["platform": "image"])
         #expect(removing["take_snapshot"] as? [String: String] == ["platform": "button"])
+    }
+
+    /// Home Assistant übersetzt nur Zustände mit Geräteklasse, nicht die Rohwerte eines Sensors.
+    @Test func powerStateUsesTranslatedDeviceClasses() throws {
+        let all = try components(makeDiscovery().payload())
+        #expect(all["plugged_in"]?["device_class"] as? String == "plug")
+        #expect(all["charging"]?["device_class"] as? String == "battery_charging")
+        #expect(all["power_source"] == nil)
+        #expect(try components(makeDiscovery().payload(removingAbsent: true))["power_source"] as? [String: String] == ["platform": "sensor"])
     }
 
     @Test func snapshotIsAnImageWithAButton() throws {

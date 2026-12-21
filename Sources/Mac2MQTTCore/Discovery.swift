@@ -59,8 +59,10 @@ public struct Discovery {
     }
 
     private var optionalPlatforms: [String: String] {
-        ["battery": "sensor", "power_source": "sensor", "app": "select", "screensaver": "select",
-         "snapshot": "image", "take_snapshot": "button"]
+        ["battery": "sensor", "plugged_in": "binary_sensor", "charging": "binary_sensor",
+         "app": "select", "screensaver": "select", "snapshot": "image", "take_snapshot": "button",
+         // bis 1.0b: Rohwerte wie „ac_power“, die Home Assistant nicht übersetzen kann
+         "power_source": "sensor"]
     }
 
     /// - Parameter removingAbsent: Nennt fehlende Entitäten nur mit ihrem Typ. Home Assistant löscht
@@ -149,10 +151,9 @@ public struct Discovery {
                 "state_topic": status("battery"), "device_class": "battery", "state_class": "measurement",
                 "unit_of_measurement": "%", "entity_category": "diagnostic"
             ])
-            add("power_source", "sensor", "Power source", icon: "mdi:power-plug", [
-                "state_topic": status("power_source"), "device_class": "enum",
-                "options": ["ac_power", "battery", "ups_power"], "entity_category": "diagnostic"
-            ])
+            // Mit Geräteklasse übersetzt Home Assistant den Zustand selbst („Eingesteckt“, „Lädt“).
+            binarySensor("plugged_in", "Power adapter", ["device_class": "plug", "entity_category": "diagnostic"])
+            binarySensor("charging", "Charging", ["device_class": "battery_charging", "entity_category": "diagnostic"])
         }
 
         add("volume", "number", "Volume", icon: "mdi:volume-high", [

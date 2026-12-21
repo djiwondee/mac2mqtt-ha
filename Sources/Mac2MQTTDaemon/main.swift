@@ -412,8 +412,16 @@ final class NowPlayingMonitor: @unchecked Sendable {
     }
 }
 
+struct BatteryStatus: Equatable {
+    let percent: Int
+    /// Netzteil oder USV statt Akku.
+    let pluggedIn: Bool
+    /// Eingesteckt heißt nicht ladend: macOS hält den Akku oft bei 80 %, und voll lädt er nicht.
+    let charging: Bool
+}
+
 /// Ladestand und Stromquelle; nil auf Macs ohne eingebauten Akku.
-func batteryStatus() -> (percent: Int, powerSource: String)? {
+func batteryStatus() -> BatteryStatus? {
     let info = IOPSCopyPowerSourcesInfo().takeRetainedValue()
     let sources = (IOPSCopyPowerSourcesList(info).takeRetainedValue() as [CFTypeRef]).compactMap {
         IOPSGetPowerSourceDescription(info, $0)?.takeUnretainedValue() as? [String: Any]
@@ -421,19 +429,15 @@ func batteryStatus() -> (percent: Int, powerSource: String)? {
     return batteryStatus(sources: sources, providing: IOPSGetProvidingPowerSourceType(info)?.takeUnretainedValue() as String?)
 }
 
-func batteryStatus(sources: [[String: Any]], providing: String?) -> (percent: Int, powerSource: String)? {
+func batteryStatus(sources: [[String: Any]], providing: String?) -> BatteryStatus? {
     guard let battery = sources.first(where: {
         $0[kIOPSTypeKey] as? String == kIOPSInternalBatteryType && $0[kIOPSIsPresentKey] as? Bool == true
     }), let current = battery[kIOPSCurrentCapacityKey] as? Int,
           let maximum = battery[kIOPSMaxCapacityKey] as? Int, maximum > 0 else { return nil }
 
-    let source: String
-    switch providing {
-    case kIOPMBatteryPowerKey?: source = "battery"
-    case kIOPMACPowerKey?: source = "ac_power"
-    default: source = (providing ?? "").lowercased().replacingOccurrences(of: " ", with: "_")
-    }
-    return (Int((Double(current) / Double(maximum) * 100).rounded()), source)
+    return BatteryStatus(percent: Int((Double(current) / Double(maximum) * 100).rounded()),
+                         pluggedIn: providing != nil && providing != kIOPMBatteryPowerKey,
+                         charging: battery[kIOPSIsChargingKey] as? Bool == true)
 }
 
 func sleepMac() throws {
@@ -758,7 +762,8 @@ final class Daemon: NSObject, CocoaMQTTDelegate, @unchecked Sendable {
     private var mediaOverrideState: Bool?
     private var lastDisplayState: Bool?
     private var lastDisplayChangedAt = Date()
-    private var clearedBatteryStatus = false
+    /// nil bis zur ersten Meldung nach dem Start.
+    private var clearedBatteryStatus: Bool?
     private static let aliveInterval: TimeInterval = 60
     private static let mediaInterval: TimeInterval = 5
     private var lastPublished: [String: String] = [:]
@@ -1093,16 +1098,19 @@ final class Daemon: NSObject, CocoaMQTTDelegate, @unchecked Sendable {
 
     private func publishBatteryStatus() {
         guard let battery = batteryStatus() else {
-            if !clearedBatteryStatus {
-                clearRetainedStatusTopic("battery")
-                clearRetainedStatusTopic("power_source")
+            if clearedBatteryStatus != true {
+                for topic in ["battery", "plugged_in", "charging", "power_source"] { clearRetainedStatusTopic(topic) }
                 clearedBatteryStatus = true
             }
             return
         }
+        if clearedBatteryStatus != false {
+            clearRetainedStatusTopic("power_source")   // bis 1.0b, steht sonst ewig auf dem Broker
+        }
         clearedBatteryStatus = false
         publishStatusTopic("battery", String(battery.percent))
-        publishStatusTopic("power_source", battery.powerSource)
+        publishStatusTopic("plugged_in", String(battery.pluggedIn))
+        publishStatusTopic("charging", String(battery.charging))
     }
 
     private func publishLockStatus() {
