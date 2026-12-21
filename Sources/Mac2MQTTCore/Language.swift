@@ -28,6 +28,8 @@ extension Language {
         "media_artist": "Interpret",
         "media_app": "Medien-App",
         "display_changed_at": "Letzte Display-Änderung",
+        "mac_address": "MAC-Adresse",
+        "ip_address": "IP-Adresse",
         "battery": "Batterie",
         "power_source": "Stromquelle",
         "volume": "Lautstärke",

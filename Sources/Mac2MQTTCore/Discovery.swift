@@ -9,13 +9,17 @@ public struct Discovery {
         public let model: String
         public let osVersion: String
         public let suggestedArea: String?
+        /// MAC-Adresse fürs Aufwecken. Home Assistant führt das Gerät damit mit anderen Einträgen
+        /// zusammen, die dieselbe Adresse kennen, etwa vom Router.
+        public let mac: String?
 
-        public init(id: String, name: String, model: String, osVersion: String, suggestedArea: String?) {
+        public init(id: String, name: String, model: String, osVersion: String, suggestedArea: String?, mac: String? = nil) {
             self.id = id
             self.name = name
             self.model = model
             self.osVersion = osVersion
             self.suggestedArea = suggestedArea
+            self.mac = mac
         }
     }
 
@@ -74,6 +78,7 @@ public struct Discovery {
             "sw_version": "macOS \(device.osVersion)"
         ]
         if let area = device.suggestedArea, !area.isEmpty { deviceInfo["suggested_area"] = area }
+        if let mac = device.mac { deviceInfo["connections"] = [["mac", mac]] }
 
         let root: [String: Any] = [
             "device": deviceInfo,
@@ -94,7 +99,8 @@ public struct Discovery {
             entity["name"] = language == .german ? Language.germanNames[key] ?? name : name
             if let icon { entity["icon"] = icon }
             // „Alive“ ist selbst das Verfügbarkeits-Topic und soll „aus“ statt „nicht verfügbar“ zeigen.
-            if key != "alive" {
+            // Die Adressen braucht man gerade dann, wenn der Mac schläft.
+            if !Self.alwaysAvailable.contains(key) {
                 entity["availability_topic"] = status("alive")
                 entity["payload_available"] = "true"
                 entity["payload_not_available"] = "false"
@@ -132,6 +138,12 @@ public struct Discovery {
                 "state_topic": status("media"), "value_template": "{{ value_json.\(key) }}"
             ])
         }
+        add("mac_address", "sensor", "MAC address", icon: "mdi:ethernet", [
+            "state_topic": status("mac_address"), "entity_category": "diagnostic"
+        ])
+        add("ip_address", "sensor", "IP address", icon: "mdi:ip-network", [
+            "state_topic": status("ip_address"), "entity_category": "diagnostic"
+        ])
         if hasBattery {
             add("battery", "sensor", "Battery", [
                 "state_topic": status("battery"), "device_class": "battery", "state_class": "measurement",
@@ -201,6 +213,8 @@ public struct Discovery {
     public static func textFieldState(busy: Bool) -> String {
         busy ? #"{"text":"…"}"# : #"{"text":""}"#   // eine leere Nachricht würde das retained Topic löschen
     }
+
+    static let alwaysAvailable: Set<String> = ["alive", "mac_address", "ip_address"]
 
     private func status(_ name: String) -> String { "\(baseTopic)/status/\(name)" }
     private func command(_ name: String) -> String { "\(baseTopic)/command/\(name)" }

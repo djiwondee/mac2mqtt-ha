@@ -1,0 +1,89 @@
+blueprint:
+  name: Wake a Mac (Mac2MQTT-HA)
+  description: >-
+    Wakes a sleeping Mac with a Wake-on-LAN magic packet sent to the MAC address that
+    Mac2MQTT-HA reports. A packet alone often wakes the Mac only in the background with the
+    display off; the script can then turn the display on as soon as the Mac is back online.
+    Needs the Wake on LAN integration and "Wake for network access" on the Mac.
+  domain: script
+  author: djiwondee
+  source_url: https://github.com/djiwondee/mac2mqtt-ha/blob/main/blueprints/script/wake_mac.yaml
+  homeassistant:
+    min_version: "2024.10.0"
+  input:
+    mac_address:
+      name: MAC address
+      description: The "MAC address" sensor of the Mac.
+      selector:
+        entity:
+          domain: sensor
+          integration: mqtt
+    alive:
+      name: Alive
+      description: The "Alive" sensor of the Mac.
+      selector:
+        entity:
+          domain: binary_sensor
+          integration: mqtt
+    display_wake:
+      name: Display wake
+      description: The "Display wake" button of the Mac.
+      selector:
+        entity:
+          domain: button
+          integration: mqtt
+    turn_on_display:
+      name: Turn on the display
+      description: Wake the Mac fully once it is online, not only in the background.
+      default: true
+      selector:
+        boolean:
+    timeout:
+      name: Waiting time
+      description: How long to wait for the Mac to come online.
+      default: 60
+      selector:
+        number:
+          min: 10
+          max: 300
+          unit_of_measurement: seconds
+          mode: box
+    broadcast_address:
+      name: Broadcast address
+      description: Only needed if Home Assistant is in a different network than the Mac.
+      default: 255.255.255.255
+      selector:
+        text:
+
+mode: single
+max_exceeded: silent
+
+variables:
+  mac_entity: !input mac_address
+  alive_entity: !input alive
+  wait_seconds: !input timeout
+
+sequence:
+  - condition: not
+    conditions:
+      - condition: state
+        entity_id: !input mac_address
+        state:
+          - unknown
+          - unavailable
+  - alias: Send the magic packet
+    action: wake_on_lan.send_magic_packet
+    data:
+      mac: "{{ states(mac_entity) }}"
+      broadcast_address: !input broadcast_address
+  - alias: Wait until the Mac is online
+    enabled: !input turn_on_display
+    wait_template: "{{ is_state(alive_entity, 'on') }}"
+    timeout:
+      seconds: "{{ wait_seconds }}"
+    continue_on_timeout: false
+  - alias: Turn on the display
+    enabled: !input turn_on_display
+    action: button.press
+    target:
+      entity_id: !input display_wake

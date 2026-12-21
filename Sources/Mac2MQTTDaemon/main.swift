@@ -727,6 +727,8 @@ final class Daemon: NSObject, CocoaMQTTDelegate, @unchecked Sendable {
     private var systemEvents: SystemEvents?
     /// Nur solange die Verbindung steht; sonst sendet publishEverything beim nächsten Verbinden alles.
     private var reporting = false
+    /// Nur auf der workQueue. Wechselt sie, verbindet sich der Dienst ohnehin neu (networkChanged).
+    private var networkIdentity: NetworkIdentity?
     private var aliveTimer: DispatchSourceTimer?
     private var mediaTimer: DispatchSourceTimer?
     private var lastMediaPlayingState: Bool?
@@ -986,12 +988,13 @@ final class Daemon: NSObject, CocoaMQTTDelegate, @unchecked Sendable {
     }
 
     private func publishDiscovery() {
+        networkIdentity = primaryNetworkIdentity(pathMonitor.currentPath)
         guard config.discoveryEnabled else { return }
         let version = ProcessInfo.processInfo.operatingSystemVersion
         let discovery = Discovery(
             device: .init(id: deviceIdentifier, name: config.computerName, model: hardwareModel(),
                           osVersion: "\(version.majorVersion).\(version.minorVersion)" + (version.patchVersion > 0 ? ".\(version.patchVersion)" : ""),
-                          suggestedArea: config.homeAssistant?.suggestedArea),
+                          suggestedArea: config.homeAssistant?.suggestedArea, mac: networkIdentity?.mac),
             baseTopic: baseTopic, prefix: config.discoveryPrefix, version: appVersion,
             hasBattery: batteryStatus() != nil, apps: config.allowedApps,
             screenSavers: installedScreenSavers().map(\.name),
@@ -1015,6 +1018,7 @@ final class Daemon: NSObject, CocoaMQTTDelegate, @unchecked Sendable {
         publishDiscovery()
         publishAlive()
         publishStatus(forceMedia: true)
+        publishNetworkIdentity()
         // Reste einer Auswahl, falls der Dienst vor dem Zurücksetzen beendet wurde.
         if !config.allowedApps.isEmpty { publishStatusTopic("app", "None") }
         if !installedScreenSavers().isEmpty { publishStatusTopic("screensaver", "None") }
@@ -1039,6 +1043,13 @@ final class Daemon: NSObject, CocoaMQTTDelegate, @unchecked Sendable {
 
     private func publishMediaInfo() {
         publishStatusTopic("media", (nowPlaying.media ?? MediaInfo()).payload)
+    }
+
+    /// Bleibt retained stehen, wenn der Mac schläft: Genau dann braucht Home Assistant die MAC-Adresse.
+    private func publishNetworkIdentity() {
+        guard let networkIdentity else { return }
+        publishStatusTopic("mac_address", networkIdentity.mac)
+        publishStatusTopic("ip_address", networkIdentity.ip)
     }
 
     private func publishVolumeStatus() {

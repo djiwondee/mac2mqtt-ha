@@ -35,6 +35,16 @@ private func components(_ payload: String) throws -> [String: [String: Any]] {
         #expect((root["origin"] as? [String: Any])?["name"] as? String == "mac2mqtt")
     }
 
+    @Test func macAddressLinksTheDevice() throws {
+        let withMAC = Discovery(device: .init(id: "abc123", name: "m", model: "Mac14,2", osVersion: "15.8", suggestedArea: nil,
+                                              mac: "38:f9:d3:09:ad:3e"),
+                                baseTopic: "mac2mqtt/m", prefix: "homeassistant", version: "1.0", hasBattery: false,
+                                apps: [], screenSavers: [], hasCamera: false, language: .english)
+        let device = try #require(try decode(withMAC.payload())["device"] as? [String: Any])
+        #expect(device["connections"] as? [[String]] == [["mac", "38:f9:d3:09:ad:3e"]])
+        #expect((try decode(makeDiscovery().payload())["device"] as? [String: Any])?["connections"] == nil)
+    }
+
     @Test func areaIsOmittedWhenNotSet() throws {
         for area in [nil, ""] {
             let device = try decode(makeDiscovery(area: area).payload())["device"] as? [String: Any]
@@ -44,7 +54,7 @@ private func components(_ payload: String) throws -> [String: [String: Any]] {
 
     @Test func everyComponentHasPlatformAndUniqueID() throws {
         let all = try components(makeDiscovery().payload())
-        #expect(all.count == 28)
+        #expect(all.count == 30)
         #expect(all.values.allSatisfy { $0["platform"] is String && $0["name"] is String })
         #expect(Set(all.values.compactMap { $0["unique_id"] as? String }).count == all.count)
     }
@@ -52,7 +62,7 @@ private func components(_ payload: String) throws -> [String: [String: Any]] {
     @Test func availabilityUsesAliveExceptForAliveItself() throws {
         for (key, entity) in try components(makeDiscovery().payload()) {
             let topic = entity["availability_topic"] as? String
-            #expect(topic == (key == "alive" ? nil : "mac2mqtt/my-macbook/status/alive"), "\(key)")
+            #expect(topic == (Discovery.alwaysAvailable.contains(key) ? nil : "mac2mqtt/my-macbook/status/alive"), "\(key)")
         }
     }
 

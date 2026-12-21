@@ -25,7 +25,7 @@ Mac2MQTT-HA started as a fork and became a project of its own. These are the ide
 | Type | Entities |
 |---|---|
 | Binary sensor | Alive, Display, Locked, Media playing |
-| Sensor | Media title, Media artist, Media app, Display changed at; on MacBooks also Battery and Power source |
+| Sensor | Media title, Media artist, Media app, Display changed at, MAC address, IP address; on MacBooks also Battery and Power source |
 | Number | Volume |
 | Switch | Mute, Display power, Media playback |
 | Button | Play pause, Sleep, Display sleep, Display wake, Start screensaver, Shutdown; with camera snapshots turned on also Take snapshot |
@@ -133,6 +133,8 @@ Home Assistant takes care of these by itself. They are useful for other MQTT cli
 | `status/mute` | `true`, `false` |
 | `status/display` | `true` if at least one display is on |
 | `status/display_changed_at` | time of the last change, ISO 8601 |
+| `status/mac_address` | MAC address for Wake-on-LAN, Ethernet before Wi-Fi |
+| `status/ip_address` | IPv4 address of that interface |
 | `status/locked` | `true` if the session is locked |
 | `status/media_playing` | `true`, `false` |
 | `status/media` | JSON: `{"app":"Music","artist":"…","title":"…"}`, unknown values are `null` |
@@ -177,6 +179,24 @@ Take a picture in an automation and wait for it:
       not_to: "unavailable"
   timeout: "00:00:20"
 ```
+
+### Waking the Mac from sleep
+
+A sleeping Mac is not connected to the broker, so no MQTT command can wake it. Home Assistant can wake it with a Wake-on-LAN magic packet instead, sent to the MAC address the service reports. That address and the IP address stay visible in Home Assistant while the Mac sleeps.
+
+On the Mac, turn on *Wake for network access* under *System Settings → Energy* (on a MacBook: *Battery → Options*). Ethernet is the reliable way. Over Wi-Fi the packet usually only arrives if a Bonjour sleep proxy is on the network, such as an Apple TV or a HomePod. On a MacBook the setting also decides whether this works on battery.
+
+A magic packet may wake the Mac only in the background: it comes online, but the display stays off and it can go back to sleep. Pressing *Display wake* after that wakes it fully.
+
+The blueprint `blueprints/script/wake_mac.yaml` does both. Add the *Wake on LAN* integration under *Settings → Devices & services*, then import the blueprint from this address:
+
+```
+https://github.com/djiwondee/mac2mqtt-ha/blob/main/blueprints/script/wake_mac.yaml
+```
+
+Create a script from it and pick the Mac's *MAC address*, *Alive* and *Display wake* entities. Running the script sends the packet, waits until the Mac is online and then turns on the display.
+
+If only the display is off, the Mac is still connected and *Display wake* alone is enough.
 
 ### Using it in Home Assistant
 
@@ -300,6 +320,13 @@ A deleted device comes back because the service announces the Mac after every co
 ### Old entity IDs after changing the name or language
 
 Home Assistant forms entity IDs once, when it first sees an entity, and keeps them so that automations do not break. Rename them in Home Assistant if you want to. After a change of `computerName`, the state topics under the old name also remain on the broker until you delete them.
+
+### Wake-on-LAN does not wake the Mac
+
+- *Wake for network access* must be on, on a MacBook for the power source it is using.
+- The script waits only as long as set. Check the Mac's *Alive* sensor to see whether it came online at all.
+- Over Wi-Fi it depends on a sleep proxy (see [Waking the Mac from sleep](#waking-the-mac-from-sleep)). If you can, use Ethernet.
+- Home Assistant must be in the same network, or the broadcast address in the script must point to the Mac's network.
 
 ### Everything is unavailable
 
