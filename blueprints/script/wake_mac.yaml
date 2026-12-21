@@ -4,8 +4,8 @@ blueprint:
     Wakes a sleeping Mac and waits until it is online. Two ways are used together:
     a classic Wake-on-LAN magic packet to the Mac's MAC address, which wakes a Mac on Ethernet,
     and, if "Wake over the network" is on in Mac2MQTT-HA, the same packet sent straight to the
-    Mac's IP address and wake port, which wakes a MacBook with Wi-Fi only while it is on its
-    power adapter. Afterwards the display can be turned on, turned off (for example for camera
+    Mac's IP address and wake port, which wakes a MacBook with Wi-Fi only (on battery only if
+    "Wake for network access" allows it). Afterwards the display can be turned on, turned off (for example for camera
     snapshots or the stream) or left as it is; choose a default here and pass "display" when
     you run the script to change it once. If the Mac is already online, only the display is
     handled. If the Mac does not come online in time, the script says so instead of failing
@@ -63,7 +63,11 @@ blueprint:
           integration: mqtt
     display:
       name: Display after waking
-      description: The default; a run of the script can pass "display" to choose differently.
+      description: >-
+        The default; a run of the script can pass "display" to choose differently. Waking a Mac
+        turns its display on, so "Turn off" and "Leave as it was" turn it off again afterwards
+        (with the Display sleep button); on a Mac that is already online, "Leave as it was"
+        does nothing.
       default: "on"
       selector:
         select:
@@ -72,7 +76,7 @@ blueprint:
               value: "on"
             - label: Turn off
               value: "off"
-            - label: Leave as it is
+            - label: Leave as it was
               value: unchanged
     timeout:
       name: Waiting time
@@ -192,17 +196,18 @@ sequence:
                 {{ mac_name }} did not come online within {{ wait_seconds | int }} seconds.
                 Check "Wake for network access" on the Mac. A MacBook with Wi-Fi only needs
                 "Wake over the network" in Mac2MQTT-HA, the "IP address" and "Wake port" sensors
-                in this script, and its power adapter. See "Waking the Mac from sleep" in the README.
+                in this script; on battery only if "Wake for network access" allows it. See "Waking the Mac from sleep" in the README.
       - stop: "The Mac did not come online in time."
         error: true
   - alias: Handle the display
+    # Waking turns the display on. "Leave as it is" means as it was before: off.
     choose:
       - conditions: "{{ display_mode == 'on' }}"
         sequence:
           - action: button.press
             target:
               entity_id: "{{ wake_entity }}"
-      - conditions: "{{ display_mode == 'off' and sleep_entity != '' }}"
+      - conditions: "{{ display_mode in ['off', 'unchanged'] and sleep_entity != '' }}"
         sequence:
           - action: button.press
             target:
