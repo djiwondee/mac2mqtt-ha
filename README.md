@@ -77,6 +77,12 @@ The menu now shows *connected to …*, and the Mac appears in Home Assistant und
 
 You can change them later under *System Settings → Notifications* and *System Settings → Privacy & Security*.
 
+### Updates
+
+The app looks for a new release once a day and tells you with a notification. Click it, or choose **Check for Updates…** in the menu or under *About*, to see what is new and install it. The app then replaces itself, restarts and updates the service.
+
+After an update, macOS may ask again for some permissions, mostly *Local network*, *Camera* and *Accessibility*. The app is not signed with an Apple developer certificate, so macOS sees each new version as a new program. Allow it again, or turn the entry off and on in *System Settings → Privacy & Security* if the service still has no access. Notifications are kept.
+
 ## Configuration
 
 The **Settings** window covers everything most people need. It looks and works like System Settings, with these sections in the sidebar:
