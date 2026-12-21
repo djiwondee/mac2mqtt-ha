@@ -1,71 +1,93 @@
 # Mac2MQTT for Home Assistant (Mac2MQTT-HA)
 
-macOS-App mit Hintergrunddienst: meldet den Zustand des Macs an einen MQTT-Broker und führt MQTT-Kommandos auf dem Mac aus. Home Assistant bindet alles über die **Standard-MQTT-Integration mit Discovery** an. Eine eigene HA-Integration oder HACS-Komponente gibt es ausdrücklich nicht.
+A macOS app with a background service: it reports the state of the Mac to an MQTT broker and runs MQTT commands on the Mac. Home Assistant connects through its **standard MQTT integration with discovery**. There is deliberately no custom Home Assistant integration and no HACS component.
 
-Eigenständiger Fork von `dr-apple/mac2mqtt` (Swift, MIT). Lizenzhinweise und Urheberschaft des Originals bleiben erhalten.
+Independent fork of `dr-apple/mac2mqtt` (Swift, MIT). The license notice and the original author's credit stay in the repository.
 
-## Namen
+## Language
 
-- Datei-, Bundle- und Dienstname: `Mac2MQTT-HA`, Bundle-ID `io.github.djiwondee.mac2mqtt-ha`, LaunchAgent `io.github.djiwondee.mac2mqtt-ha.daemon` (siehe `Sources/Mac2MQTTCore/AppIdentity.swift`; `build-app.sh` prüft, dass beide übereinstimmen).
-- Wo Menschen den Namen lesen (About, Update-Mitteilungen und -Dialoge, Release-Titel, README-Überschrift): **„Mac2MQTT for Home Assistant“ / „Mac2MQTT für Home Assistant“**. Menü „Mac2MQTT-HA beenden“ bleibt kurz.
+- **The development language is English.** Code, comments, commit messages, CHANGELOG, README, issues, pull requests and this file are written in English.
+- The app's user interface is bilingual, English and German (`Localization/*.lproj/Localizable.strings`, the key is the English text).
+- Older code still has German comments. Translate them to English when you touch that code.
 
-## Architektur
+## Names
 
-| Teil | Ort | Aufgabe |
+- File, bundle and service name: `Mac2MQTT-HA`, bundle ID `io.github.djiwondee.mac2mqtt-ha`, LaunchAgent `io.github.djiwondee.mac2mqtt-ha.daemon` (see `Sources/Mac2MQTTCore/AppIdentity.swift`; `build-app.sh` checks that they match).
+- Wherever people read the name (About, update notification and dialogs, release titles, README heading): **"Mac2MQTT for Home Assistant"** / German **"Mac2MQTT für Home Assistant"**. The Quit menu item keeps the short name.
+
+## Architecture
+
+| Part | Location | Job |
 |---|---|---|
-| Dienst `mac2mqttd` | `Sources/Mac2MQTTDaemon` | läuft als launchd-LaunchAgent, hält die MQTT-Verbindung (CocoaMQTT), publiziert Zustände, führt Kommandos aus |
-| Menüleisten-App `mac2mqtt-ui` | `Sources/Mac2MQTTControl` | Einstellungen (SwiftUI, Stil der Systemeinstellungen), Verbindungsstatus, Autostart, installiert und aktualisiert den Dienst, Updater |
-| Kern | `Sources/Mac2MQTTCore` | testbare Logik ohne Systemzugriff: Konfiguration (YAML), Discovery, Kommando-Parser, Versionen, Release-Auswahl, Logrotation |
-| Schlüsselbund | `Sources/Mac2MQTTKeychain` | MQTT-Passwort im Anmelde-Schlüsselbund, nie im Klartext |
-| Now Playing | `Sources/Mac2MQTTNowPlaying` | dynamische Bibliothek für Medieninformationen |
-| Versions-Plugin | `Plugins/VersionPlugin` | reicht `VERSION` an App, Dienst und Home Assistant weiter |
+| Service `mac2mqttd` | `Sources/Mac2MQTTDaemon` | runs as a launchd LaunchAgent, keeps the MQTT connection (CocoaMQTT), publishes states, runs commands |
+| Menu bar app `mac2mqtt-ui` | `Sources/Mac2MQTTControl` | settings (SwiftUI, in the style of System Settings), connection status, start at login, installs and updates the service, updater |
+| Core | `Sources/Mac2MQTTCore` | testable logic without system access: configuration (YAML), discovery, command parser, versions, release selection, log rotation |
+| Keychain | `Sources/Mac2MQTTKeychain` | MQTT password in the login keychain, never in plain text |
+| Now Playing | `Sources/Mac2MQTTNowPlaying` | dynamic library for media information |
+| Version plugin | `Plugins/VersionPlugin` | passes `VERSION` on to the app, the service and Home Assistant |
 
-Grundsätze:
+Principles:
 
-- **Discovery:** eine retained Device-Discovery-Nachricht pro Mac unter `homeassistant/device/<id>/config` (nicht eine pro Entität), beim Start und nach jeder Wiederverbindung. Entitätsnamen in der Sprache des Macs (de/en), beim Speichern festgelegt. Alte Entity-IDs müssen nicht erhalten bleiben.
-- **Verfügbarkeit:** Last Will und `status/alive`; vor Ruhezustand und Herunterfahren wird sauber „offline“ gesendet.
-- **Kommandos:** feste Whitelist, strikte Payload-Prüfung in `Command.swift`, retained Kommandos werden abgelehnt. Keine beliebige Shell-Ausführung per MQTT. Apps nur aus der festen Liste in der Konfiguration (`select`). Jede Aktion wird protokolliert und der Zustand zurückgemeldet.
-- **Ereignisse statt Polling:** Lautstärke, Batterie, Display, Sperre, Netzwerk usw. kommen über macOS-Benachrichtigungen (`SystemEvents.swift`, CoreAudio-Listener, IOKit-Power). Timer nur, wo es keine Ereignisse gibt.
-- **Kamera:** Schnappschuss in einem kurzlebigen zweiten Prozess (`--snapshot`), ab Werk aus, Bild nicht retained, keine iPhone-Kameras. Die Kamera-Begründung steckt per Linker in der Programmdatei des Dienstes (`Package.swift`).
-- **Updater:** prüft die GitHub-Releases des Forks (bei API-Limit 403 Rückfall auf den Release-Feed), wählt das ZIP für ARM oder Intel, installiert nach Bestätigung, App startet neu und aktualisiert den Dienst.
-- **Blueprints:** nur, wo Discovery-Entitäten nicht reichen (`blueprints/script/wake_mac.yaml` für Wake-on-LAN).
+- **Discovery:** one retained device discovery message per Mac at `homeassistant/device/<id>/config` (not one per entity), sent at start and after every reconnect. Entity names in the Mac's language (de/en), fixed when the settings are saved. Old entity IDs do not have to be preserved.
+- **Availability:** last will and `status/alive`; a clean "offline" is sent before sleep and shutdown.
+- **Commands:** a fixed whitelist with strict payload validation in `Command.swift`; retained commands are rejected. No arbitrary shell execution over MQTT. Apps only from the fixed list in the configuration (`select`). Every action is logged and its state reported back.
+- **Events instead of polling:** volume, battery, display, lock, network and so on come from macOS notifications (`SystemEvents.swift`, CoreAudio listeners, IOKit power). Timers only where there are no events.
+- **Camera:** snapshots are taken in a short-lived second process (`--snapshot`), off by default, the picture is not retained, iPhone (Continuity) cameras are never used. The camera usage description is linked into the service binary (`Package.swift`).
+- **Updater:** checks the fork's GitHub releases (falls back to the release feed when GitHub's API limit returns 403), picks the ARM or Intel zip, installs after confirmation; the app restarts and updates the service.
+- **Blueprints:** only where discovery entities are not enough (`blueprints/script/wake_mac.yaml` for Wake-on-LAN).
 
-Installierte Dateien: `~/Library/Application Support/Mac2MQTT-HA/`, `~/Library/LaunchAgents/io.github.djiwondee.mac2mqtt-ha.daemon.plist`, Log `~/Library/Logs/mac2mqtt-ha.log`.
+Installed files: `~/Library/Application Support/Mac2MQTT-HA/`, `~/Library/LaunchAgents/io.github.djiwondee.mac2mqtt-ha.daemon.plist`, log `~/Library/Logs/mac2mqtt-ha.log`.
 
-## Bauen und testen
+## Build and test
 
 ```bash
 swift build
-./run-tests.sh      # swift test, auch nur mit Command Line Tools
-./build-app.sh      # beide Apps: dist/AppleSilicon, dist/Intel und die ZIPs
+./run-tests.sh      # swift test, also with the Command Line Tools only
+./build-app.sh      # both apps: dist/AppleSilicon, dist/Intel and the zips
 ```
 
-**Vorsicht:** Jeder gestartete `mac2mqtt-ui`-Build kopiert seinen Dienst in die echte Installation und startet ihn neu. Für End-to-End-Tests `AppIdentity.current` in einer Kopie ohne `.build` ändern und vorher mit `strings` prüfen, dass die Binärdateien den Testnamen tragen.
+**Careful:** every `mac2mqtt-ui` build you start copies its service into the real installation and restarts it. For end-to-end tests, change `AppIdentity.current` in a copy without `.build`, and check with `strings` that the binaries carry the test name before you start them.
 
-## Regeln
+## Rules
 
-- **Push nur nach ausdrücklicher Freigabe** durch den Nutzer. Remote `origin` = `djiwondee/mac2mqtt-ha`. **Nie zu `upstream` (dr-apple) pushen.**
-- Commits mit der GitHub-noreply-Adresse (ist als `user.email` im Repo gesetzt).
-- Der Release-Workflow erzeugt nur **Entwürfe**; veröffentlicht wird von Hand auf GitHub.
-- Oberfläche auf **Deutsch und Englisch** (`Localization/*.lproj/Localizable.strings`, Schlüssel = englischer Text). README nur Englisch, ohne Bilder/Videos, ohne direkten Vergleich mit dem Original.
-- Tests ergänzen (vor allem Discovery-Payloads, Kommando-Parser, Kernlogik).
-- `CHANGELOG.md` für Nutzer schreiben, nicht für Entwickler; ein Abschnitt `## <VERSION>` pro Version.
-- **Leichtgewichtig:** wenig CPU, Speicher und Netzverkehr; keine Zusatzprogramme wie ffmpeg; teure Arbeit in kurzlebige Prozesse auslagern.
-- Offene Entscheidungen vor der Umsetzung dem Nutzer vorlegen.
+- **Push only after the user's explicit go-ahead.** Remote `origin` = `djiwondee/mac2mqtt-ha`. **Never push to `upstream` (dr-apple).**
+- Commits use the GitHub noreply address (set as `user.email` in the repository).
+- The release workflow only creates **drafts**; the user publishes releases by hand on GitHub.
+- Add tests (above all for discovery payloads, the command parser and core logic).
+- Write `CHANGELOG.md` for people who use the app, not for developers; one section `## <VERSION>` per version.
+- The README is English only, without images or videos, and without a direct comparison with the original.
+- **Lightweight:** little CPU, memory and network traffic; no helper programs such as ffmpeg; move expensive work into short-lived processes.
+- Put open decisions to the user before implementing them.
 
-## Release-Ablauf
+## Branches
 
-1. Version nur in `VERSION` setzen. Betas mit Buchstaben (`1.0b`, `1.0b2`, `1.1b`), finale Versionen ohne (`1.1`).
-2. Abschnitt `## <VERSION>` in `CHANGELOG.md`. Eine finale Version sammelt automatisch die Abschnitte ihrer Betas (`.github/scripts/release-notes.py`).
-3. Nach Freigabe auf `main` pushen. `.github/workflows/release-draft.yml` läuft auf `macos-15-intel`, testet, baut beide Varianten und hält einen Release-Entwurf mit Titel „Mac2MQTT for Home Assistant <VERSION>“ aktuell (Betas als Pre-Release, Fußtext aus `.github/release-footer.md`).
-4. Der Nutzer veröffentlicht den Entwurf von Hand. Danach lässt der Workflow das Release in Ruhe, bis sich `VERSION` ändert.
+- Work happens on branches, separated by kind: `feature/<short-name>` for new features and rework, `fix/<short-name>` for bug fixes. One topic per branch.
+- `main` holds what is released or about to be released. Branches are merged into `main` only with the user's go-ahead, because every push to `main` updates a release draft.
 
-## Offene Punkte (Stand 21.12.2026)
+## Versions
 
-- **Version der nächsten Beta:** lokal `1.2b` (lesbarer Name in den Update-Dialogen, noch nicht gepusht). Der Nutzer schrieb „2.1b“; noch nicht bestätigt.
-- **RTSP-Kamerastream** (Scope der nächsten Beta). Vorschlag: eigener kleiner RTSP-Server im Dienst, H.264 per VideoToolbox, Kamera in eigenem Prozess nur solange jemand zuschaut, ab Werk aus, Benutzer/Passwort aus dem Schlüsselbund, nur lokales Netz. Offene Fragen an den Nutzer:
-  1. Einmalige Einrichtung in HA über „Generic Camera“ akzeptiert? (MQTT-Discovery kann keinen Videostream anlegen; Stream-Adresse käme als Sensor.)
-  2. Kamera nur beim Zuschauen (empfohlen) oder dauerhaft mit leuchtender LED?
-  3. Ton übertragen? (empfohlen: nein)
-- **Siri:** vertagt.
-- **Apple-Signatur/Notarisierung:** fehlt; macOS fragt nach Updates evtl. erneut nach Berechtigungen (siehe README „Updates“).
+- Versions are `X.Y.Z`. A `.0` is left out (`1.1`, not `1.1.0`).
+- **There is never an `X.0` release.** A major line starts at `X.1` (`1.1`, later `2.1`).
+- `Z` releases contain **fixes only** (`1.1.1`).
+- `Y` releases bring **new small features, rework and refactoring** (`1.2`).
+- `X` releases bring **new large and small features, rework and refactoring** (`2.1`).
+- Betas append `b`, then `b2`, `b3`, … (`1.2b`, `1.2b2`); the final release has no letter.
+
+## Release process
+
+1. Set the version only in `VERSION`.
+2. Add a section `## <VERSION>` to `CHANGELOG.md`. A final release automatically collects the sections of its betas (`.github/scripts/release-notes.py`).
+3. After the go-ahead, merge into `main` and push. `.github/workflows/release-draft.yml` runs on `macos-15-intel`, tests, builds both variants and keeps a release draft titled "Mac2MQTT for Home Assistant <VERSION>" up to date (betas as pre-releases, footer from `.github/release-footer.md`).
+4. The user publishes the draft by hand. After that, the workflow leaves the release alone until `VERSION` changes.
+
+## Open items (as of 2026-12-21)
+
+- **Next beta:** `1.2b`, started on branch `feature/readable-update-name` (readable name in the update dialogs, not pushed yet). The user wrote "2.1b"; under the version rules above, a beta with new small features is `1.2b`. Not confirmed yet.
+- **RTSP camera stream** (scope of the next beta). Proposal: a small RTSP server inside the service, H.264 via VideoToolbox, the camera in its own process only while someone is watching, off by default, user and password from the keychain, local network only. Open questions to the user:
+  1. Is a one-time setup in Home Assistant through "Generic Camera" acceptable? (MQTT discovery cannot create a video stream; the stream address would be published as a sensor.)
+  2. Camera only while someone is watching (recommended), or always on with the green light lit?
+  3. Include sound? (recommended: no)
+- **Issue tracker:** issue forms on branch `feature/issue-tracker`; issues, labels and private vulnerability reporting not yet enabled on GitHub.
+- **Siri:** postponed.
+- **Apple signing and notarization:** missing; after an update macOS may ask for permissions again (see "Updates" in the README).
+- **German code comments:** to be translated to English as code is touched.
