@@ -14,6 +14,7 @@ import Testing
         #expect(!WakeReason.cameFromOutside(reason: "XHC1", type: "Maintenance"))
         #expect(!WakeReason.cameFromOutside(reason: nil, type: "SleepService"))
         #expect(!WakeReason.cameFromOutside(reason: nil, type: nil))
+        #expect(!WakeReason.cameFromOutside(reason: "smc.sysState.Wake(0x70070000) wifibt SMC.OutboxNotEmpty", type: nil))
         #expect(!WakeReason.cameFromOutside(reason: " ", type: ""))
     }
 }
