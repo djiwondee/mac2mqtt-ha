@@ -7,6 +7,11 @@ public struct AppVersion: Comparable, Sendable {
 
     public var isPrerelease: Bool { !prerelease.isEmpty }
 
+    /// Whether update checks offer betas: the user's choice if made, otherwise only while a beta runs.
+    public static func offersBetas(choice: Bool?, current: String) -> Bool {
+        choice ?? AppVersion(current)?.isPrerelease ?? false
+    }
+
     /// nil, wenn der Text nicht mit einer Zahl beginnt.
     public init?(_ text: String) {
         var text = Substring(text.trimmingCharacters(in: .whitespaces))

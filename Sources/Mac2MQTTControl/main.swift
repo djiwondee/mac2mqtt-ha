@@ -456,6 +456,10 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate, NSWind
         model.availableUpdate = availableRelease?.version
         model.onStartService = { [weak self] in self?.startService() }
         model.onOpenLog = { [weak self] in self?.openLog() }
+        model.onIncludeBetasChanged = { [weak self] in
+            AppLog.write("Update check: betas \(Updater.includeBetas ? "included" : "not included")")
+            self?.checkForUpdates(interactive: false)
+        }
         model.onShowInMenuBarChanged = { [weak self] show in
             self?.showInMenuBar = show
             if show { self?.buildMenu(); self?.refreshStateTitle() } else { self?.removeMenu() }

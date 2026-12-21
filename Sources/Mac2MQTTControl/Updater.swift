@@ -30,13 +30,19 @@ enum Updater {
 
     static let currentVersion = appVersion
 
+    /// "Include betas" in About. Until the user chooses, betas are offered only while a beta runs.
+    static var includeBetas: Bool {
+        get { AppVersion.offersBetas(choice: UserDefaults.standard.object(forKey: "updateIncludeBetas") as? Bool, current: currentVersion) }
+        set { UserDefaults.standard.set(newValue, forKey: "updateIncludeBetas") }
+    }
+
     static func isNewer(_ candidate: String, than current: String) -> Bool {
         guard let candidate = AppVersion(candidate), let current = AppVersion(current) else { return false }
         return candidate > current
     }
 
     /// Das neueste Release mit einer Datei für den Prozessor dieses Macs; nil, wenn es keines gibt.
-    /// Vorabversionen zählen nur, wenn selbst eine läuft.
+    /// Betas count only with includeBetas.
     static func fetchLatest() async throws -> ReleaseInfo? {
         var request = URLRequest(url: URL(string: "https://api.github.com/repos/\(repo)/releases?per_page=30")!)
         request.setValue("application/vnd.github+json", forHTTPHeaderField: "Accept")
@@ -73,8 +79,7 @@ enum Updater {
         case let status:
             throw UpdateError.badResponse(status)
         }
-        return try ReleaseInfo.newest(inReleases: data, for: .current,
-                                      includePrereleases: AppVersion(currentVersion)?.isPrerelease ?? false)
+        return try ReleaseInfo.newest(inReleases: data, for: .current, includePrereleases: includeBetas)
     }
 
     private static func fetchFeed() async throws -> ReleaseInfo? {
@@ -83,8 +88,7 @@ enum Updater {
         request.timeoutInterval = 20
         let (data, response) = try await URLSession.shared.data(for: request)
         guard (response as? HTTPURLResponse)?.statusCode == 200 else { throw UpdateError.badResponse(0) }
-        return ReleaseInfo.newest(inAtomFeed: data, repo: repo, for: .current,
-                                  includePrereleases: AppVersion(currentVersion)?.isPrerelease ?? false)
+        return ReleaseInfo.newest(inAtomFeed: data, repo: repo, for: .current, includePrereleases: includeBetas)
     }
 
     private static func cacheDirectory() -> URL {

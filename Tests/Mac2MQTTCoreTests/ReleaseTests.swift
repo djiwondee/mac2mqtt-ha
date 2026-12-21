@@ -82,4 +82,11 @@ import Testing
         let final = ReleaseInfo.newest(inAtomFeed: Data(feed.utf8), repo: "o/r", for: .intel, includePrereleases: false)
         #expect(final?.version == "1.0")
     }
+
+    @Test func betasAreOfferedByChoiceOrWhileABetaRuns() {
+        #expect(AppVersion.offersBetas(choice: nil, current: "2.1b"))
+        #expect(!AppVersion.offersBetas(choice: nil, current: "1.1"))
+        #expect(AppVersion.offersBetas(choice: true, current: "1.1"))
+        #expect(!AppVersion.offersBetas(choice: false, current: "2.1b"))
+    }
 }

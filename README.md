@@ -94,6 +94,8 @@ You can change them later under *System Settings → Notifications* and *System 
 
 The app looks for a new release once a day and tells you with a notification. Click it, or choose **Check for Updates…** in the menu or under *About*, to see what is new and install it. The app then replaces itself, restarts and updates the service.
 
+Betas are offered only if **Include beta versions** under *About* is on. Betas bring new features earlier and may still have bugs. Until you change the switch, it is on while a beta is installed and off for a final release. Turning it off does not go back to an older version: a beta stays installed until the next final release.
+
 After an update, macOS may ask again for some permissions, mostly *Local network*, *Camera* and *Accessibility*. The app is not signed with an Apple developer certificate, so macOS sees each new version as a new program. Allow it again, or turn the entry off and on in *System Settings → Privacy & Security* if the service still has no access. Notifications are kept.
 
 ## Configuration
@@ -105,7 +107,7 @@ The **Settings** window covers everything most people need. It looks and works l
 - **Home Assistant**: whether the Mac is announced, its name, the area and the language of the entity names.
 - **Camera**: which camera to use, snapshots, and the camera stream with its address, user name, password, quality and allowed clients.
 - **Security**: the apps that may be started, and the macOS permissions with their state and a button to each in System Settings.
-- **About**: version, update check and whether the app shows its symbol in the menu bar.
+- **About**: version, update check, whether betas are offered, and whether the app shows its symbol in the menu bar.
 
 There is no Save button. As in System Settings, changes apply right away: switches at once, text fields when you press Return or leave the field. A running service then restarts by itself.
 

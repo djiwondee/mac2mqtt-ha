@@ -27,6 +27,10 @@ final class SettingsModel {
     var showInMenuBar: Bool {
         didSet { onShowInMenuBarChanged(showInMenuBar) }
     }
+    var onIncludeBetasChanged: () -> Void = {}
+    var includeBetas = Updater.includeBetas {
+        didSet { Updater.includeBetas = includeBetas; onIncludeBetasChanged() }
+    }
     /// Hardware dieses Macs: ändert sich nicht, solange das Fenster offen ist.
     let hasBattery = batteryIsPresent()
     let screenSavers = installedScreenSavers().map(\.name)
@@ -696,6 +700,9 @@ struct AboutPane: View {
                 }
             }
             .padding(.top, 6)
+            Toggle("Include beta versions", isOn: $model.includeBetas)
+            Text("Betas bring new features earlier and may still have bugs.")
+                .font(.footnote).foregroundStyle(.secondary)
             Link("Instructions and troubleshooting", destination: URL(string: "https://github.com/djiwondee/mac2mqtt-ha#readme")!)
                 .padding(.top, 2)
             Link("Report a problem or suggest an idea", destination: URL(string: "https://github.com/djiwondee/mac2mqtt-ha/issues/new/choose")!)
