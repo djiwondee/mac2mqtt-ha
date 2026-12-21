@@ -62,8 +62,8 @@
 
 /* Updates */
 "No update" = "Kein Update";
-"Mac2MQTT-HA %@ is up to date." = "Mac2MQTT-HA %@ ist aktuell.";
-"Mac2MQTT-HA %@ is available" = "Mac2MQTT-HA %@ ist verfügbar";
+"Mac2MQTT for Home Assistant %@ is up to date." = "Mac2MQTT für Home Assistant %@ ist aktuell.";
+"Mac2MQTT for Home Assistant %@ is available" = "Mac2MQTT für Home Assistant %@ ist verfügbar";
 "Update check failed" = "Update-Prüfung fehlgeschlagen";
 "Update failed" = "Update fehlgeschlagen";
 "Install" = "Installieren";
@@ -146,7 +146,7 @@
 "Installing Update…" = "Update wird installiert …";
 "Quit %@" = "%@ beenden";
 "Update available" = "Update verfügbar";
-"Mac2MQTT-HA %@ is available. Click to see what is new." = "Mac2MQTT-HA %@ ist verfügbar. Klicke, um zu sehen, was neu ist.";
+"Mac2MQTT for Home Assistant %@ is available. Click to see what is new." = "Mac2MQTT für Home Assistant %@ ist verfügbar. Klicke, um zu sehen, was neu ist.";
 "You have version %@." = "Installiert ist Version %@.";
 "The app restarts after the update, and the service is updated with it." = "Die App startet nach dem Update neu, der Dienst wird dabei mit aktualisiert.";
 "Install Update" = "Update installieren";

@@ -4,6 +4,11 @@ Each section becomes the release notes of its version on GitHub. Write for peopl
 
 A final release such as 1.1 also collects the sections of its betas (1.1b, 1.1b2, ...), so its release notes list everything since the last final release. Its own section only needs what changed after the last beta, and can be left out if nothing did.
 
+## 2.1b
+
+**Changed**
+- Update notifications and dialogs call the app by its full name, *Mac2MQTT for Home Assistant*.
+
 ## 1.1
 
 **Changed**
