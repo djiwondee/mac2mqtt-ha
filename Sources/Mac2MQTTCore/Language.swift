@@ -41,6 +41,7 @@ extension Language {
         "display_sleep": "Display ausschalten",
         "display_wake": "Display einschalten",
         "start_screensaver": "Bildschirmschoner starten",
+        "lock_screen": "Bildschirm sperren",
         "shutdown": "Herunterfahren",
         "app": "App",
         "screensaver": "Bildschirmschoner",

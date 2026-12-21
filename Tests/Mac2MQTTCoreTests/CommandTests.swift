@@ -9,7 +9,7 @@ private func parse(_ name: String, _ payload: String, camera: Bool = true) throw
     @Test(arguments: [
         ("volume", "0", Command.volume(0)), ("volume", " 100\n", .volume(100)),
         ("mute", "true", .mute(true)), ("mute", "false", .mute(false)),
-        ("sleep", "sleep", .sleep), ("shutdown", "shutdown", .shutdown),
+        ("sleep", "sleep", .sleep), ("shutdown", "shutdown", .shutdown), ("lock", "lock", .lock),
         ("display", "wake", .display(on: true)), ("display", "sleep", .display(on: false)),
         ("displaysleep", "displaysleep", .display(on: false)), ("displaywake", "displaywake", .display(on: true)),
         ("media_playback", "pause", .media(.pause)), ("play_pause", "", .media(.toggle)),
@@ -23,7 +23,7 @@ private func parse(_ name: String, _ payload: String, camera: Bool = true) throw
 
     @Test(arguments: [
         ("volume", "101"), ("volume", "-1"), ("volume", "12.5"), ("volume", ""),
-        ("mute", "yes"), ("mute", ""), ("sleep", ""), ("sleep", "now"), ("shutdown", "true"),
+        ("mute", "yes"), ("mute", ""), ("sleep", ""), ("sleep", "now"), ("shutdown", "true"), ("lock", ""), ("lock", "unlock"),
         ("display", "off"), ("media_playback", "stop"), ("screensaver", "Unbekannt"),
         ("app", "Terminal"), ("app", "/tmp/evil.command"), ("app", ""), ("say", "  "),
         ("notification", ""), ("notification", #"{"title":"x"}"#), ("shell", "ls"),

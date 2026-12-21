@@ -54,7 +54,7 @@ private func components(_ payload: String) throws -> [String: [String: Any]] {
 
     @Test func everyComponentHasPlatformAndUniqueID() throws {
         let all = try components(makeDiscovery().payload())
-        #expect(all.count == 30)
+        #expect(all.count == 31)
         #expect(all.values.allSatisfy { $0["platform"] is String && $0["name"] is String })
         #expect(Set(all.values.compactMap { $0["unique_id"] as? String }).count == all.count)
     }

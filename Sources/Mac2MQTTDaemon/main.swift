@@ -495,6 +495,28 @@ func startScreenSaver() throws {
     _ = try runProcess("/usr/bin/open", ["-b", "com.apple.ScreenSaver.Engine"])
 }
 
+/// Sperrt wie „Bildschirm sperren“ im Apple-Menü, das dieselbe nicht öffentliche Funktion aufruft.
+/// Fehlt sie in einer künftigen macOS-Version, drückt der Dienst ⌃⌘Q; das braucht Bedienungshilfen.
+func lockScreen() throws {
+    if let login = dlopen("/System/Library/PrivateFrameworks/login.framework/Versions/Current/login", RTLD_LAZY),
+       let symbol = dlsym(login, "SACLockScreenImmediate") {
+        typealias LockFunction = @convention(c) () -> Int32
+        let result = unsafeBitCast(symbol, to: LockFunction.self)()
+        guard result != 0 else { return }
+        logMessage("Lock: SACLockScreenImmediate returned \(result), using the keyboard shortcut")
+    }
+    guard AXIsProcessTrusted() else {
+        throw ShellError.failed("lock needs Accessibility for \(AppIdentity.current.name) on this macOS version")
+    }
+    let source = CGEventSource(stateID: .hidSystemState)
+    let q: CGKeyCode = 12
+    for down in [true, false] {
+        let event = CGEvent(keyboardEventSource: source, virtualKey: q, keyDown: down)
+        event?.flags = [.maskControl, .maskCommand]
+        event?.post(tap: .cghidEventTap)
+    }
+}
+
 func appleScriptQuoted(_ value: String) -> String {
     let escaped = value
         .replacingOccurrences(of: "\\", with: "\\\\")
@@ -1275,6 +1297,7 @@ final class Daemon: NSObject, CocoaMQTTDelegate, @unchecked Sendable {
         case .notification(let title, let message):
             try withBusyTextField("notification") { try showNotification(title: title, message: message) }
         case .startScreenSaver: try startScreenSaver()
+        case .lock: try lockScreen()
         case .screenSaver(let name):
             guard let saver = savers.first(where: { $0.name == name }) else { return }
             try setScreenSaver(saver)

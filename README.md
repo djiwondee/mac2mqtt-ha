@@ -29,7 +29,7 @@ Mac2MQTT-HA started as a fork and became a project of its own. These are the ide
 | Sensor | Media title, Media artist, Media app, Display changed at, MAC address, IP address; on MacBooks also Battery and Power source |
 | Number | Volume |
 | Switch | Mute, Display power, Media playback |
-| Button | Play pause, Sleep, Display sleep, Display wake, Start screensaver, Shutdown; with camera snapshots turned on also Take snapshot |
+| Button | Play pause, Sleep, Lock screen, Display sleep, Display wake, Start screensaver, Shutdown; with camera snapshots turned on also Take snapshot |
 | Image | Camera snapshot (only if turned on) |
 | Select | App (from your list), Screensaver (installed `.saver` files) |
 | Text | Notification text, Say text: type and press Enter, up to 255 characters |
@@ -71,6 +71,7 @@ The menu now shows *connected to …*, and the Mac appears in Home Assistant und
 | Local network | reaching a broker in your network (macOS 15 and later) |
 | Camera | taking snapshots; macOS asks only after you turn them on |
 | Automation | shutting down, and resuming playback in some players after *Say* |
+| Accessibility | only if *Lock screen* has to fall back to the keyboard shortcut, see below |
 
 You can change them later under *System Settings → Notifications* and *System Settings → Privacy & Security*.
 
@@ -149,7 +150,7 @@ Home Assistant takes care of these by itself. They are useful for other MQTT cli
 | `command/mute` | `true`, `false` |
 | `command/display` | `wake`, `sleep` |
 | `command/displaywake`, `command/displaysleep` | the command's own name |
-| `command/sleep`, `command/shutdown` | the command's own name |
+| `command/sleep`, `command/shutdown`, `command/lock` | the command's own name |
 | `command/media_playback` | `play`, `pause`, `toggle` |
 | `command/play_pause` | any |
 | `command/screensaver` | `start` or the name of an installed screen saver |
@@ -371,6 +372,10 @@ The log names the reason, for example missing permission or no camera. Check *Sy
 ### Notifications do not appear
 
 Open the app once and allow notifications. If they arrive only in Notification Center, check for an active Focus and the notification style in System Settings. If they are turned off, the log says so. If a dialog appears instead, the app has not been allowed to send notifications yet, or the service cannot find it. Open it once from *Applications*.
+
+### Lock screen does nothing
+
+*Lock screen* locks the Mac like *Lock Screen* in the Apple menu. Unlocking from Home Assistant is not possible on purpose, because it needs your password on the Mac. To do this, the service uses a function of macOS that Apple does not document. The Apple menu uses the same one. If a future macOS version removes it, the service presses ⌃⌘Q instead, which needs *Accessibility* for Mac2MQTT-HA under *System Settings → Privacy & Security*. The log says when that happens and when the permission is missing.
 
 ### Wrong or missing media information
 

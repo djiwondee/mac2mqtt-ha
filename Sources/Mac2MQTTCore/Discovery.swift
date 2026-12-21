@@ -166,6 +166,7 @@ public struct Discovery {
 
         button("play_pause", "Play pause", icon: "mdi:play-pause", command: "media_playback", press: "toggle")
         button("sleep", "Sleep", icon: "mdi:power-sleep", command: "sleep", press: "sleep")
+        button("lock_screen", "Lock screen", icon: "mdi:lock", command: "lock", press: "lock")
         button("display_sleep", "Display sleep", icon: "mdi:monitor-off", command: "display", press: "sleep")
         button("display_wake", "Display wake", icon: "mdi:monitor-shimmer", command: "display", press: "wake")
         button("start_screensaver", "Start screensaver", icon: "mdi:monitor-star", command: "screensaver", press: "start")

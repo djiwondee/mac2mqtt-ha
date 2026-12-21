@@ -9,6 +9,7 @@ public enum Command: Equatable, Sendable {
     case volume(Int)
     case mute(Bool)
     case sleep
+    case lock
     case shutdown
     case display(on: Bool)
     case say(String)
@@ -52,6 +53,7 @@ public enum Command: Equatable, Sendable {
             }
         case "sleep": return try expect("sleep", as: .sleep)
         case "shutdown": return try expect("shutdown", as: .shutdown)
+        case "lock": return try expect("lock", as: .lock)
         case "displaysleep": return try expect("displaysleep", as: .display(on: false))
         case "displaywake": return try expect("displaywake", "wake", as: .display(on: true))
         case "display":
@@ -116,6 +118,7 @@ extension Command {
         case .mute(let value): "mute \(value)"
         case .sleep: "sleep"
         case .shutdown: "shutdown"
+        case .lock: "lock"
         case .display(let on): "display \(on ? "wake" : "sleep")"
         case .say(let text): "say (\(text.count) characters)"
         case .notification(_, let message): "notification (\(message.count) characters)"
