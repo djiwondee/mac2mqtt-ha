@@ -66,6 +66,7 @@ enum Updater {
         case 403, 429:
             // Limit erreicht, etwa weil viele Geräte im Netz (oder hinter iCloud Privat-Relay) dieselbe
             // Adresse teilen: Der Atom-Feed derselben Releases hat kein solches Limit.
+            AppLog.write("Update check: GitHub API limit reached, reading the release feed instead", .warning)
             if let feed = try? await fetchFeed() { return feed }
             let reset = http?.value(forHTTPHeaderField: "x-ratelimit-reset").flatMap(TimeInterval.init).map(Date.init(timeIntervalSince1970:))
             throw UpdateError.rateLimited(reset)
@@ -160,6 +161,8 @@ enum Updater {
                                                               target.path, newApp.path, String(ProcessInfo.processInfo.processIdentifier),
                                                               work.path, label])
         guard submitCode == 0 else { throw UpdateError.installFailed("launchctl submit: \(submitOut)") }
+        AppLog.write("Update: \(release.version) downloaded and checked, replacing the app")
+        UserDefaults.standard.set(release.version, forKey: "updateInstallingVersion")
         NSApp.terminate(nil)
     }
 }

@@ -343,7 +343,7 @@ To uninstall, choose **Stop Service**, quit the app, delete the device in Home A
 
 ## Troubleshooting
 
-Start with the status in the menu and with **Log**. Every connection, every command and every rejected command has its own line there. Each start of the service also writes one line with the settings it uses (never the password, only whether one is set). Since the service restarts after every change in the settings, you can see there what changed and when. The log is archived at 1000 KB, and five archives are kept.
+Start with the status in the menu and with **Log**. Every connection, every command and every rejected command has its own line there. Each start of the service also writes one line with the settings it uses (never the password, only whether one is set). Since the service restarts after every change in the settings, you can see there what changed and when. The app adds its update checks and installs to the same log, marked `Mac2MQTT-HA` instead of `mac2mqttd`: a new version found, a failed check, and whether an update worked or the old version was kept. The log is archived at 1000 KB, and five archives are kept.
 
 ### macOS does not open the app
 

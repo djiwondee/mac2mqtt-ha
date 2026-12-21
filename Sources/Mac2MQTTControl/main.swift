@@ -260,6 +260,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate, NSWind
         ensureBaseFiles()
         let migrationError = Migration(installRuntime: installBundledRuntimeIfNeeded, writeLaunchAgent: writeLaunchAgentPlist).runIfNeeded()
         if migrationError == nil { syncRuntimeIfBundleChanged() }
+        logUpdateResult()
         if showInMenuBar { buildMenu() }
         refreshStateTitle()
         if Bundle.main.bundleIdentifier != nil {
@@ -283,6 +284,18 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate, NSWind
         DispatchQueue.main.asyncAfter(deadline: .now() + 15) { [weak self] in self?.checkForUpdates(interactive: false) }
         updateTimer = Timer.scheduledTimer(withTimeInterval: 24 * 3600, repeats: true) { [weak self] _ in
             Task { @MainActor in self?.checkForUpdates(interactive: false) }
+        }
+    }
+
+    /// Nach einem Update: festhalten, ob die neue Version läuft oder das Skript die alte zurückgelegt hat.
+    private func logUpdateResult() {
+        let defaults = UserDefaults.standard
+        guard let expected = defaults.string(forKey: "updateInstallingVersion") else { return }
+        defaults.removeObject(forKey: "updateInstallingVersion")
+        if expected == Updater.currentVersion {
+            AppLog.write("Update: now running \(expected)")
+        } else {
+            AppLog.write("Update to \(expected) failed, \(Updater.currentVersion) was kept", .error)
         }
     }
 
@@ -547,11 +560,15 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate, NSWind
             defer { updateBusy = false }
             do {
                 guard let release = try await Updater.fetchLatest(), Updater.isNewer(release.version, than: Updater.currentVersion) else {
+                    if interactive { AppLog.write("Update check: \(Updater.currentVersion) is up to date") }
                     availableRelease = nil
                     settingsModel?.availableUpdate = nil
                     updateMenuItem?.title = String(localized: "Check for Updates…")
                     if interactive { showAlert(String(localized: "No update"), String(localized: "Mac2MQTT-HA \(Updater.currentVersion) is up to date.")) }
                     return
+                }
+                if availableRelease?.version != release.version || interactive {
+                    AppLog.write("Update check: \(release.version) is available (installed: \(Updater.currentVersion))")
                 }
                 availableRelease = release
                 settingsModel?.availableUpdate = release.version
@@ -564,6 +581,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate, NSWind
                     announce(release)
                 }
             } catch {
+                AppLog.write("Update check failed: \(error.localizedDescription)", .warning)
                 if interactive { showAlert(String(localized: "Update check failed"), error.localizedDescription) }
             }
         }
@@ -592,6 +610,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate, NSWind
             updateMenuItem?.title = String(localized: "Installing Update…")
             Task { @MainActor in
                 do { try await Updater.install(release) } catch {
+                    AppLog.write("Update to \(release.version) failed: \(error.localizedDescription)", .error)
                     updateMenuItem?.title = String(localized: "Install Update \(release.version)…")
                     showAlert(String(localized: "Update failed"), error.localizedDescription)
                 }
