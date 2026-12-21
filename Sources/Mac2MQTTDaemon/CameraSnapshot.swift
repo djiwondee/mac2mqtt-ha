@@ -16,21 +16,24 @@ enum CameraSnapshot {
 
     // MARK: Im Dienst
 
-    static func capture() throws -> Data {
-        try runSelf(snapshotArgument)
+    static let deviceArgument = "--device"
+
+    /// - Parameter device: unique ID of the chosen camera, nil for the default one.
+    static func capture(device: String?) throws -> Data {
+        try runSelf([snapshotArgument] + (device.map { [deviceArgument, $0] } ?? []))
     }
 
     /// Fragt einmal um Erlaubnis; hat der Benutzer schon entschieden, antwortet macOS ohne Rückfrage.
     /// Kehrt erst nach der Antwort zurück.
     static func requestPermission() throws {
-        _ = try runSelf(permissionArgument)
+        _ = try runSelf([permissionArgument])
     }
 
-    private static func runSelf(_ argument: String) throws -> Data {
+    private static func runSelf(_ arguments: [String]) throws -> Data {
         guard let executable = Bundle.main.executableURL else { throw ShellError.failed("own program file not found") }
         let process = Process()
         process.executableURL = executable
-        process.arguments = [argument]
+        process.arguments = arguments
         let output = Pipe(), errors = Pipe()
         process.standardOutput = output
         process.standardError = errors
@@ -64,21 +67,16 @@ enum CameraSnapshot {
         case .notDetermined: fail("camera access has not been allowed yet, answer the question on the Mac")
         default: fail("camera access is turned off in System Settings > Privacy & Security > Camera")
         }
-        guard let camera = preferredCamera() else { fail("no camera available") }
+        let chosen = arguments.firstIndex(of: deviceArgument).flatMap { arguments.indices.contains($0 + 1) ? arguments[$0 + 1] : nil }
+        guard let camera = CameraDevices.preferred(uniqueID: chosen) else {
+            fail(chosen == nil ? "no camera available" : "the chosen camera is not connected")
+        }
         let recorder = Recorder { jpeg in
             do { try FileHandle.standardOutput.write(contentsOf: jpeg) } catch { fail("picture could not be handed over") }
             exit(0)
         }
         do { try recorder.start(camera) } catch { fail("camera could not be started: \(error.localizedDescription)") }
         withExtendedLifetime(recorder) { dispatchMain() }
-    }
-
-    /// Die eingebaute Kamera hat Vorrang vor einer angeschlossenen. Ein iPhone (Integrationskamera)
-    /// bleibt außen vor, es soll nicht aus der Ferne anspringen.
-    private static func preferredCamera() -> AVCaptureDevice? {
-        let found = AVCaptureDevice.DiscoverySession(deviceTypes: [.builtInWideAngleCamera, .external], mediaType: .video, position: .unspecified)
-            .devices.filter { !$0.isContinuityCamera && !$0.isSuspended }   // isSuspended: Deckel zu
-        return found.first { $0.deviceType == .builtInWideAngleCamera } ?? found.first
     }
 
     private static func fail(_ message: String) -> Never {

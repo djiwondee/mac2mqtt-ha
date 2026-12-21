@@ -1,5 +1,6 @@
 import CryptoKit
 import Foundation
+import Security
 
 /// Digest access authentication (RFC 2617), which RTSP clients such as ffmpeg and go2rtc support.
 /// The password never travels over the network. MD5 is what the standard prescribes for RTSP.

@@ -143,3 +143,56 @@ public enum IPAddress {
         return String(decoding: buffer.prefix { $0 != 0 }.map(UInt8.init(bitPattern:)), as: UTF8.self)
     }
 }
+
+/// What the service hands to the stream helper on its standard input, so that the password
+/// never shows up in the process list.
+public struct StreamLaunch: Codable, Equatable, Sendable {
+    public var stream: AppConfig.Stream?
+    /// Unique ID of the chosen camera, nil for the default one.
+    public var device: String?
+    public var password: String
+    public var defaultHost: String
+
+    public init(stream: AppConfig.Stream?, device: String?, password: String, defaultHost: String) {
+        self.stream = stream
+        self.device = device
+        self.password = password
+        self.defaultHost = defaultHost
+    }
+
+    public var settings: StreamSettings { StreamSettings(stream, defaultHost: defaultHost) }
+}
+
+/// Lines the stream helper writes to its standard output for the service.
+public enum StreamHelperMessage: Equatable, Sendable {
+    /// The server listens on its port.
+    case ready
+    /// Number of clients that receive the picture right now.
+    case clients(Int)
+    case log(String)
+    case warning(String)
+
+    public var line: String {
+        switch self {
+        case .ready: "ready"
+        case .clients(let count): "clients \(count)"
+        case .log(let text): "log \(Self.oneLine(text))"
+        case .warning(let text): "warning \(Self.oneLine(text))"
+        }
+    }
+
+    public init?(line: String) {
+        let parts = line.split(separator: " ", maxSplits: 1).map(String.init)
+        switch (parts.first, parts.count) {
+        case ("ready", 1): self = .ready
+        case ("clients", 2): guard let count = Int(parts[1]), count >= 0 else { return nil }; self = .clients(count)
+        case ("log", 2): self = .log(parts[1])
+        case ("warning", 2): self = .warning(parts[1])
+        default: return nil
+        }
+    }
+
+    private static func oneLine(_ text: String) -> String {
+        text.replacingOccurrences(of: "\n", with: " ").replacingOccurrences(of: "\r", with: " ")
+    }
+}

@@ -740,6 +740,8 @@ final class Daemon: NSObject, CocoaMQTTDelegate, @unchecked Sendable {
     private var lastPublished: [String: String] = [:]
     private var removedAbsentEntities = false
     private let deviceIdentifier: String
+    private let stream = StreamController()
+    private var clearedStreamTopics = false
 
     /// Bei „Offline“ (Ruhezustand, Beenden) wartet der Dienst kurz auf die Bestätigung des Brokers.
     private static let offlineTimeout: TimeInterval = 2
@@ -815,6 +817,13 @@ final class Daemon: NSObject, CocoaMQTTDelegate, @unchecked Sendable {
         registerPowerNotifications()
         registerSignals()
         requestCameraPermission()
+        stream.onChange = { [weak self] on, clients in
+            guard let self else { return }
+            self.workQueue.async { self.publishStreamStatus(on: on, clients: clients) }
+        }
+        if config.streamEnabled {
+            for problem in streamSettings.problems { logMessage("Camera stream: \(problem), using the default", .warning) }
+        }
         connect()
         pathMonitor.pathUpdateHandler = { [weak self] path in self?.networkPathUpdated(path) }
         pathMonitor.start(queue: .main)
@@ -828,6 +837,7 @@ final class Daemon: NSObject, CocoaMQTTDelegate, @unchecked Sendable {
             source.setEventHandler { [weak self] in
                 logMessage("Stopping mac2mqttd")
                 guard let self else { exit(0) }
+                self.stream.stop(reason: "service stopped")
                 self.goOffline { exit(0) }
             }
             source.resume()
@@ -857,6 +867,8 @@ final class Daemon: NSObject, CocoaMQTTDelegate, @unchecked Sendable {
         case 0xe000_0280:   // kIOMessageSystemWillSleep: macOS wartet bis zur Freigabe (höchstens 30 s)
             logMessage("Going to sleep")
             asleep = true
+            // Always off after sleep: the stream has to be switched on again on purpose.
+            stream.stop(reason: "sleep")
             goOffline { [weak self] in
                 guard let self else { return }
                 IOAllowPowerChange(self.powerPort, argument)
@@ -997,7 +1009,7 @@ final class Daemon: NSObject, CocoaMQTTDelegate, @unchecked Sendable {
             baseTopic: baseTopic, prefix: config.discoveryPrefix, version: appVersion,
             hasBattery: batteryStatus() != nil, apps: config.allowedApps,
             screenSavers: installedScreenSavers().map(\.name),
-            hasCamera: config.snapshotsEnabled, language: config.language)
+            hasCamera: config.snapshotsEnabled, hasCameraStream: config.streamEnabled, language: config.language)
         do {
             // Einmal pro Start: Entitäten entfernen lassen, die es nicht mehr gibt (z. B. App-Liste geleert).
             if !removedAbsentEntities, !discovery.absentComponents.isEmpty {
@@ -1022,6 +1034,37 @@ final class Daemon: NSObject, CocoaMQTTDelegate, @unchecked Sendable {
         if !config.allowedApps.isEmpty { publishStatusTopic("app", "None") }
         if !installedScreenSavers().isEmpty { publishStatusTopic("screensaver", "None") }
         for field in ["say", "notification"] { publishStatusTopic(field, Discovery.textFieldState(busy: false)) }
+        publishStreamStatus(on: stream.isOn, clients: stream.clients)
+    }
+
+    private var streamSettings: StreamSettings {
+        StreamSettings(config.camera?.stream, defaultHost: StreamController.localHost(fallback: config.computerName))
+    }
+
+    /// Only on the workQueue.
+    private func publishStreamStatus(on: Bool, clients: Int) {
+        guard config.streamEnabled else {
+            if !clearedStreamTopics {
+                for topic in ["camera_stream", "camera_stream_clients", "camera_stream_url"] { clearRetainedStatusTopic(topic) }
+                clearedStreamTopics = true
+            }
+            return
+        }
+        publishStatusTopic("camera_stream", String(on))
+        publishStatusTopic("camera_stream_clients", String(clients))
+        publishStatusTopic("camera_stream_url", streamSettings.url)
+    }
+
+    private func setCameraStream(_ on: Bool) throws {
+        guard on else { return stream.stop(reason: "switched off") }
+        guard let password = try StreamPassword.read(), !password.isEmpty else {
+            throw ShellError.failed("no stream password, create one in the app under Camera")
+        }
+        // Answers at once if access was already decided; asks on the Mac otherwise.
+        try CameraSnapshot.requestPermission()
+        try stream.start(StreamLaunch(stream: config.camera?.stream, device: config.camera?.device, password: password,
+                                      defaultHost: StreamController.localHost(fallback: config.computerName)))
+        logMessage("Camera stream on: \(streamSettings.logText)")
     }
 
     /// Wird regelmäßig wiederholt: Nach einem Neustart des Dienstes kann der Broker die alte
@@ -1252,7 +1295,7 @@ final class Daemon: NSObject, CocoaMQTTDelegate, @unchecked Sendable {
         do {
             let command = try Command.parse(name: String(topic.dropFirst(prefix.count)), payload: payload,
                                             apps: config.allowedApps, screenSavers: savers.map(\.name),
-                                            camera: config.snapshotsEnabled)
+                                            camera: config.snapshotsEnabled, cameraStream: config.streamEnabled)
             do {
                 try execute(command, savers: savers)
                 logMessage("Command executed: \(command.logText)")
@@ -1287,8 +1330,8 @@ final class Daemon: NSObject, CocoaMQTTDelegate, @unchecked Sendable {
             try launchOrActivateApp(name)
             confirmSelection("app", name)
         case .media(let media): try controlMedia(media)
-        case .snapshot: publishSnapshot(try CameraSnapshot.capture())
-        case .cameraStream: throw ShellError.failed("the camera stream is not available yet")   // follows in step 4
+        case .snapshot: publishSnapshot(try CameraSnapshot.capture(device: config.camera?.device))
+        case .cameraStream(let on): try setCameraStream(on)
         }
     }
 
@@ -1301,9 +1344,9 @@ final class Daemon: NSObject, CocoaMQTTDelegate, @unchecked Sendable {
 
     /// Schon beim Start fragen, dann sitzt nach dem Einschalten in den Einstellungen noch jemand am Mac.
     private func requestCameraPermission() {
-        guard config.snapshotsEnabled else { return }
+        guard config.snapshotsEnabled || config.streamEnabled else { return }
         DispatchQueue.global(qos: .utility).async {
-            do { try CameraSnapshot.requestPermission() } catch { logMessage("Camera snapshots are not possible: \(error)", .warning) }
+            do { try CameraSnapshot.requestPermission() } catch { logMessage("The camera cannot be used: \(error)", .warning) }
         }
     }
 
@@ -1452,6 +1495,7 @@ func startupErrorText(_ error: Error) -> String {
 }
 
 CameraSnapshot.runIfRequested(CommandLine.arguments)
+CameraStreamHelper.runIfRequested(CommandLine.arguments)
 
 do {
     let config = try loadConfig()

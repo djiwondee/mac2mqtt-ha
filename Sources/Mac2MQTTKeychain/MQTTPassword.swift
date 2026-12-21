@@ -1,4 +1,5 @@
 import Foundation
+import Security
 import Mac2MQTTCore
 
 /// Fehler enthalten bewusst nie das Passwort oder die Rohausgabe von `security`.
@@ -36,16 +37,16 @@ public enum MQTTPassword {
         return try parse(output)
     }
 
-    public static func save(_ password: String, service: String = service) throws {
+    public static func save(_ password: String, service: String = service, account: String = account) throws {
         // Über stdin, damit das Passwort nicht in der Prozessliste steht; Hex erspart das Quoting.
         let hex = password.utf8.map { String(format: "%02x", $0) }.joined()
         let (code, _) = try security(["-i"], input: "add-generic-password -U -s \(service) -a \(account) -X \(hex)\n")
         guard code == 0 else { throw KeychainError.toolFailed(String(localized: "save"), code) }
         // `security -i` meldet Fehler einzelner Befehle nicht zuverlässig, daher zurücklesen.
-        guard try read(service: service) == password else { throw KeychainError.verifyFailed }
+        guard try read(service: service, account: account) == password else { throw KeychainError.verifyFailed }
     }
 
-    public static func delete(service: String = service) throws {
+    public static func delete(service: String = service, account: String = account) throws {
         let (code, _) = try security(["delete-generic-password", "-s", service, "-a", account])
         guard code == 0 || code == notFound else { throw KeychainError.toolFailed(String(localized: "delete"), code) }
     }
@@ -82,5 +83,26 @@ public enum MQTTPassword {
         let data = stderr.fileHandleForReading.readDataToEndOfFile()
         process.waitUntilExit()
         return (process.terminationStatus, String(decoding: data, as: UTF8.self))
+    }
+}
+
+/// Password of the camera stream, separate from the MQTT password: a leaked MQTT password must not
+/// open the camera. The app creates it; the service only reads it.
+public enum StreamPassword {
+    public static let account = "camera-stream"
+
+    public static func read() throws -> String? { try MQTTPassword.read(account: account) }
+
+    public static func save(_ password: String) throws { try MQTTPassword.save(password, account: account) }
+
+    public static func delete() throws { try MQTTPassword.delete(account: account) }
+
+    /// 24 characters from letters and digits without look-alikes (about 137 bits).
+    public static func generate() -> String {
+        let alphabet = Array("abcdefghijkmnopqrstuvwxyzABCDEFGHJKLMNPQRSTUVWXYZ23456789")
+        var bytes = [UInt8](repeating: 0, count: 24)
+        _ = SecRandomCopyBytes(kSecRandomDefault, bytes.count, &bytes)
+        // 256 is not a multiple of the alphabet's size; the tiny bias does not matter at this length.
+        return String(bytes.map { alphabet[Int($0) % alphabet.count] })
     }
 }
