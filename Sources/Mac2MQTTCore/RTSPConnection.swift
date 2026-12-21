@@ -37,6 +37,13 @@ public struct RTSPConnection: Sendable {
         self.sdpSessionID = .random(in: 1...UInt32.max)
     }
 
+    /// True for a DESCRIBE that will be answered with the stream description once the encoder runs:
+    /// right path and valid credentials. Only then may the camera start.
+    public func needsParameters(_ request: RTSPRequest) -> Bool {
+        request.method == "DESCRIBE" && auth.verify(header: request.headers["authorization"], method: request.method)
+            && Self.resource(of: request.uri)?.path == path
+    }
+
     /// - Parameter parameters: the encoder's SPS and PPS; DESCRIBE fails without them.
     public mutating func handle(_ request: RTSPRequest, parameters: (sps: Data, pps: Data)?) -> (RTSPResponse, Event) {
         let method = request.method

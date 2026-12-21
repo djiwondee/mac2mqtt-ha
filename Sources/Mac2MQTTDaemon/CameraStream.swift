@@ -343,6 +343,11 @@ final class StreamServer: @unchecked Sendable {
 
     func clientStartedPlaying() {
         idleTimer?.cancel()
+        if !encoder.isRunning {
+            do { try encoder.start() } catch {
+                CameraStreamHelper.send(.warning("Camera stream: camera could not be started: \(error)"))
+            }
+        }
         encoder.requestKeyframe()
         reportClients()
     }
@@ -359,10 +364,10 @@ final class StreamServer: @unchecked Sendable {
     }
 
     private func scheduleIdleStop() {
-        guard !clients.values.contains(where: \.isPlaying) else { return }
+        guard !clients.values.contains(where: \.wantsVideo) else { return }
         idleTimer?.cancel()
         let timer = DispatchWorkItem { [weak self] in
-            guard let self, !self.clients.values.contains(where: \.isPlaying), self.encoder.isRunning else { return }
+            guard let self, !self.clients.values.contains(where: \.wantsVideo), self.encoder.isRunning else { return }
             self.encoder.stop()
             CameraStreamHelper.send(.log("Camera stream: camera off, no clients"))
         }
@@ -421,6 +426,9 @@ final class StreamClient: @unchecked Sendable {
     private var queued: [RTSPRequest] = []
     private var lastActivity = Date()
     private(set) var isPlaying = false
+    /// Between a successful DESCRIBE and PLAY the client counts too, so that the camera does not stop meanwhile.
+    private var described = false
+    var wantsVideo: Bool { isPlaying || described }
 
     init(connection: NWConnection, address: String, server: StreamServer, queue: DispatchQueue) {
         self.connection = connection
@@ -487,7 +495,8 @@ final class StreamClient: @unchecked Sendable {
     private func process() {
         guard !busy, !closed, !queued.isEmpty else { return }
         let request = queued.removeFirst()
-        if request.method == "DESCRIBE" && request.headers["authorization"] != nil, let server {
+        // Only a client with the right password can switch the camera on.
+        if rtsp.needsParameters(request), let server {
             busy = true
             server.whenParametersReady { [weak self] parameters in
                 guard let self else { return }
@@ -504,6 +513,7 @@ final class StreamClient: @unchecked Sendable {
     private func answer(_ request: RTSPRequest, parameters: (sps: Data, pps: Data)?) {
         guard !closed else { return }
         let (response, event) = rtsp.handle(request, parameters: parameters)
+        if request.method == "DESCRIBE", response.status == 200 { described = true }
         let reply: @Sendable () -> Void = { self.write(Data(response.text(cseq: request.cseq).utf8)) }
         switch event {
         case .authFailed:
@@ -514,8 +524,7 @@ final class StreamClient: @unchecked Sendable {
             queue.asyncAfter(deadline: .now() + 2) { [weak self] in
                 guard let self, !self.closed else { return }
                 self.busy = false
-                reply()
-                if self.authFailures >= Self.maxAuthFailures { self.close() } else { self.process() }
+                if self.authFailures >= Self.maxAuthFailures { self.replyThenClose(response, request) } else { reply(); self.process() }
             }
         case .play(let channel):
             reply()
@@ -528,13 +537,13 @@ final class StreamClient: @unchecked Sendable {
             }
         case .pause:
             reply()
+            described = false
             if isPlaying {
                 isPlaying = false
                 server?.clientStoppedPlaying()
             }
         case .close:
-            reply()
-            close()
+            replyThenClose(response, request)
         case .none:
             reply()
         }
@@ -558,13 +567,20 @@ final class StreamClient: @unchecked Sendable {
         write(data)
     }
 
-    private func write(_ data: Data) {
+    private func write(_ data: Data, then: (@Sendable () -> Void)? = nil) {
         pendingBytes += data.count
         connection.send(content: data, completion: .contentProcessed { [weak self] error in
             guard let self else { return }
             self.pendingBytes -= data.count
             if error != nil { self.close() }
+            then?()
         })
+    }
+
+    /// The client gets the answer before the connection closes.
+    private func replyThenClose(_ response: RTSPResponse, _ request: RTSPRequest) {
+        busy = true
+        write(Data(response.text(cseq: request.cseq).utf8)) { [weak self] in self?.close() }
     }
 }
 

@@ -166,6 +166,16 @@ import Testing
         return RTSPRequest(method: method, uri: uri, headers: headers)
     }
 
+    @Test func onlyAVerifiedDescribeMayStartTheCamera() {
+        let (rtsp, auth) = connection()
+        let otherNonce = DigestAuth(username: "mac2mqtt", password: "secret", nonce: "n2")
+        #expect(rtsp.needsParameters(request("DESCRIBE", uri, auth: auth)))
+        #expect(!rtsp.needsParameters(request("DESCRIBE", uri, auth: nil)))
+        #expect(!rtsp.needsParameters(request("DESCRIBE", uri, auth: otherNonce)))
+        #expect(!rtsp.needsParameters(request("DESCRIBE", "rtsp://imac.local:8554/other", auth: auth)))
+        #expect(!rtsp.needsParameters(request("SETUP", uri, auth: auth)))
+    }
+
     @Test func fullExchangeAsFFmpegDoesIt() {
         var (rtsp, auth) = connection()
         #expect(rtsp.handle(request("OPTIONS", uri, auth: nil), parameters: nil).0.status == 200)
