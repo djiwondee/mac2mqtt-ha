@@ -19,6 +19,19 @@ Mac2MQTT-HA started as a fork and became a project of its own. These are the ide
 - **A fixed set of commands.** MQTT can trigger only the actions listed below, with strictly checked values. There is no command that runs a shell script, and apps can be started only if you put them on a list.
 - **Honest availability.** The service signs off before the Mac sleeps or shuts down, and the broker does it if the connection breaks. Entities then become unavailable instead of showing old values.
 
+## What you can do with it
+
+A few ideas for automations in Home Assistant, all with the standard entities:
+
+- **Part of your alarm system.** When the alarm is armed, switch on the Mac's camera stream; when it goes off, send a snapshot from the Mac to your phone.
+- **Nobody home.** Lock every Mac in the house and turn its display off once the last person leaves.
+- **Away from the desk.** A locked Mac or a dark display is a sign that nobody is working there, so the office light or heating can go down.
+- **A kinder battery.** Charge a MacBook through a smart plug only between 20 and 80 %, using its battery and power adapter sensors.
+- **Spoken messages.** Let the Mac announce that the washing machine is done or someone is at the door. Music that is playing pauses for it and continues afterwards.
+- **Messages on the screen.** Show Home Assistant alerts, such as an open window, in the Mac's Notification Center.
+- **Start the day.** Wake the Mac on workday mornings with Wake-on-LAN and open the apps you need from your list.
+- **Keep an eye on it.** Get told when a Mac stops answering, and see all Macs in the household on one dashboard.
+
 ## Features
 
 ### Entities in Home Assistant
