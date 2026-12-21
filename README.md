@@ -279,13 +279,13 @@ data:
   display: "off"
 ```
 
-With `off`, a Mac woken over the network turns its display on for a moment before it goes off again.
+Waking turns the display on, so with `off` or `unchanged` the script turns it off again right after the Mac is online; this needs *Display sleep* in the script. On a Mac that is already online, `unchanged` leaves the display alone.
 
 If only the display is off, the Mac is still connected and *Display wake* alone is enough.
 
 Limits:
 
-- Whether a MacBook can be woken on battery is decided by *Wake for network access* in *System Settings → Battery → Options*: *Only on Power Adapter*, *Always* or *Never*. Mac2MQTT-HA adds no limit of its own. In tests with *Always* on a MacBook with Apple silicon, the packet woke the Mac on battery only for a few seconds in the background, without the service getting to run, so waking on battery mostly fails. On the power adapter it works.
+- Whether a MacBook can be woken on battery is decided by *Wake for network access* in *System Settings → Battery → Options*: *Only on Power Adapter*, *Always* or *Never*. Mac2MQTT-HA adds no limit of its own. With *Always*, a MacBook with Apple silicon also woke on battery in tests, but less reliably than on the power adapter.
 - After a long sleep a Mac can go into standby and drop the network completely. Then nothing wakes it over the network. When that happens depends on the model.
 - The private Wi-Fi address macOS uses per network is no problem. The service reports the address the Mac actually uses in that network.
 - *Power Nap* does not help: during its wake-ups macOS runs only its own services.

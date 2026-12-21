@@ -63,7 +63,11 @@ blueprint:
           integration: mqtt
     display:
       name: Display after waking
-      description: The default; a run of the script can pass "display" to choose differently.
+      description: >-
+        The default; a run of the script can pass "display" to choose differently. Waking a Mac
+        turns its display on, so "Turn off" and "Leave as it was" turn it off again afterwards
+        (with the Display sleep button); on a Mac that is already online, "Leave as it was"
+        does nothing.
       default: "on"
       selector:
         select:
@@ -72,7 +76,7 @@ blueprint:
               value: "on"
             - label: Turn off
               value: "off"
-            - label: Leave as it is
+            - label: Leave as it was
               value: unchanged
     timeout:
       name: Waiting time
@@ -196,13 +200,14 @@ sequence:
       - stop: "The Mac did not come online in time."
         error: true
   - alias: Handle the display
+    # Waking turns the display on. "Leave as it is" means as it was before: off.
     choose:
       - conditions: "{{ display_mode == 'on' }}"
         sequence:
           - action: button.press
             target:
               entity_id: "{{ wake_entity }}"
-      - conditions: "{{ display_mode == 'off' and sleep_entity != '' }}"
+      - conditions: "{{ display_mode in ['off', 'unchanged'] and sleep_entity != '' }}"
         sequence:
           - action: button.press
             target:
