@@ -41,7 +41,8 @@ Principles:
 - **Availability:** last will and `status/alive`; a clean "offline" is sent before sleep and shutdown.
 - **Commands:** a fixed whitelist with strict payload validation in `Command.swift`; retained commands are rejected. No arbitrary shell execution over MQTT. Apps only from the fixed list in the configuration (`select`). Every action is logged and its state reported back.
 - **Events instead of polling:** volume, battery, display, lock, network and so on come from macOS notifications (`SystemEvents.swift`, CoreAudio listeners, IOKit power). Timers only where there are no events.
-- **Camera:** snapshots are taken in a short-lived second process (`--snapshot`), off by default, the picture is not retained, iPhone (Continuity) cameras are never used. The camera usage description is linked into the service binary (`Package.swift`).
+- **Camera:** snapshots are taken in a short-lived second process (`--snapshot`), off by default, the picture is not retained, iPhone (Continuity) cameras are never used. The camera usage description is linked into the service binary (`Package.swift`). The live stream runs in a second helper process (`--stream`, see Open items); the service gets the settings and password to it through a pipe, never as arguments.
+- **Permissions:** the service checks its own macOS permissions without asking and writes them to `permissions.json`; the app shows them under Security.
 - **Updater:** checks the fork's GitHub releases (falls back to the release feed when GitHub's API limit returns 403), picks the ARM or Intel zip, installs after confirmation; the app restarts and updates the service.
 - **Blueprints:** only where discovery entities are not enough (`blueprints/script/wake_mac.yaml` for Wake-on-LAN).
 
@@ -92,13 +93,8 @@ Local `build-app.sh` runs build **Mac2MQTT-HA-Beta** (flag `MAC2MQTT_BETA`): its
 
 ## Open items (as of 2026-12-21)
 
-- **Next version: 2.1, starting with the beta `2.1b`** (decided by the user). Work so far is on branch `feature/readable-update-name` (readable name in the update dialogs, not pushed yet). Planned for 2.1:
-  - the RTSP camera stream (below);
-  - a link to the GitHub issue tracker in the About screen of the settings.
-- **RTSP camera stream** (scope of the next beta). Proposal: a small RTSP server inside the service, H.264 via VideoToolbox, the camera in its own process only while someone is watching, off by default, user and password from the keychain, local network only. Open questions to the user:
-  1. Is a one-time setup in Home Assistant through "Generic Camera" acceptable? (MQTT discovery cannot create a video stream; the stream address would be published as a sensor.)
-  2. Camera only while someone is watching (recommended), or always on with the green light lit?
-  3. Include sound? (recommended: no)
+- **Next version: 2.1, starting with the beta `2.1b`** (decided by the user). Everything for it is on branch `feature/camera-stream` (built on `feature/readable-update-name`), not pushed yet: readable name in the update dialogs, the camera stream, the Camera settings pane, the service's permission status in the settings, the issue tracker link in About, local beta builds.
+- **Camera stream** (decided by the user): helper process `mac2mqttd --stream` with its own RTSP server (Network.framework, TCP interleaved only, Digest auth, at most 2 clients), H.264 from VideoToolbox, AVFoundation capture only while a client plays, stopped 10 s after the last one. Two steps: `camera.stream.enabled` in the settings and the `camera_stream` switch in HA, which is always off after restart and wake. Separate stream password in the keychain (account `camera-stream`), optional allowed clients, no sound. HA adds the video once by hand through Generic Camera (digest, TCP). Tested live on the Intel iMac and in HA by the user; ARM not measured yet. Ideas for later: RTSPS.
 - **Issue tracker:** enabled on GitHub with issue forms (`.github/ISSUE_TEMPLATE`), area and platform labels, and private vulnerability reporting.
 - **Siri:** postponed.
 - **Apple signing and notarization:** missing; after an update macOS may ask for permissions again (see "Updates" in the README).

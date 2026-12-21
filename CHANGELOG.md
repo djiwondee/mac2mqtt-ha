@@ -6,6 +6,13 @@ A final release such as 1.1 also collects the sections of its betas (1.1b, 1.1b2
 
 ## 2.1b
 
+**New**
+- Camera stream: the Mac's camera as live video in Home Assistant, for example for an alarm system. Allow it under *Camera* in the settings, add it once in Home Assistant with *Generic Camera*, and switch it on with the new *Camera stream* switch. It is off by default, always off after a restart or wake, protected by its own password, and the camera only runs while someone watches. See *Camera stream* in the README.
+- Choose which camera is used for snapshots and the stream, if more than one is connected.
+- *Camera* has its own section in the settings.
+- *Security* in the settings shows which macOS permissions the service has.
+- *About* in the settings links to the issue tracker.
+
 **Changed**
 - Update notifications and dialogs call the app by its full name, *Mac2MQTT for Home Assistant*.
 

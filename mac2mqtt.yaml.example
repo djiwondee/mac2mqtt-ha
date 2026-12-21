@@ -31,3 +31,19 @@ apps: []
 camera:
   # Allows taking a single picture with this Mac's camera via MQTT.
   snapshots: false
+  # Optional: uniqueID of the camera for snapshots and the stream; the settings offer a list.
+  # Without it the built-in camera is used. An iPhone is never used.
+  # device: ""
+  # Live video over RTSP in the local network; Home Assistant switches it on and off.
+  # The password is kept in the keychain and set in the app.
+  stream:
+    enabled: false
+    # port: 8554
+    # path: "camera"
+    # resolution: "1280x720"     # or "1920x1080"
+    # fps: 15                    # 1 to 30
+    # bitrateKbps: 1500          # 250 to 8000
+    # username: "mac2mqtt"
+    # host: "my-mac.local"       # name in the published URL, default: this Mac's local name
+    # allowedClients:            # IP addresses that may connect; default: anyone with the password
+    #   - "192.168.1.10"
