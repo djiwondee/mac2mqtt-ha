@@ -35,7 +35,7 @@ Mac2MQTT-HA started as a fork and became a project of its own. These are the ide
 | Text | Notification text, Say text: type and press Enter, up to 255 characters |
 | Notify | Notification, Say: for automations, up to 2000 characters |
 
-The entity names are in English or German, depending on the language of the Mac.
+The entity names are in English or German. The app takes the language of the Mac when you first set it up and keeps it from then on, so the entities in Home Assistant stay the same when someone changes the system language. You can change it under *Home Assistant* in the settings.
 
 ### Menu bar app
 
@@ -81,7 +81,7 @@ You can change them later under *System Settings → Notifications* and *System 
 
 The **Settings** window covers everything most people need. It looks and works like System Settings, with these sections in the sidebar:
 
-- **Overview** shows this Mac and all entities it creates in Home Assistant, grouped as a dashboard. It follows your changes before you save them, so you can see what turning on the camera or adding apps will add.
+- **Overview** shows this Mac and all entities it creates in Home Assistant, grouped as a dashboard. It follows your changes right away, so you can see what turning on the camera or adding apps will add. The entity names appear as Home Assistant gets them, in the language set under *Home Assistant*. That language is fixed when you first set up the app, so the names can be in German while the rest of the window follows an English system language, or the other way round.
 - **Connection**: the broker, sign-in, TLS and the topic base. The password goes to the keychain.
 - **Home Assistant**: whether the Mac is announced, its name, the area and the language of the entity names.
 - **Security**: the apps that may be started, camera snapshots, and the macOS permissions with a button to each in System Settings.
