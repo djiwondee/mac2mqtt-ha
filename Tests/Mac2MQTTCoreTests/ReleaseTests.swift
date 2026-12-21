@@ -53,3 +53,33 @@ import Testing
         #expect(try newest(releases, .arm, beta: true) == "/1.1-beta/Mac2MQTT-HA-ARM.zip")
     }
 }
+
+@Suite struct ReleaseFeedTests {
+    let feed = """
+    <?xml version="1.0" encoding="UTF-8"?>
+    <feed xmlns="http://www.w3.org/2005/Atom">
+      <entry>
+        <id>tag:github.com,2008:Repository/1/1.1b</id>
+        <title>Mac2MQTT-HA 1.1b</title>
+        <content type="html">&lt;p&gt;&lt;strong&gt;New&lt;/strong&gt;&lt;/p&gt;
+    &lt;ul&gt;
+    &lt;li&gt;Settings &amp;amp; more&lt;/li&gt;
+    &lt;/ul&gt;
+    &lt;p&gt;&lt;strong&gt;Download&lt;/strong&gt; (macOS 14 or later)&lt;/p&gt;</content>
+      </entry>
+      <entry>
+        <id>tag:github.com,2008:Repository/1/1.0</id>
+        <content type="html">&lt;p&gt;First&lt;/p&gt;</content>
+      </entry>
+    </feed>
+    """
+
+    @Test func findsTheNewestReleaseWithoutTheAPI() throws {
+        let beta = try #require(ReleaseInfo.newest(inAtomFeed: Data(feed.utf8), repo: "o/r", for: .arm, includePrereleases: true))
+        #expect(beta.version == "1.1b")
+        #expect(beta.zipURL.absoluteString == "https://github.com/o/r/releases/download/1.1b/Mac2MQTT-HA-ARM.zip")
+        #expect(ReleaseNotes.summary(beta.notes) == "New\n\n• Settings & more")
+        let final = ReleaseInfo.newest(inAtomFeed: Data(feed.utf8), repo: "o/r", for: .intel, includePrereleases: false)
+        #expect(final?.version == "1.0")
+    }
+}

@@ -162,3 +162,5 @@
 "GitHub responded with status %lld." = "GitHub antwortet mit Status %lld.";
 "Open Log" = "Log öffnen";
 "The lightweight service that brings your Mac into Home Assistant" = "Der schlanke Dienst, der deinen Mac in Home Assistant bringt";
+"GitHub allows only a limited number of update checks per hour from your network. Please try again later." = "GitHub erlaubt aus deinem Netzwerk nur eine begrenzte Zahl von Update-Prüfungen pro Stunde. Bitte versuche es später noch einmal.";
+"GitHub allows only a limited number of update checks per hour from your network. Please try again after %@." = "GitHub erlaubt aus deinem Netzwerk nur eine begrenzte Zahl von Update-Prüfungen pro Stunde. Bitte versuche es nach %@ Uhr noch einmal.";

@@ -4,12 +4,17 @@ import Mac2MQTTCore
 
 enum UpdateError: LocalizedError {
     case badResponse(Int)
+    case rateLimited(Date?)
     case invalidBundle(String)
     case installFailed(String)
 
     var errorDescription: String? {
         switch self {
         case .badResponse(let code): return String(localized: "GitHub responded with status \(code).")
+        case .rateLimited(let reset):
+            guard let reset, reset > Date() else { return String(localized: "GitHub allows only a limited number of update checks per hour from your network. Please try again later.") }
+            let time = reset.formatted(date: .omitted, time: .shortened)
+            return String(localized: "GitHub allows only a limited number of update checks per hour from your network. Please try again after \(time).")
         case .invalidBundle(let why): return String(localized: "The downloaded app is invalid: \(why)")
         case .installFailed(let why): return String(localized: "Installation failed: \(why)")
         }
@@ -36,12 +41,54 @@ enum Updater {
         var request = URLRequest(url: URL(string: "https://api.github.com/repos/\(repo)/releases?per_page=30")!)
         request.setValue("application/vnd.github+json", forHTTPHeaderField: "Accept")
         request.setValue("Mac2MQTT-HA-Updater", forHTTPHeaderField: "User-Agent")
+        request.cachePolicy = .reloadIgnoringLocalCacheData
         request.timeoutInterval = 20
-        let (data, response) = try await URLSession.shared.data(for: request)
-        let status = (response as? HTTPURLResponse)?.statusCode ?? 0
-        guard status == 200 else { throw UpdateError.badResponse(status) }
+        // Ohne Anmeldung erlaubt GitHub 60 Anfragen pro Stunde und Netzwerk. Eine Antwort „nicht
+        // geändert“ (304) zählt nicht mit; dafür merkt sich die App die letzte Liste und ihr ETag.
+        let cache = cacheDirectory()
+        let cachedData = try? Data(contentsOf: cache.appendingPathComponent("releases.json"))
+        if cachedData != nil, let etag = try? String(contentsOf: cache.appendingPathComponent("releases.etag"), encoding: .utf8) {
+            request.setValue(etag, forHTTPHeaderField: "If-None-Match")
+        }
+        let (body, response) = try await URLSession.shared.data(for: request)
+        let http = response as? HTTPURLResponse
+        let data: Data
+        switch http?.statusCode ?? 0 {
+        case 200:
+            data = body
+            try? FileManager.default.createDirectory(at: cache, withIntermediateDirectories: true)
+            try? body.write(to: cache.appendingPathComponent("releases.json"))
+            if let etag = http?.value(forHTTPHeaderField: "ETag") {
+                try? etag.write(to: cache.appendingPathComponent("releases.etag"), atomically: true, encoding: .utf8)
+            }
+        case 304 where cachedData != nil:
+            data = cachedData!
+        case 403, 429:
+            // Limit erreicht, etwa weil viele Geräte im Netz (oder hinter iCloud Privat-Relay) dieselbe
+            // Adresse teilen: Der Atom-Feed derselben Releases hat kein solches Limit.
+            if let feed = try? await fetchFeed() { return feed }
+            let reset = http?.value(forHTTPHeaderField: "x-ratelimit-reset").flatMap(TimeInterval.init).map(Date.init(timeIntervalSince1970:))
+            throw UpdateError.rateLimited(reset)
+        case let status:
+            throw UpdateError.badResponse(status)
+        }
         return try ReleaseInfo.newest(inReleases: data, for: .current,
                                       includePrereleases: AppVersion(currentVersion)?.isPrerelease ?? false)
+    }
+
+    private static func fetchFeed() async throws -> ReleaseInfo? {
+        var request = URLRequest(url: URL(string: "https://github.com/\(repo)/releases.atom")!)
+        request.setValue("Mac2MQTT-HA-Updater", forHTTPHeaderField: "User-Agent")
+        request.timeoutInterval = 20
+        let (data, response) = try await URLSession.shared.data(for: request)
+        guard (response as? HTTPURLResponse)?.statusCode == 200 else { throw UpdateError.badResponse(0) }
+        return ReleaseInfo.newest(inAtomFeed: data, repo: repo, for: .current,
+                                  includePrereleases: AppVersion(currentVersion)?.isPrerelease ?? false)
+    }
+
+    private static func cacheDirectory() -> URL {
+        FileManager.default.urls(for: .cachesDirectory, in: .userDomainMask)[0]
+            .appendingPathComponent(Bundle.main.bundleIdentifier ?? "Mac2MQTT-HA")
     }
 
     /// Lädt, prüft und installiert die Version. Beendet bei Erfolg diese App (das Skript startet die neue).

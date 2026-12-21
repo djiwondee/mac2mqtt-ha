@@ -9,6 +9,9 @@ A final release such as 1.1 also collects the sections of its betas (1.1b, 1.1b2
 **Changed**
 - The connection to the broker uses a newer version of the MQTT library, with fixes for reconnecting.
 
+**Fixed**
+- The update check no longer fails with "GitHub responded with status 403". GitHub allows only 60 checks per hour from one network address, which several Macs or iCloud Private Relay can use up. The app then reads GitHub's release feed instead, which has no such limit.
+
 **Please note**
 - After an update, macOS may ask again for some permissions, such as *Local network* or *Camera*. The app is not signed with an Apple developer certificate, so macOS treats each version as a new program. See *Updates* in the README.
 
