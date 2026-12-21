@@ -161,3 +161,4 @@
 "Keychain: “%@” failed (code %d)." = "Schlüsselbund: %@ fehlgeschlagen (Code %d).";
 "GitHub responded with status %lld." = "GitHub antwortet mit Status %lld.";
 "Open Log" = "Log öffnen";
+"The lightweight service that brings your Mac into Home Assistant" = "Der schlanke Dienst, der deinen Mac in Home Assistant bringt";

@@ -637,6 +637,8 @@ struct AboutPane: View {
         VStack(spacing: 10) {
             Image(nsImage: NSApp.applicationIconImage).resizable().frame(width: 96, height: 96)
             Text("Mac2MQTT for Home Assistant").font(.title.weight(.semibold))
+            Text("The lightweight service that brings your Mac into Home Assistant")
+                .multilineTextAlignment(.center)
             Text("Version \(appVersion)").foregroundStyle(.secondary)
             Group {
                 if let update = model.availableUpdate {
