@@ -55,6 +55,8 @@ swift build
 ./build-app.sh      # both apps: dist/AppleSilicon, dist/Intel and the zips
 ```
 
+Local `build-app.sh` runs build **Mac2MQTT-HA-Beta** (flag `MAC2MQTT_BETA`): its own bundle ID, service, settings, log, keychain entry, MQTT topics (`-beta`) and Home Assistant device ("<name> Beta"), so it installs next to a release. It does not update itself. In GitHub Actions (or with `./build-app.sh --release`) the script builds the release identity.
+
 **Careful:** every `mac2mqtt-ui` build you start copies its service into the real installation and restarts it. For end-to-end tests, change `AppIdentity.current` in a copy without `.build`, and check with `strings` that the binaries carry the test name before you start them.
 
 ## Rules

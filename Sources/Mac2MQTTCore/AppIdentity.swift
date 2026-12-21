@@ -16,8 +16,21 @@ public struct AppIdentity: Equatable, Sendable {
         self.logName = logName
     }
 
-    public static let current = AppIdentity(name: "Mac2MQTT-HA", bundleID: "io.github.djiwondee.mac2mqtt-ha",
+    public static let release = AppIdentity(name: "Mac2MQTT-HA", bundleID: "io.github.djiwondee.mac2mqtt-ha",
                                             serviceLabel: "io.github.djiwondee.mac2mqtt-ha.daemon", logName: "mac2mqtt-ha.log")
+    /// Local builds (build-app.sh outside GitHub Actions): installs next to a release with its own settings,
+    /// service, log, keychain entry, MQTT topics and Home Assistant device.
+    public static let beta = AppIdentity(name: "Mac2MQTT-HA-Beta", bundleID: "io.github.djiwondee.mac2mqtt-ha-beta",
+                                         serviceLabel: "io.github.djiwondee.mac2mqtt-ha-beta.daemon", logName: "mac2mqtt-ha-beta.log")
+#if MAC2MQTT_BETA
+    public static let current = beta
+#else
+    public static let current = release
+#endif
+
+    public var isBeta: Bool { self == .beta }
+    /// Added to the MQTT topics and to the device ID, so that a beta never answers the release's commands.
+    public var instanceSuffix: String { isBeta ? "-beta" : "" }
     /// Name bis 0.14, zugleich der des Originals.
     public static let previous = AppIdentity(name: "Mac2MQTT", bundleID: "com.example.mac2mqtt-ui",
                                              serviceLabel: "com.example.mac2mqttd", logName: "mac2mqttd.log")

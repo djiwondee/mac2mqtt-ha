@@ -202,3 +202,5 @@
 "Show" = "Einblenden";
 "Not allowed yet" = "Noch nicht erlaubt";
 "The service checks its permissions itself. No mark means it has not needed that permission yet, or macOS gives no answer." = "Der Dienst prüft seine Berechtigungen selbst. Ohne Zeichen hat er die Berechtigung noch nicht gebraucht, oder macOS gibt keine Auskunft.";
+"Version %@, local beta build" = "Version %@, lokaler Beta-Build";
+"Local beta build: it runs next to the release, with its own settings and its own device in Home Assistant. It does not update itself." = "Lokaler Beta-Build: Er läuft neben der veröffentlichten Version, mit eigenen Einstellungen und einem eigenen Gerät in Home Assistant. Er aktualisiert sich nicht selbst.";

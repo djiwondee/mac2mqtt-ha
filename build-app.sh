@@ -1,8 +1,19 @@
 #!/usr/bin/env zsh
 set -euo pipefail
 
-NAME="Mac2MQTT-HA"
-BUNDLE_ID="io.github.djiwondee.mac2mqtt-ha"
+# Local builds are betas that install next to a release (own name, settings, service and
+# Home Assistant device). GitHub Actions, or --release, builds the release identity.
+if [[ "${GITHUB_ACTIONS:-}" == "true" || "${1:-}" == "--release" ]]; then
+  NAME="Mac2MQTT-HA"
+  BUNDLE_ID="io.github.djiwondee.mac2mqtt-ha"
+  SWIFT_FLAGS=()
+  ASSET_SUFFIX=""
+else
+  NAME="Mac2MQTT-HA-Beta"
+  BUNDLE_ID="io.github.djiwondee.mac2mqtt-ha-beta"
+  SWIFT_FLAGS=(-Xswiftc -DMAC2MQTT_BETA)
+  ASSET_SUFFIX="-Beta"
+fi
 VERSION="$(tr -d '[:space:]' < ./VERSION)"   # App und Dienst bekommen sie über Plugins/VersionPlugin
 
 # App und Dienst legen ihre Dateien unter dem Namen aus AppIdentity.swift ab; er muss zum Bundle passen.
@@ -14,17 +25,17 @@ ICONSET_DIR="./dist/${NAME}.iconset"
 ICON_PNG="./dist/icon-1024.png"
 ICON_RENDERER="${TMPDIR:-/tmp}/mac2mqtt-ha-render-icon"
 ICNS="./dist/AppIcon.icns"
-BUILD_DIR="${MAC2MQTT_BUILD_DIR:-/tmp/mac2mqtt-ha-build}"
+BUILD_DIR="${MAC2MQTT_BUILD_DIR:-/tmp/mac2mqtt-ha-build}${ASSET_SUFFIX:l}"
 
 # Je Prozessor eine eigene App; beide lassen sich auf jedem Mac bauen.
 typeset -A OUTPUT_DIRS=(x86_64 "./dist/Intel" arm64 "./dist/AppleSilicon")
 
-typeset -A ASSETS=(x86_64 "${NAME}-Intel_x64.zip" arm64 "${NAME}-ARM.zip")
+typeset -A ASSETS=(x86_64 "${NAME}-Intel_x64.zip" arm64 "${NAME}-ARM.zip")   # the beta's names never match a release asset
 
 # Erst alles bauen: schlägt ein Build fehl, bleibt das bisherige dist erhalten.
 for ARCH in x86_64 arm64; do
   echo "Building release binaries (${ARCH})..."
-  swift build -c release --arch "${ARCH}" --scratch-path "${BUILD_DIR}"
+  swift build -c release --arch "${ARCH}" --scratch-path "${BUILD_DIR}" "${SWIFT_FLAGS[@]}"
 done
 
 rm -rf "./dist"
@@ -41,7 +52,7 @@ iconutil -c icns "${ICONSET_DIR}" -o "${ICNS}"
 # Schleifenkörper nicht eingerückt: das Heredoc-Ende (EOF) muss am Zeilenanfang stehen.
 for ARCH in x86_64 arm64; do
 APP_DIR="${OUTPUT_DIRS[$ARCH]}/${APP_NAME}"
-BIN_DIR="$(swift build -c release --arch "${ARCH}" --scratch-path "${BUILD_DIR}" --show-bin-path)"
+BIN_DIR="$(swift build -c release --arch "${ARCH}" --scratch-path "${BUILD_DIR}" "${SWIFT_FLAGS[@]}" --show-bin-path)"
 
 echo "Creating app bundle (${ARCH})..."
 mkdir -p "${APP_DIR}/Contents/MacOS" "${APP_DIR}/Contents/Resources"

@@ -107,7 +107,7 @@ public struct AppConfig: Codable, Equatable, Sendable {
         self.camera = camera
     }
 
-    public var baseTopic: String { "\(topics.base)/\(computerName)" }
+    public var baseTopic: String { "\(topics.base)/\(computerName)\(AppIdentity.current.instanceSuffix)" }
 
     /// Eine Zeile für das Protokoll beim Start des Dienstes, damit sich Änderungen nachvollziehen
     /// lassen. Ohne Passwort; nur ob eines vorhanden ist.

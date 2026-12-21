@@ -664,7 +664,7 @@ func deviceID(fallback: String) -> String {
     defer { if service != 0 { IOObjectRelease(service) } }
     let uuid = service == 0 ? nil : IORegistryEntryCreateCFProperty(service, kIOPlatformUUIDKey as CFString,
                                                                     kCFAllocatorDefault, 0)?.takeRetainedValue() as? String
-    return SHA256.hash(data: Data((uuid ?? fallback).utf8)).prefix(6).map { String(format: "%02x", $0) }.joined()
+    return SHA256.hash(data: Data(((uuid ?? fallback) + AppIdentity.current.instanceSuffix).utf8)).prefix(6).map { String(format: "%02x", $0) }.joined()
 }
 
 func hardwareModel() -> String {
@@ -1006,7 +1006,7 @@ final class Daemon: NSObject, CocoaMQTTDelegate, @unchecked Sendable {
         guard config.discoveryEnabled else { return }
         let version = ProcessInfo.processInfo.operatingSystemVersion
         let discovery = Discovery(
-            device: .init(id: deviceIdentifier, name: config.computerName, model: hardwareModel(),
+            device: .init(id: deviceIdentifier, name: config.computerName + (AppIdentity.current.isBeta ? " Beta" : ""), model: hardwareModel(),
                           osVersion: "\(version.majorVersion).\(version.minorVersion)" + (version.patchVersion > 0 ? ".\(version.patchVersion)" : ""),
                           suggestedArea: config.homeAssistant?.suggestedArea, mac: networkIdentity?.mac),
             baseTopic: baseTopic, prefix: config.discoveryPrefix, version: appVersion,
