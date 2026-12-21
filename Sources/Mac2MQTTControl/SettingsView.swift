@@ -48,7 +48,7 @@ final class SettingsModel {
         Discovery(device: .init(id: "settings", name: config.computerName, model: macModel(), osVersion: "", suggestedArea: nil),
                   baseTopic: config.baseTopic, prefix: config.discoveryPrefix, version: appVersion,
                   hasBattery: hasBattery, apps: config.allowedApps, screenSavers: screenSavers,
-                  hasCamera: config.snapshotsEnabled, language: config.language)
+                  hasCamera: config.snapshotsEnabled, hasCameraStream: config.streamEnabled, language: config.language)
     }
 
     func refreshNotificationPermission() async {
@@ -121,7 +121,7 @@ final class SettingsModel {
     }
 }
 
-private func with<T>(_ value: T, _ change: (inout T) -> Void) -> T {
+func with<T>(_ value: T, _ change: (inout T) -> Void) -> T {
     var copy = value
     change(&copy)
     return copy
@@ -153,7 +153,7 @@ func macModel() -> String {
 }
 
 enum SettingsPane: String, CaseIterable, Identifiable, Hashable {
-    case overview, connection, homeAssistant, security, about
+    case overview, connection, homeAssistant, camera, security, about
     var id: Self { self }
 
     var title: LocalizedStringKey {
@@ -161,6 +161,7 @@ enum SettingsPane: String, CaseIterable, Identifiable, Hashable {
         case .overview: "Overview"
         case .connection: "Connection"
         case .homeAssistant: "Home Assistant"
+        case .camera: "Camera"
         case .security: "Security"
         case .about: "About"
         }
@@ -171,6 +172,7 @@ enum SettingsPane: String, CaseIterable, Identifiable, Hashable {
         case .overview: "square.grid.2x2.fill"
         case .connection: "network"
         case .homeAssistant: "house.fill"
+        case .camera: "camera.fill"
         case .security: "lock.shield.fill"
         case .about: "info.circle.fill"
         }
@@ -181,6 +183,7 @@ enum SettingsPane: String, CaseIterable, Identifiable, Hashable {
         case .overview: .blue
         case .connection: .indigo
         case .homeAssistant: .cyan
+        case .camera: .teal
         case .security: .orange
         case .about: .gray
         }
@@ -225,6 +228,7 @@ struct SettingsView: View {
                 case .overview: OverviewPane(model: model)
                 case .connection: ConnectionPane(model: model)
                 case .homeAssistant: HomeAssistantPane(model: model)
+                case .camera: CameraPane(model: model)
                 case .security: SecurityPane(model: model)
                 case .about: AboutPane(model: model)
                 }
@@ -338,7 +342,7 @@ private struct EntityGroup: Identifiable {
               keys: ["sleep", "shutdown", "battery", "plugged_in", "charging"]),
         .init(title: "Notifications and apps", symbol: "bell.badge.fill", color: .red,
               keys: ["notification", "notification_text", "app"]),
-        .init(title: "Camera", symbol: "camera.fill", color: .teal, keys: ["snapshot", "take_snapshot"]),
+        .init(title: "Camera", symbol: "camera.fill", color: .teal, keys: ["snapshot", "take_snapshot", "camera_stream", "camera_stream_clients", "camera_stream_url"]),
         .init(title: "Network", symbol: "network", color: .indigo, keys: ["mac_address", "ip_address"])
     ]
 }
@@ -559,13 +563,6 @@ struct SecurityPane: View {
                 Footnote("Only these apps can be started from Home Assistant, in this order in the selection.")
             }
             Section {
-                Toggle("Allow camera snapshots from Home Assistant", isOn: $model.snapshots)
-            } header: {
-                Text("Camera")
-            } footer: {
-                Footnote("Anyone who can write to your broker can then take a picture, and anyone who can read it can see it. Use a broker password, and TLS if you do not trust the network.")
-            }
-            Section {
                 PermissionRow(title: "Notifications", reason: "Shows notifications and asks once.",
                               allowed: model.notificationsAllowed,
                               url: "x-apple.systempreferences:com.apple.Notifications-Settings.extension")
@@ -573,8 +570,8 @@ struct SecurityPane: View {
                               url: "x-apple.systempreferences:com.apple.preference.security?Privacy_LocalNetwork")
                 PermissionRow(title: "Automation", reason: "Shutting down, and resuming some players after Say.",
                               url: "x-apple.systempreferences:com.apple.preference.security?Privacy_Automation")
-                if model.snapshots {
-                    PermissionRow(title: "Camera", reason: "macOS asks at the first snapshot.",
+                if model.snapshots || model.config.streamEnabled {
+                    PermissionRow(title: "Camera", reason: "macOS asks when the camera is used for the first time.",
                                   url: "x-apple.systempreferences:com.apple.preference.security?Privacy_Camera")
                 }
                 PermissionRow(title: "Accessibility", reason: "Only if locking the screen has to fall back to the keyboard shortcut.",
@@ -650,6 +647,7 @@ struct AboutPane: View {
             .padding(.top, 6)
             Link("Instructions and troubleshooting", destination: URL(string: "https://github.com/djiwondee/mac2mqtt-ha#readme")!)
                 .padding(.top, 2)
+            Link("Report a problem or suggest an idea", destination: URL(string: "https://github.com/djiwondee/mac2mqtt-ha/issues/new/choose")!)
             Link("License and credits", destination: URL(string: "https://github.com/djiwondee/mac2mqtt-ha#license-and-credits")!)
             Spacer()
             Toggle("Show in menu bar", isOn: $model.showInMenuBar)
