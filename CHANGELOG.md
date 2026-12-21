@@ -4,6 +4,15 @@ Each section becomes the release notes of its version on GitHub. Write for peopl
 
 A final release such as 1.1 also collects the sections of its betas (1.1b, 1.1b2, ...), so its release notes list everything since the last final release. Its own section only needs what changed after the last beta, and can be left out if nothing did.
 
+## 2.1b2
+
+**New**
+- *Include beta versions* under *About* decides whether update checks offer betas. Until you change it, betas are offered only while a beta is installed, as before.
+
+**Changed**
+- The update dialog shows the release notes formatted, with headings, lists and links, and in full instead of shortened.
+- The README explains how to open the downloaded app the first time, since macOS blocks apps that are not notarized.
+
 ## 2.1b
 
 **New**
@@ -13,14 +22,12 @@ A final release such as 1.1 also collects the sections of its betas (1.1b, 1.1b2
 - *Camera* has its own section in the settings.
 - *Security* in the settings shows which macOS permissions the service has.
 - *About* in the settings links to the issue tracker.
-- *Include beta versions* under *About* decides whether update checks offer betas. Until you change it, betas are offered only while a beta is installed, as before.
 
 **Fixed**
 - After Wake-on-LAN the Mac stayed dark: a magic packet wakes it only in the background, and the service connected only after a full wake. It now connects during such a wake, so that Home Assistant can turn on the display. Timed maintenance wakes and the short wakes a MacBook makes for Wi-Fi traffic are left alone, so a sleeping Mac does not show up as online.
 
 **Changed**
 - Update notifications and dialogs call the app by its full name, *Mac2MQTT for Home Assistant*.
-- The update dialog shows the release notes formatted, with headings, lists and links, and in full instead of shortened.
 - The *Wake a Mac* blueprint also uses *Wake over the network*, sends the magic packets again every 15 seconds until the Mac is online, starts over when you run it again, and tells you with a notification in Home Assistant if the Mac did not wake. After waking it can turn the display on, turn it off (for example for camera snapshots) or leave it; each run can choose with `display`. Import the blueprint again to get this, and set the new entities in your script.
 
 ## 1.1

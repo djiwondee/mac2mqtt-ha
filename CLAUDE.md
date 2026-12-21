@@ -92,7 +92,7 @@ swift build
 
 ## Open items (as of 2026-12-21, evening)
 
-- **2.1b** (decided by the user) is on `main` since 2026-12-21; the release draft waits for the user to publish it. It holds the readable name in the update dialogs, the camera stream, the Camera settings pane, the service's permission status, the issue tracker link in About, waking over the network and the reworked wake blueprint.
+- **2.1b2** (decided by the user) is on `main` since 2026-12-21; it adds the beta switch under About and formatted release notes in the update dialog. The release drafts wait for the user to publish them. 2.1b It holds the readable name in the update dialogs, the camera stream, the Camera settings pane, the service's permission status, the issue tracker link in About, waking over the network and the reworked wake blueprint.
 - **Camera stream** (decided by the user): helper process `mac2mqttd --stream` with its own RTSP server (Network.framework, TCP interleaved only, Digest auth, at most 2 clients), H.264 from VideoToolbox, AVFoundation capture only while a client plays, stopped 10 s after the last one. Two steps: `camera.stream.enabled` in the settings and the `camera_stream` switch in HA, which is always off after restart and wake. Separate stream password in the keychain (account `camera-stream`), optional allowed clients, no sound. HA adds the video once by hand through Generic Camera (digest, TCP). Tested live on the Intel iMac and in HA by the user; ARM not measured yet. Ideas for later: RTSPS.
 - **Issue tracker:** enabled on GitHub with issue forms (`.github/ISSUE_TEMPLATE`), area and platform labels, and private vulnerability reporting.
 - **Siri:** postponed.
