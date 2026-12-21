@@ -2,13 +2,25 @@
 
 Each section becomes the release notes of its version on GitHub. Write for people who use the app, not for developers: what is new, what changed, and what they have to do.
 
+A final release such as 1.1 also collects the sections of its betas (1.1b, 1.1b2, ...), so its release notes list everything since the last final release. Its own section only needs what changed after the last beta, and can be left out if nothing did.
+
+## 1.1
+
+**Changed**
+- The connection to the broker uses a newer version of the MQTT library, with fixes for reconnecting.
+
+**Please note**
+- After an update, macOS may ask again for some permissions, such as *Local network* or *Camera*. The app is not signed with an Apple developer certificate, so macOS treats each version as a new program. See *Updates* in the README.
+
 ## 1.1b
 
 **New**
 - **Settings in the style of System Settings.** A sidebar leads to Overview, Connection, Home Assistant, Security and About. Connection, Home Assistant and security settings are now kept apart.
-- **Overview.** It shows this Mac and every entity it creates in Home Assistant, grouped like a dashboard: status, sound, display, media, power, notifications, camera and network. It changes as you edit, before you save.
+- **Overview.** It shows this Mac and every entity it creates in Home Assistant, grouped like a dashboard: status, sound, display, media, power, notifications, camera and network. It changes as you edit.
 - **Permissions at a glance.** The Security section lists the macOS permissions the app may need, with a button to each in System Settings.
 - **Hide the menu bar symbol** if you like. The service keeps running; open the app from Applications to reach the settings.
+- **First start.** The settings open by themselves, starting with the connection to the broker.
+- **Open Log** appears next to the status when the connection fails.
 
 **Changed**
 - Changes in the settings apply right away, as in System Settings. There is no Save or Cancel button any more.

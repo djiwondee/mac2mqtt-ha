@@ -1,6 +1,6 @@
 # Builds both apps after every push to main and keeps a release draft for the version in VERSION
-# up to date: assets, release notes from CHANGELOG.md, and pre-release if the version has a letter
-# (1.0b2). It never publishes. Once the release is published by hand, pushes with the same VERSION
+# up to date: assets, release notes from CHANGELOG.md (for a final release including its betas),
+# and pre-release if the version has a letter (1.0b2). It never publishes. Once the release is published by hand, pushes with the same VERSION
 # leave it alone; the next draft starts when VERSION changes.
 name: Release draft
 
@@ -39,8 +39,8 @@ jobs:
         env:
           VERSION: ${{ steps.version.outputs.version }}
         run: |
-          awk -v v="$VERSION" '$0 == "## " v { on = 1; next } /^## / { on = 0 } on' CHANGELOG.md > notes.md
-          if ! grep -q '[^[:space:]]' notes.md; then
+          # A final release (1.1) also collects its betas (1.1b, 1.1b2, ...), see the script.
+          if ! python3 .github/scripts/release-notes.py "$VERSION" CHANGELOG.md > notes.md; then
             echo "::warning::CHANGELOG.md has no section '## $VERSION'"
             echo "**Release notes for $VERSION are still missing.** Add a section \`## $VERSION\` to CHANGELOG.md." > notes.md
           fi
