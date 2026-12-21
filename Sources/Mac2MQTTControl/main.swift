@@ -400,8 +400,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate, UNUser
         let (status, health) = statusText()
         let model = SettingsModel(config: cfg, status: status, health: health,
                                   onSave: { [weak self] in self?.save($0) },
-                                  onCheckForUpdates: { [weak self] in self?.checkForUpdates(interactive: true) },
-                                  onOpenLog: { [weak self] in self?.openLog() })
+                                  onCheckForUpdates: { [weak self] in self?.checkForUpdates(interactive: true) })
         let window = NSWindow(contentRect: NSRect(x: 0, y: 0, width: 820, height: 600),
                               styleMask: [.titled, .closable, .miniaturizable, .resizable, .fullSizeContentView],
                               backing: .buffered, defer: false)

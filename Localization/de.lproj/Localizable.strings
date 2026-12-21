@@ -145,8 +145,5 @@
 "Allowed" = "Erlaubt";
 "Not allowed" = "Nicht erlaubt";
 "Open" = "Öffnen";
-"Updates" = "Updates";
-"Open Log" = "Log öffnen";
 "Instructions and troubleshooting" = "Anleitung und Fehlersuche";
-"Releases" = "Releases";
 "Based on mac2mqtt by dr-apple. MIT license." = "Basiert auf mac2mqtt von dr-apple. MIT-Lizenz.";

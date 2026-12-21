@@ -83,7 +83,7 @@ The **Settings** window covers everything most people need. It looks and works l
 - **Connection**: the broker, sign-in, TLS and the topic base. The password goes to the keychain.
 - **Home Assistant**: whether the Mac is announced, its name, the area and the language of the entity names.
 - **Security**: the apps that may be started, camera snapshots, and the macOS permissions with a button to each in System Settings.
-- **About**: version, update check, log and links.
+- **About**: version and update check.
 
 Saving restarts a running service.
 

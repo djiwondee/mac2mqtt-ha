@@ -14,20 +14,18 @@ final class SettingsModel {
     var health: ServiceHealth
     let onSave: (AppConfig) -> Void
     let onCheckForUpdates: () -> Void
-    let onOpenLog: () -> Void
     /// Hardware dieses Macs: ändert sich nicht, solange das Fenster offen ist.
     let hasBattery = batteryIsPresent()
     let screenSavers = installedScreenSavers().map(\.name)
     var notificationsAllowed: Bool?
 
     init(config: AppConfig, status: String, health: ServiceHealth, onSave: @escaping (AppConfig) -> Void,
-         onCheckForUpdates: @escaping () -> Void, onOpenLog: @escaping () -> Void) {
+         onCheckForUpdates: @escaping () -> Void) {
         self.config = config
         self.status = status
         self.health = health
         self.onSave = onSave
         self.onCheckForUpdates = onCheckForUpdates
-        self.onOpenLog = onOpenLog
     }
 
     /// Dieselbe Beschreibung, die der Dienst an Home Assistant schickt, aus den Eingaben im Fenster.
@@ -565,36 +563,18 @@ struct AboutPane: View {
     let model: SettingsModel
 
     var body: some View {
-        Form {
-            Section {
-                HStack(spacing: 16) {
-                    Image(nsImage: NSApp.applicationIconImage).resizable().frame(width: 72, height: 72)
-                    VStack(alignment: .leading, spacing: 4) {
-                        Text(verbatim: AppIdentity.current.name).font(.title2.weight(.semibold))
-                        Text("Version \(appVersion)").foregroundStyle(.secondary)
-                    }
-                }
-                .padding(.vertical, 4)
-            }
-            Section {
-                LabeledContent("Updates") {
-                    Button("Check for Updates …", action: model.onCheckForUpdates)
-                }
-                LabeledContent("Log") {
-                    Button("Open Log", action: model.onOpenLog)
-                }
-            }
-            Section {
-                Link(destination: URL(string: "https://github.com/djiwondee/mac2mqtt-ha#readme")!) {
-                    Label("Instructions and troubleshooting", systemImage: "book")
-                }
-                Link(destination: URL(string: "https://github.com/djiwondee/mac2mqtt-ha/releases")!) {
-                    Label("Releases", systemImage: "shippingbox")
-                }
-            } footer: {
-                Footnote("Based on mac2mqtt by dr-apple. MIT license.")
-            }
+        VStack(spacing: 10) {
+            Image(nsImage: NSApp.applicationIconImage).resizable().frame(width: 96, height: 96)
+            Text(verbatim: AppIdentity.current.name).font(.title.weight(.semibold))
+            Text("Version \(appVersion)").foregroundStyle(.secondary)
+            Button("Check for Updates …", action: model.onCheckForUpdates).padding(.top, 6)
+            Link("Instructions and troubleshooting", destination: URL(string: "https://github.com/djiwondee/mac2mqtt-ha#readme")!)
+                .padding(.top, 2)
+            Spacer()
+            Text("Based on mac2mqtt by dr-apple. MIT license.").font(.footnote).foregroundStyle(.secondary)
         }
-        .formStyle(.grouped)
+        .padding(.top, 60)
+        .padding(.bottom, 20)
+        .frame(maxWidth: .infinity)
     }
 }
