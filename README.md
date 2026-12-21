@@ -285,7 +285,7 @@ If only the display is off, the Mac is still connected and *Display wake* alone 
 
 Limits:
 
-- Whether a MacBook can be woken on battery is decided by *Wake for network access* in *System Settings → Battery → Options*: *Only on Power Adapter*, *Always* or *Never*. Mac2MQTT-HA adds no limit of its own. If the Mac turns Wi-Fi off in sleep, nothing can wake it over the network. Tested so far only on the power adapter.
+- Whether a MacBook can be woken on battery is decided by *Wake for network access* in *System Settings → Battery → Options*: *Only on Power Adapter*, *Always* or *Never*. Mac2MQTT-HA adds no limit of its own. In tests with *Always* on a MacBook with Apple silicon, the packet woke the Mac on battery only for a few seconds in the background, without the service getting to run, so waking on battery mostly fails. On the power adapter it works.
 - After a long sleep a Mac can go into standby and drop the network completely. Then nothing wakes it over the network. When that happens depends on the model.
 - The private Wi-Fi address macOS uses per network is no problem. The service reports the address the Mac actually uses in that network.
 - *Power Nap* does not help: during its wake-ups macOS runs only its own services.
