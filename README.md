@@ -255,7 +255,7 @@ A sleeping Mac is not connected to the broker, so no MQTT command can wake it. H
 
 On the Mac, turn on *Wake for network access* under *System Settings → Energy* (on a MacBook: *Battery → Options*). Ethernet is the reliable way. Over Wi-Fi the packet usually only arrives if a Bonjour sleep proxy is on the network, such as an Apple TV or a HomePod. On a MacBook the setting also decides whether this works on battery.
 
-A magic packet may wake the Mac only in the background: it comes online, but the display stays off and it can go back to sleep. Pressing *Display wake* after that wakes it fully.
+A magic packet wakes the Mac only in the background: the display stays off, and without anything else to do the Mac goes back to sleep after a short while. The service notices such a wake, connects and reports the Mac as online, so that *Display wake* can wake it fully. Timed wakes that macOS does for maintenance every few hours are left alone, so the Mac does not show up in Home Assistant each time.
 
 The blueprint `blueprints/script/wake_mac.yaml` does both. Add the *Wake on LAN* integration under *Settings → Devices & services*, then import the blueprint from this address:
 

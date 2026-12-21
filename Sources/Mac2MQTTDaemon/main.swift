@@ -453,6 +453,17 @@ func displaySleep() throws {
     _ = try runProcess("/usr/bin/pmset", ["displaysleepnow"])
 }
 
+/// "Wake Reason" and "Wake Type" of the last wake, from the power management root.
+func currentWakeReason() -> (reason: String?, type: String?) {
+    let root = IOServiceGetMatchingService(kIOMainPortDefault, IOServiceMatching("IOPMrootDomain"))
+    guard root != 0 else { return (nil, nil) }
+    defer { IOObjectRelease(root) }
+    func property(_ key: String) -> String? {
+        IORegistryEntryCreateCFProperty(root, key as CFString, kCFAllocatorDefault, 0)?.takeRetainedValue() as? String
+    }
+    return (property("Wake Reason"), property("Wake Type"))
+}
+
 func displayWake() throws {
     _ = try runProcess("/usr/bin/caffeinate", ["-u", "-t", "2"])
 }
@@ -876,7 +887,9 @@ final class Daemon: NSObject, CocoaMQTTDelegate, @unchecked Sendable {
                 guard let self else { return }
                 IOAllowPowerChange(self.powerPort, argument)
             }
-        case 0xe000_0300:   // kIOMessageSystemHasPoweredOn
+        case 0xe000_0320:   // kIOMessageSystemWillPowerOn: also at a background wake; the network needs a moment
+            DispatchQueue.main.asyncAfter(deadline: .now() + 5) { [weak self] in self?.checkBackgroundWake() }
+        case 0xe000_0300:   // kIOMessageSystemHasPoweredOn: only when the wake is complete
             guard asleep else { return }
             logMessage("Woke up")
             asleep = false
@@ -973,7 +986,23 @@ final class Daemon: NSObject, CocoaMQTTDelegate, @unchecked Sendable {
 
     /// Beim Wechsel zwischen LAN und WLAN bleibt die alte Verbindung an der alten Adresse hängen,
     /// ohne dass ein Fehler gemeldet wird. Deshalb wird nach jeder Änderung neu verbunden.
+    /// A magic packet wakes the Mac only in the background. Connect then, so that Home Assistant
+    /// sees it online and can turn the display on ("Display wake" declares user activity, which
+    /// completes the wake). Timed maintenance wakes are left alone.
+    private func checkBackgroundWake() {
+        guard asleep, pathMonitor.currentPath.status == .satisfied else { return }
+        let wake = currentWakeReason()
+        guard WakeReason.cameFromOutside(reason: wake.reason, type: wake.type) else { return }
+        logMessage("Woke up in the background (\([wake.reason, wake.type].compactMap { $0 }.joined(separator: ", ")))")
+        asleep = false
+        reconnectDelay = 1
+        connect()
+    }
+
     private func networkPathUpdated(_ path: NWPath) {
+        if asleep, path.status == .satisfied {
+            DispatchQueue.main.asyncAfter(deadline: .now() + 1) { [weak self] in self?.checkBackgroundWake() }
+        }
         // Ein Wechsel löst mehrere Meldungen aus: kurz warten, bis Ruhe ist.
         let check = DispatchWorkItem { [weak self] in
             guard let self else { return }

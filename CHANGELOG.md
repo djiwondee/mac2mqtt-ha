@@ -13,6 +13,9 @@ A final release such as 1.1 also collects the sections of its betas (1.1b, 1.1b2
 - *Security* in the settings shows which macOS permissions the service has.
 - *About* in the settings links to the issue tracker.
 
+**Fixed**
+- After Wake-on-LAN the Mac stayed dark: a magic packet wakes it only in the background, and the service connected only after a full wake. It now connects during such a wake, so that Home Assistant can turn on the display. Timed maintenance wakes are left alone.
+
 **Changed**
 - Update notifications and dialogs call the app by its full name, *Mac2MQTT for Home Assistant*.
 - The *Wake a Mac* blueprint sends the magic packet again every 15 seconds until the Mac is online, starts over when you run it again, and tells you with a notification in Home Assistant if the Mac did not wake. If the Mac is already online, it only turns on the display. Import the blueprint again to get this.
