@@ -212,6 +212,8 @@ If such a Mac must stay reachable from Home Assistant, turn off only the display
 
 Entity IDs depend on the name of your Mac, so replace the ones in these examples with yours.
 
+The Mac offers two `notify` entities, *Notification* and *Say*. Both work with the standard action `notify.send_message`, so they can be used in automations and scripts like any other notification service. *Notification* shows a message in Notification Center on the Mac. *Say* reads the text aloud with the system voice set on the Mac. Music or video that is playing pauses for it, and a muted Mac is unmuted for the moment. The two text fields *Notification text* and *Say text* do the same from a dashboard.
+
 Send a notification from an automation. The title is the name of your home:
 
 ```yaml
@@ -230,6 +232,18 @@ data:
   topic: mac2mqtt/my-macbook/command/notification
   payload: '{"title":"Front door","message":"Someone rang the bell"}'
 ```
+
+Let the Mac say something, for example when the washing machine is done:
+
+```yaml
+action: notify.send_message
+target:
+  entity_id: notify.my_macbook_say
+data:
+  message: "The washing machine is done"
+```
+
+The text is read aloud at the volume the Mac is set to. Raise the volume first with `number.set_value` on the *Volume* entity if it should be heard across the room.
 
 A small dashboard section with [Mushroom](https://github.com/piitaya/lovelace-mushroom) cards:
 
