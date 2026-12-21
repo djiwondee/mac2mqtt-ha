@@ -160,3 +160,4 @@
 /* Fehler */
 "Keychain: “%@” failed (code %d)." = "Schlüsselbund: %@ fehlgeschlagen (Code %d).";
 "GitHub responded with status %lld." = "GitHub antwortet mit Status %lld.";
+"Open Log" = "Log öffnen";

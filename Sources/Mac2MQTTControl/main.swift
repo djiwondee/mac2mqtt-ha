@@ -436,6 +436,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate, NSWind
                                   showInMenuBar: showInMenuBar)
         model.availableUpdate = availableRelease?.version
         model.onStartService = { [weak self] in self?.startService() }
+        model.onOpenLog = { [weak self] in self?.openLog() }
         model.onShowInMenuBarChanged = { [weak self] show in
             self?.showInMenuBar = show
             if show { self?.buildMenu(); self?.refreshStateTitle() } else { self?.removeMenu() }

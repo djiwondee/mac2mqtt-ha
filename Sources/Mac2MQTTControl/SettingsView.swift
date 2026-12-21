@@ -12,9 +12,12 @@ final class SettingsModel {
     /// Zustand des Dienstes, wie im Menü.
     var status: String
     var health: ServiceHealth
+    /// Ohne „– siehe Log“: Im Fenster steht dafür ein Knopf.
+    var shortStatus: String { status.components(separatedBy: " – ").first ?? status }
     let onSave: (AppConfig) -> Void
     let onCheckForUpdates: () -> Void
     var onStartService: () -> Void = {}
+    var onOpenLog: () -> Void = {}
     var onShowInMenuBarChanged: (Bool) -> Void = { _ in }
     /// Version, die die App gefunden hat; dann bietet „Info“ die Installation an.
     var availableUpdate: String?
@@ -387,10 +390,16 @@ private struct DeviceCard: View {
                 Text(verbatim: "\(macModel()) · macOS \(macOSVersion())")
                     .font(.callout)
                     .foregroundStyle(.secondary)
-                Label {
-                    Text(model.status)
-                } icon: {
-                    Image(systemName: "circle.fill").foregroundStyle(statusColor).font(.system(size: 8))
+                HStack(spacing: 10) {
+                    Label {
+                        Text(model.shortStatus)
+                    } icon: {
+                        Image(systemName: "circle.fill").foregroundStyle(statusColor).font(.system(size: 8))
+                    }
+                    // Nur wenn etwas nicht stimmt: Dort steht der Grund.
+                    if model.health == .warning {
+                        Button("Open Log", action: model.onOpenLog).controlSize(.small)
+                    }
                 }
                 .font(.callout)
             }
@@ -462,8 +471,9 @@ struct ConnectionPane: View {
             Section {
                 LabeledContent("Status") {
                     HStack {
-                        Text(model.status)
+                        Text(model.shortStatus)
                         if model.health == .off { Button("Start Service", action: model.onStartService) }
+                        if model.health == .warning { Button("Open Log", action: model.onOpenLog) }
                     }
                 }
             } footer: {
