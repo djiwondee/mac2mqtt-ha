@@ -20,6 +20,7 @@ A final release such as 1.1 also collects the sections of its betas (1.1b, 1.1b2
 
 **Changed**
 - Update notifications and dialogs call the app by its full name, *Mac2MQTT for Home Assistant*.
+- The update dialog shows the release notes formatted, with headings, lists and links, and in full instead of shortened.
 - The *Wake a Mac* blueprint also uses *Wake over the network*, sends the magic packets again every 15 seconds until the Mac is online, starts over when you run it again, and tells you with a notification in Home Assistant if the Mac did not wake. After waking it can turn the display on, turn it off (for example for camera snapshots) or leave it; each run can choose with `display`. Import the blueprint again to get this, and set the new entities in your script.
 
 ## 1.1

@@ -5,6 +5,6 @@
 
 **Good to know**
 - The app is not notarized by Apple, so macOS blocks it on first launch. Open it once, then choose **Open Anyway** under *System Settings → Privacy & Security*.
-- The app offers updates by itself. A beta is offered only to Macs that already run a beta.
+- The app offers updates by itself. Betas are offered only with *Include beta versions* under *About*, which is on while a beta is installed.
 
 See the [README](https://github.com/djiwondee/mac2mqtt-ha#quickstart) for setup. Based on [mac2mqtt](https://github.com/dr-apple/mac2mqtt) by dr-apple, MIT license.

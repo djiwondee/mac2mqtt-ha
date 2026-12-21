@@ -1,27 +1,41 @@
 import Foundation
 
-/// Release Notes für das Update-Fenster: nur der Teil aus CHANGELOG.md, ohne Markdown-Zeichen,
-/// die ein NSAlert als Text zeigen würde.
+/// Release notes for the update dialog: only the part from CHANGELOG.md, split into the few kinds of
+/// lines it uses. Inline Markdown (bold, italic, code, links) stays in the text; the app formats it
+/// with Foundation's own Markdown parser.
 public enum ReleaseNotes {
-    public static func summary(_ markdown: String, limit: Int = 700) -> String {
-        // Ab hier folgt der feste Teil des Workflows (Downloads, Hinweise, Lizenz).
+    public enum Block: Equatable, Sendable {
+        case heading(String)
+        case bullet(String)
+        case paragraph(String)
+    }
+
+    public static func blocks(_ markdown: String) -> [Block] {
+        // From here on follows the workflow's fixed part (downloads, notes, license).
         let ownPart = markdown.components(separatedBy: "\n**Download**").first ?? markdown
-        var lines: [String] = []
+        var blocks: [Block] = []
+        var lastWasEmpty = true
         for raw in ownPart.components(separatedBy: .newlines) {
-            var line = raw.trimmingCharacters(in: .whitespaces)
-            line = line.replacingOccurrences(of: #"\[([^\]]+)\]\([^)]+\)"#, with: "$1", options: .regularExpression)
-            line = line.replacingOccurrences(of: #"^#+\s*"#, with: "", options: .regularExpression)
-            line = line.replacingOccurrences(of: #"^[-*]\s+"#, with: "• ", options: .regularExpression)
-            for mark in ["**", "`", "*"] { line = line.replacingOccurrences(of: mark, with: "") }
-            if line.isEmpty, lines.last?.isEmpty ?? true { continue }
-            lines.append(line)
+            let line = raw.trimmingCharacters(in: .whitespaces)
+            if line.isEmpty { lastWasEmpty = true; continue }
+            defer { lastWasEmpty = false }
+            if let heading = line.firstMatch(of: /^#+\s*(.+)$/) {
+                blocks.append(.heading(String(heading.1)))
+            } else if let heading = line.wholeMatch(of: /\*\*([^*]+)\*\*/) {
+                blocks.append(.heading(String(heading.1)))
+            } else if let item = line.firstMatch(of: /^[-*]\s+(.+)$/) {
+                blocks.append(.bullet(String(item.1)))
+            } else if !lastWasEmpty, let last = blocks.last {
+                // A wrapped line continues the item or paragraph before it.
+                switch last {
+                case .bullet(let text): blocks[blocks.count - 1] = .bullet(text + " " + line)
+                case .paragraph(let text): blocks[blocks.count - 1] = .paragraph(text + " " + line)
+                case .heading: blocks.append(.paragraph(line))
+                }
+            } else {
+                blocks.append(.paragraph(line))
+            }
         }
-        while lines.last?.isEmpty == true { lines.removeLast() }
-        var result = ""
-        for line in lines {
-            if result.count + line.count + 1 > limit { return result + "\n…" }
-            result += (result.isEmpty ? "" : "\n") + line
-        }
-        return result
+        return blocks
     }
 }
