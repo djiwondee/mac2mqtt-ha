@@ -64,10 +64,10 @@ blueprint:
     display:
       name: Display after waking
       description: >-
-        The default; a run of the script can pass "display" to choose differently. Waking a Mac
-        turns its display on, so "Turn off" and "Leave as it was" turn it off again afterwards
-        (with the Display sleep button); on a Mac that is already online, "Leave as it was"
-        does nothing.
+        The default is "Turn on"; a run of the script can pass "display" to choose differently.
+        Waking a Mac turns its display on, so "Turn off" and "Leave it as is" turn it off again
+        afterwards (with the Display sleep button); on a Mac that is already online, "Leave it
+        as is" does nothing.
       default: "on"
       selector:
         select:
@@ -76,7 +76,7 @@ blueprint:
               value: "on"
             - label: Turn off
               value: "off"
-            - label: Leave as it was
+            - label: Leave it as is
               value: unchanged
     timeout:
       name: Waiting time
@@ -104,14 +104,18 @@ blueprint:
 fields:
   display:
     name: Display after waking
-    description: '"on", "off" or "unchanged". Without it, the default of the script applies.'
+    description: Without it, the default of the script applies (normally "Turn on").
     example: "off"
+    default: "on"
     selector:
       select:
         options:
-          - "on"
-          - "off"
-          - unchanged
+          - label: Turn on
+            value: "on"
+          - label: Turn off
+            value: "off"
+          - label: Leave it as is
+            value: unchanged
 
 # Pressing it again starts over instead of being ignored.
 mode: restart
@@ -200,7 +204,7 @@ sequence:
       - stop: "The Mac did not come online in time."
         error: true
   - alias: Handle the display
-    # Waking turns the display on. "Leave as it is" means as it was before: off.
+    # Waking turns the display on. "Leave it as is" means as it was before: off.
     choose:
       - conditions: "{{ display_mode == 'on' }}"
         sequence:
