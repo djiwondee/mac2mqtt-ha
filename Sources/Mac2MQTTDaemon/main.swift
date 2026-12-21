@@ -1288,6 +1288,7 @@ final class Daemon: NSObject, CocoaMQTTDelegate, @unchecked Sendable {
             confirmSelection("app", name)
         case .media(let media): try controlMedia(media)
         case .snapshot: publishSnapshot(try CameraSnapshot.capture())
+        case .cameraStream: throw ShellError.failed("the camera stream is not available yet")   // follows in step 4
         }
     }
 

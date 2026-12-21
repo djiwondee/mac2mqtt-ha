@@ -31,10 +31,13 @@ public struct Discovery {
     public let apps: [String]
     public let screenSavers: [String]
     public let hasCamera: Bool
+    /// Whether the camera stream is allowed in the settings; adds its switch and sensors.
+    public let hasCameraStream: Bool
     public let language: Language
 
     public init(device: Device, baseTopic: String, prefix: String, version: String,
-                hasBattery: Bool, apps: [String], screenSavers: [String], hasCamera: Bool, language: Language) {
+                hasBattery: Bool, apps: [String], screenSavers: [String], hasCamera: Bool, hasCameraStream: Bool = false,
+                language: Language) {
         self.device = device
         self.baseTopic = baseTopic
         self.prefix = prefix
@@ -43,6 +46,7 @@ public struct Discovery {
         self.apps = apps
         self.screenSavers = screenSavers
         self.hasCamera = hasCamera
+        self.hasCameraStream = hasCameraStream
         self.language = language
     }
 
@@ -61,6 +65,7 @@ public struct Discovery {
     private var optionalPlatforms: [String: String] {
         ["battery": "sensor", "plugged_in": "binary_sensor", "charging": "binary_sensor",
          "app": "select", "screensaver": "select", "snapshot": "image", "take_snapshot": "button",
+         "camera_stream": "switch", "camera_stream_clients": "sensor", "camera_stream_url": "sensor",
          // bis 1.0b: Rohwerte wie „ac_power“, die Home Assistant nicht übersetzen kann
          "power_source": "sensor"]
     }
@@ -189,6 +194,15 @@ public struct Discovery {
                 "image_topic": status("snapshot"), "content_type": "image/jpeg"
             ])
             button("take_snapshot", "Take snapshot", icon: "mdi:camera-iris", command: "snapshot", press: "snapshot")
+        }
+        if hasCameraStream {
+            toggle("camera_stream", "Camera stream", icon: "mdi:cctv", state: "camera_stream", command: "camera_stream", on: "on", off: "off")
+            add("camera_stream_clients", "sensor", "Camera stream clients", icon: "mdi:eye", [
+                "state_topic": status("camera_stream_clients"), "state_class": "measurement"
+            ])
+            add("camera_stream_url", "sensor", "Camera stream URL", icon: "mdi:link-variant", [
+                "state_topic": status("camera_stream_url"), "entity_category": "diagnostic"
+            ])
         }
 
         // Eingabefelder für die Oberfläche; „notify“ hat dort keine, taugt aber für Automationen und lange Texte.

@@ -19,6 +19,7 @@ public enum Command: Equatable, Sendable {
     case app(String)
     case media(MediaPlaybackCommand)
     case snapshot
+    case cameraStream(Bool)
 
     public static let maxTextLength = 2000
 
@@ -31,7 +32,9 @@ public enum Command: Equatable, Sendable {
     ///   - apps: erlaubte Apps aus der Konfiguration.
     ///   - screenSavers: Namen der installierten Bildschirmschoner.
     ///   - camera: ob Schnappschüsse in der Konfiguration erlaubt sind.
-    public static func parse(name: String, payload: String, apps: [String], screenSavers: [String], camera: Bool) throws -> Command {
+    ///   - cameraStream: whether the camera stream is allowed in the settings on the Mac.
+    public static func parse(name: String, payload: String, apps: [String], screenSavers: [String], camera: Bool,
+                             cameraStream: Bool = false) throws -> Command {
         let value = payload.trimmingCharacters(in: .whitespacesAndNewlines)
 
         func expect(_ allowed: String..., as command: Command) throws -> Command {
@@ -70,6 +73,14 @@ public enum Command: Equatable, Sendable {
         case "snapshot":
             guard camera else { throw Rejected(description: "\(name): camera snapshots are turned off in the settings") }
             return try expect("snapshot", as: .snapshot)
+        case "camera_stream":
+            // Home Assistant can only switch the stream within what was allowed on the Mac itself.
+            guard cameraStream else { throw Rejected(description: "\(name): the camera stream is turned off in the settings") }
+            switch value {
+            case "on": return .cameraStream(true)
+            case "off": return .cameraStream(false)
+            default: throw invalid("on or off")
+            }
         case "say":
             return .say(try text(value, name))
         case "notification":
@@ -127,6 +138,7 @@ extension Command {
         case .app(let name): "app \(name)"
         case .media(let command): "media_playback \(command.rawValue)"
         case .snapshot: "snapshot"
+        case .cameraStream(let on): "camera_stream \(on ? "on" : "off")"
         }
     }
 }

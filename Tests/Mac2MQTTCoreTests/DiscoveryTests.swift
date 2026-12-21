@@ -3,10 +3,11 @@ import Testing
 @testable import Mac2MQTTCore
 
 private func makeDiscovery(hasBattery: Bool = true, apps: [String] = ["Safari"], screenSavers: [String] = ["Fliqlo"], hasCamera: Bool = true,
-                           id: String = "abc123", area: String? = "Büro", language: Language = .english) -> Discovery {
+                           hasCameraStream: Bool = true, id: String = "abc123", area: String? = "Büro", language: Language = .english) -> Discovery {
     Discovery(device: .init(id: id, name: "my-macbook", model: "Mac14,2", osVersion: "15.8", suggestedArea: area),
               baseTopic: "mac2mqtt/my-macbook", prefix: "homeassistant", version: "1.0",
-              hasBattery: hasBattery, apps: apps, screenSavers: screenSavers, hasCamera: hasCamera, language: language)
+              hasBattery: hasBattery, apps: apps, screenSavers: screenSavers, hasCamera: hasCamera,
+              hasCameraStream: hasCameraStream, language: language)
 }
 
 private func decode(_ payload: String) throws -> [String: Any] {
@@ -54,7 +55,7 @@ private func components(_ payload: String) throws -> [String: [String: Any]] {
 
     @Test func everyComponentHasPlatformAndUniqueID() throws {
         let all = try components(makeDiscovery().payload())
-        #expect(all.count == 32)
+        #expect(all.count == 35)
         #expect(all.values.allSatisfy { $0["platform"] is String && $0["name"] is String })
         #expect(Set(all.values.compactMap { $0["unique_id"] as? String }).count == all.count)
     }
@@ -67,7 +68,7 @@ private func components(_ payload: String) throws -> [String: [String: Any]] {
     }
 
     @Test func missingHardwareAndEmptyListsAreLeftOut() throws {
-        let discovery = makeDiscovery(hasBattery: false, apps: [], screenSavers: [], hasCamera: false)
+        let discovery = makeDiscovery(hasBattery: false, apps: [], screenSavers: [], hasCamera: false, hasCameraStream: false)
         let all = try components(discovery.payload())
         for key in ["battery", "plugged_in", "charging", "power_source", "app", "screensaver", "snapshot", "take_snapshot"] { #expect(all[key] == nil) }
 
@@ -153,7 +154,7 @@ private func components(_ payload: String) throws -> [String: [String: Any]] {
             for payload in payloads {
                 #expect(throws: Never.self, "\(key) \(payload)") {
                     try Command.parse(name: String(topic.dropFirst(prefix.count)), payload: payload,
-                                      apps: ["Safari"], screenSavers: ["Fliqlo"], camera: true)
+                                      apps: ["Safari"], screenSavers: ["Fliqlo"], camera: true, cameraStream: true)
                 }
             }
         }
