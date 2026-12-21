@@ -178,7 +178,7 @@
 "Copy" = "Kopieren";
 "New…" = "Neu …";
 "Access for Home Assistant" = "Zugang für Home Assistant";
-"In Home Assistant, add the integration “Generic Camera”, enter the URL as stream source, user name and password below it, and choose TCP as RTSP transport. Leave the still image URL empty." = "Füge in Home Assistant die Integration „Generic Camera“ hinzu, trage die URL als Stream-Quelle ein, Benutzername und Passwort darunter, und wähle TCP als RTSP-Transport. Die Standbild-URL bleibt leer.";
+"In Home Assistant, add the integration “Generic Camera”, enter the URL as stream source, user name and password below it, set the authentication to “digest” and choose TCP as RTSP transport. Leave the still image URL empty." = "Füge in Home Assistant die Integration „Generic Camera“ hinzu, trage die URL als Stream-Quelle ein, Benutzername und Passwort darunter, stelle die Authentifizierung auf „digest“ und wähle TCP als RTSP-Transport. Die Standbild-URL bleibt leer.";
 "Resolution" = "Auflösung";
 "Frame rate" = "Bildrate";
 "Bit rate" = "Bitrate";

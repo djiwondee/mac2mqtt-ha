@@ -138,7 +138,7 @@ struct CameraPane: View {
                 } header: {
                     Text("Access for Home Assistant")
                 } footer: {
-                    Footnote("In Home Assistant, add the integration “Generic Camera”, enter the URL as stream source, user name and password below it, and choose TCP as RTSP transport. Leave the still image URL empty.")
+                    Footnote("In Home Assistant, add the integration “Generic Camera”, enter the URL as stream source, user name and password below it, set the authentication to “digest” and choose TCP as RTSP transport. Leave the still image URL empty.")
                 }
 
                 Section {
