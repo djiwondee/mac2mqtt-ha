@@ -564,7 +564,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate, NSWind
                     availableRelease = nil
                     settingsModel?.availableUpdate = nil
                     updateMenuItem?.title = String(localized: "Check for Updates…")
-                    if interactive { showAlert(String(localized: "No update"), String(localized: "Mac2MQTT-HA \(Updater.currentVersion) is up to date.")) }
+                    if interactive { showAlert(String(localized: "No update"), String(localized: "Mac2MQTT for Home Assistant \(Updater.currentVersion) is up to date.")) }
                     return
                 }
                 if availableRelease?.version != release.version || interactive {
@@ -591,13 +591,13 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate, NSWind
         guard Bundle.main.bundleIdentifier != nil else { return }
         let content = UNMutableNotificationContent()
         content.title = String(localized: "Update available")
-        content.body = String(localized: "Mac2MQTT-HA \(release.version) is available. Click to see what is new.")
+        content.body = String(localized: "Mac2MQTT for Home Assistant \(release.version) is available. Click to see what is new.")
         UNUserNotificationCenter.current().add(UNNotificationRequest(identifier: "update", content: content, trigger: nil))
     }
 
     private func offer(_ release: ReleaseInfo) {
         let alert = NSAlert()
-        alert.messageText = String(localized: "Mac2MQTT-HA \(release.version) is available")
+        alert.messageText = String(localized: "Mac2MQTT for Home Assistant \(release.version) is available")
         let notes = ReleaseNotes.summary(release.notes)
         alert.informativeText = String(localized: "You have version \(Updater.currentVersion).") + (notes.isEmpty ? "" : "\n\n" + notes)
             + "\n\n" + String(localized: "The app restarts after the update, and the service is updated with it.")

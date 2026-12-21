@@ -31,6 +31,8 @@ final class SettingsModel {
     let hasBattery = batteryIsPresent()
     let screenSavers = installedScreenSavers().map(\.name)
     var notificationsAllowed: Bool?
+    /// What the service reports about its own permissions; macOS grants them per program.
+    var servicePermissions: PermissionStatus?
 
     init(config: AppConfig, status: String, health: ServiceHealth, onSave: @escaping (AppConfig) -> Void,
          onCheckForUpdates: @escaping () -> Void, showInMenuBar: Bool) {
@@ -48,7 +50,17 @@ final class SettingsModel {
         Discovery(device: .init(id: "settings", name: config.computerName, model: macModel(), osVersion: "", suggestedArea: nil),
                   baseTopic: config.baseTopic, prefix: config.discoveryPrefix, version: appVersion,
                   hasBattery: hasBattery, apps: config.allowedApps, screenSavers: screenSavers,
-                  hasCamera: config.snapshotsEnabled, language: config.language)
+                  hasCamera: config.snapshotsEnabled, hasCameraStream: config.streamEnabled,
+                  hasNetworkWake: config.networkWakeEnabled, language: config.language)
+    }
+
+    /// Reads the service's last report and asks it to check again, then reads once more.
+    func refreshServicePermissions() async {
+        servicePermissions = PermissionStatus.read(fromDirectory: Paths.appDir)
+        DistributedNotificationCenter.default().postNotificationName(.init(PermissionStatus.refreshNotification), object: nil,
+                                                                     userInfo: nil, deliverImmediately: true)
+        try? await Task.sleep(for: .seconds(1.5))
+        servicePermissions = PermissionStatus.read(fromDirectory: Paths.appDir)
     }
 
     func refreshNotificationPermission() async {
@@ -121,7 +133,7 @@ final class SettingsModel {
     }
 }
 
-private func with<T>(_ value: T, _ change: (inout T) -> Void) -> T {
+func with<T>(_ value: T, _ change: (inout T) -> Void) -> T {
     var copy = value
     change(&copy)
     return copy
@@ -153,7 +165,7 @@ func macModel() -> String {
 }
 
 enum SettingsPane: String, CaseIterable, Identifiable, Hashable {
-    case overview, connection, homeAssistant, security, about
+    case overview, connection, homeAssistant, camera, security, about
     var id: Self { self }
 
     var title: LocalizedStringKey {
@@ -161,6 +173,7 @@ enum SettingsPane: String, CaseIterable, Identifiable, Hashable {
         case .overview: "Overview"
         case .connection: "Connection"
         case .homeAssistant: "Home Assistant"
+        case .camera: "Camera"
         case .security: "Security"
         case .about: "About"
         }
@@ -171,6 +184,7 @@ enum SettingsPane: String, CaseIterable, Identifiable, Hashable {
         case .overview: "square.grid.2x2.fill"
         case .connection: "network"
         case .homeAssistant: "house.fill"
+        case .camera: "camera.fill"
         case .security: "lock.shield.fill"
         case .about: "info.circle.fill"
         }
@@ -181,6 +195,7 @@ enum SettingsPane: String, CaseIterable, Identifiable, Hashable {
         case .overview: .blue
         case .connection: .indigo
         case .homeAssistant: .cyan
+        case .camera: .teal
         case .security: .orange
         case .about: .gray
         }
@@ -225,6 +240,7 @@ struct SettingsView: View {
                 case .overview: OverviewPane(model: model)
                 case .connection: ConnectionPane(model: model)
                 case .homeAssistant: HomeAssistantPane(model: model)
+                case .camera: CameraPane(model: model)
                 case .security: SecurityPane(model: model)
                 case .about: AboutPane(model: model)
                 }
@@ -338,8 +354,8 @@ private struct EntityGroup: Identifiable {
               keys: ["sleep", "shutdown", "battery", "plugged_in", "charging"]),
         .init(title: "Notifications and apps", symbol: "bell.badge.fill", color: .red,
               keys: ["notification", "notification_text", "app"]),
-        .init(title: "Camera", symbol: "camera.fill", color: .teal, keys: ["snapshot", "take_snapshot"]),
-        .init(title: "Network", symbol: "network", color: .indigo, keys: ["mac_address", "ip_address"])
+        .init(title: "Camera", symbol: "camera.fill", color: .teal, keys: ["snapshot", "take_snapshot", "camera_stream", "camera_stream_clients", "camera_stream_url"]),
+        .init(title: "Network", symbol: "network", color: .indigo, keys: ["mac_address", "ip_address", "wake_port"])
     ]
 }
 
@@ -532,8 +548,32 @@ struct HomeAssistantPane: View {
             } footer: {
                 Footnote("The area is only used when Home Assistant creates the device. Entity IDs follow the computer name and the language of the names.")
             }
+            Section {
+                Toggle("Wake over the network", isOn: $model.networkWake)
+                if model.networkWake {
+                    CommitField("Port", text: $model.networkWakePort)
+                }
+            } header: {
+                Text("Waking")
+            } footer: {
+                Footnote("For a Mac whose network card does not wake on a magic packet, such as a MacBook with Wi-Fi only. The service then accepts a magic packet for this Mac on this UDP port while the Mac sleeps, and wakes it. Use it with the “Wake a Mac” blueprint. Whether this also works on battery is decided by “Wake for network access” in System Settings.")
+            }
         }
         .formStyle(.grouped)
+    }
+}
+
+extension SettingsModel {
+    var networkWake: Bool {
+        get { config.networkWakeEnabled }
+        set { config.wake = newValue ? AppConfig.Wake(enabled: true, port: config.wake?.port) : nil }
+    }
+    var networkWakePort: String {
+        get { String(config.networkWakePort) }
+        set {
+            let port = NetworkWake.port(Int(newValue.trimmingCharacters(in: .whitespaces)))
+            config.wake = AppConfig.Wake(enabled: true, port: port == NetworkWake.defaultPort ? nil : port)
+        }
     }
 }
 
@@ -559,38 +599,41 @@ struct SecurityPane: View {
                 Footnote("Only these apps can be started from Home Assistant, in this order in the selection.")
             }
             Section {
-                Toggle("Allow camera snapshots from Home Assistant", isOn: $model.snapshots)
-            } header: {
-                Text("Camera")
-            } footer: {
-                Footnote("Anyone who can write to your broker can then take a picture, and anyone who can read it can see it. Use a broker password, and TLS if you do not trust the network.")
-            }
-            Section {
                 PermissionRow(title: "Notifications", reason: "Shows notifications and asks once.",
-                              allowed: model.notificationsAllowed,
+                              state: model.notificationsAllowed.map { $0 ? .allowed : .denied },
                               url: "x-apple.systempreferences:com.apple.Notifications-Settings.extension")
                 PermissionRow(title: "Local network", reason: "Needed to reach a broker in your network.",
+                              state: model.servicePermissions?.localNetwork,
                               url: "x-apple.systempreferences:com.apple.preference.security?Privacy_LocalNetwork")
                 PermissionRow(title: "Automation", reason: "Shutting down, and resuming some players after Say.",
+                              state: model.servicePermissions?.automation,
                               url: "x-apple.systempreferences:com.apple.preference.security?Privacy_Automation")
-                if model.snapshots {
-                    PermissionRow(title: "Camera", reason: "macOS asks at the first snapshot.",
+                if model.snapshots || model.config.streamEnabled {
+                    PermissionRow(title: "Camera", reason: "macOS asks when the camera is used for the first time.",
+                                  state: model.servicePermissions?.camera,
                                   url: "x-apple.systempreferences:com.apple.preference.security?Privacy_Camera")
                 }
                 PermissionRow(title: "Accessibility", reason: "Only if locking the screen has to fall back to the keyboard shortcut.",
+                              state: model.servicePermissions?.accessibility,
                               url: "x-apple.systempreferences:com.apple.preference.security?Privacy_Accessibility")
             } header: {
                 Text("macOS permissions")
+            } footer: {
+                Footnote("The service checks its permissions itself. No mark means it has not needed that permission yet, or macOS gives no answer.")
             }
         }
         .formStyle(.grouped)
+        .task { await model.refreshServicePermissions() }
+        .onReceive(NotificationCenter.default.publisher(for: NSApplication.didBecomeActiveNotification)) { _ in
+            Task { await model.refreshServicePermissions() }
+        }
     }
 }
 
 private struct PermissionRow: View {
     let title: LocalizedStringKey
     let reason: LocalizedStringKey
-    var allowed: Bool? = nil
+    var state: PermissionStatus.State? = nil
     let url: String
 
     var body: some View {
@@ -600,10 +643,15 @@ private struct PermissionRow: View {
                 Text(reason).font(.caption).foregroundStyle(.secondary)
             }
             Spacer()
-            if let allowed {
-                Image(systemName: allowed ? "checkmark.circle.fill" : "exclamationmark.circle.fill")
-                    .foregroundStyle(allowed ? .green : .orange)
-                    .help(allowed ? Text("Allowed") : Text("Not allowed"))
+            switch state {
+            case .allowed?:
+                Image(systemName: "checkmark.circle.fill").foregroundStyle(.green).help(Text("Allowed"))
+            case .denied?:
+                Image(systemName: "exclamationmark.circle.fill").foregroundStyle(.orange).help(Text("Not allowed"))
+            case .notAsked?:
+                Image(systemName: "circle.dashed").foregroundStyle(.secondary).help(Text("Not allowed yet"))
+            case nil:
+                EmptyView()
             }
             Button("Open") {
                 if let target = URL(string: url) { NSWorkspace.shared.open(target) }
@@ -650,6 +698,7 @@ struct AboutPane: View {
             .padding(.top, 6)
             Link("Instructions and troubleshooting", destination: URL(string: "https://github.com/djiwondee/mac2mqtt-ha#readme")!)
                 .padding(.top, 2)
+            Link("Report a problem or suggest an idea", destination: URL(string: "https://github.com/djiwondee/mac2mqtt-ha/issues/new/choose")!)
             Link("License and credits", destination: URL(string: "https://github.com/djiwondee/mac2mqtt-ha#license-and-credits")!)
             Spacer()
             Toggle("Show in menu bar", isOn: $model.showInMenuBar)

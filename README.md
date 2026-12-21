@@ -19,6 +19,19 @@ Mac2MQTT-HA started as a fork and became a project of its own. These are the ide
 - **A fixed set of commands.** MQTT can trigger only the actions listed below, with strictly checked values. There is no command that runs a shell script, and apps can be started only if you put them on a list.
 - **Honest availability.** The service signs off before the Mac sleeps or shuts down, and the broker does it if the connection breaks. Entities then become unavailable instead of showing old values.
 
+## What you can do with it
+
+A few ideas for automations in Home Assistant, all with the standard entities:
+
+- **Part of your alarm system.** When the alarm is armed, switch on the Mac's camera stream; when it goes off, send a snapshot from the Mac to your phone.
+- **Nobody home.** Lock every Mac in the house and turn its display off once the last person leaves.
+- **Away from the desk.** A locked Mac or a dark display is a sign that nobody is working there, so the office light or heating can go down.
+- **A kinder battery.** Charge a MacBook through a smart plug only between 20 and 80 %, using its battery and power adapter sensors.
+- **Spoken messages.** Let the Mac announce that the washing machine is done or someone is at the door. Music that is playing pauses for it and continues afterwards.
+- **Messages on the screen.** Show Home Assistant alerts, such as an open window, in the Mac's Notification Center.
+- **Start the day.** Wake the Mac on workday mornings with Wake-on-LAN and open the apps you need from your list.
+- **Keep an eye on it.** Get told when a Mac stops answering, and see all Macs in the household on one dashboard.
+
 ## Features
 
 ### Entities in Home Assistant
@@ -26,9 +39,9 @@ Mac2MQTT-HA started as a fork and became a project of its own. These are the ide
 | Type | Entities |
 |---|---|
 | Binary sensor | Alive, Display, Locked, Media playing; on MacBooks also Power adapter (plugged in or unplugged) and Charging |
-| Sensor | Media title, Media artist, Media app, Display changed at, MAC address, IP address; on MacBooks also Battery |
+| Sensor | Media title, Media artist, Media app, Display changed at, MAC address, IP address; with *Wake over the network* also Wake port; on MacBooks also Battery; with the camera stream allowed also Camera stream clients and Camera stream URL |
 | Number | Volume |
-| Switch | Mute, Display power, Media playback |
+| Switch | Mute, Display power, Media playback; with the camera stream allowed also Camera stream |
 | Button | Play pause, Sleep, Lock screen, Display sleep, Display wake, Start screensaver, Shutdown; with camera snapshots turned on also Take snapshot |
 | Image | Camera snapshot (only if turned on) |
 | Select | App (from your list), Screensaver (installed `.saver` files) |
@@ -71,11 +84,11 @@ The menu now shows *connected to …*, and the Mac appears in Home Assistant und
 |---|---|
 | Notifications | showing notifications in Notification Center |
 | Local network | reaching a broker in your network (macOS 15 and later) |
-| Camera | taking snapshots; macOS asks only after you turn them on |
+| Camera | snapshots and the camera stream; macOS asks only after you allow one of them |
 | Automation | shutting down, and resuming playback in some players after *Say* |
 | Accessibility | only if *Lock screen* has to fall back to the keyboard shortcut, see below |
 
-You can change them later under *System Settings → Notifications* and *System Settings → Privacy & Security*.
+You can change them later under *System Settings → Notifications* and *System Settings → Privacy & Security*. *Security* in the settings shows which of them the service has: a tick for allowed, an orange mark for not allowed, a dashed circle for not allowed yet, and nothing where macOS gives no answer (for *Automation* while System Events is not running).
 
 ### Updates
 
@@ -90,7 +103,8 @@ The **Settings** window covers everything most people need. It looks and works l
 - **Overview** shows this Mac and all entities it creates in Home Assistant, grouped as a dashboard. It follows your changes right away, so you can see what turning on the camera or adding apps will add. The entity names appear as Home Assistant gets them, in the language set under *Home Assistant*. That language is fixed when you first set up the app, so the names can be in German while the rest of the window follows an English system language, or the other way round.
 - **Connection**: the broker, sign-in, TLS and the topic base. The password goes to the keychain.
 - **Home Assistant**: whether the Mac is announced, its name, the area and the language of the entity names.
-- **Security**: the apps that may be started, camera snapshots, and the macOS permissions with a button to each in System Settings.
+- **Camera**: which camera to use, snapshots, and the camera stream with its address, user name, password, quality and allowed clients.
+- **Security**: the apps that may be started, and the macOS permissions with their state and a button to each in System Settings.
 - **About**: version, update check and whether the app shows its symbol in the menu bar.
 
 There is no Save button. As in System Settings, changes apply right away: switches at once, text fields when you press Return or leave the field. A running service then restarts by itself.
@@ -122,6 +136,17 @@ apps:
 
 camera:
   snapshots: false
+  # device: "<camera uniqueID>"   # optional, the settings offer a list
+  stream:
+    enabled: false
+    # port: 8554
+    # path: "camera"
+    # resolution: "1280x720"       # or "1920x1080"
+    # fps: 15                      # 1 to 30
+    # bitrateKbps: 1500            # 250 to 8000
+    # username: "mac2mqtt"
+    # host: "my-mac.local"         # name in the published URL
+    # allowedClients: ["192.168.1.10"]
 ```
 
 | Setting | Meaning |
@@ -135,6 +160,11 @@ camera:
 | `homeAssistant.language` | Optional; `en` or `de` for the entity names, otherwise the language of the Mac |
 | `apps` | Apps that may be started, by name, bundle ID or path; empty means none |
 | `camera.snapshots` | `true` lets Home Assistant take a picture with the Mac's camera; off by default |
+| `camera.device` | Optional; the camera for snapshots and the stream. Without it the built-in camera is used. If the chosen camera is not connected, nothing is taken |
+| `camera.stream.enabled` | `true` lets Home Assistant switch the camera stream on; off by default. See [Camera stream](#camera-stream) |
+| `wake.enabled` | `true` lets the service wake the Mac when it receives a magic packet for it on the wake port; off by default. See [Waking the Mac from sleep](#waking-the-mac-from-sleep) |
+| `wake.port` | UDP port for that, 1024 to 65535; default `40009` |
+| `camera.stream.allowedClients` | Optional; IP addresses that may connect. Others are refused before they can try a password |
 
 **Password.** The app keeps it in the login keychain (item `Mac2MQTT-HA`), not in the file. Other programs running under your user account can read that item too. If you run the service without the app, you can set `mqtt.password` in the file; it then takes precedence.
 
@@ -153,10 +183,14 @@ Home Assistant takes care of these by itself. They are useful for other MQTT cli
 | `status/display_changed_at` | time of the last change, ISO 8601 |
 | `status/mac_address` | MAC address for Wake-on-LAN, Ethernet before Wi-Fi |
 | `status/ip_address` | IPv4 address of that interface |
+| `status/wake_port` | UDP port for *Wake over the network*, only while it is on |
 | `status/locked` | `true` if the session is locked |
 | `status/media_playing` | `true`, `false` |
 | `status/media` | JSON: `{"app":"Music","artist":"…","title":"…"}`, unknown values are `null` |
 | `status/snapshot` | the last camera picture as binary JPEG, not retained |
+| `status/camera_stream` | `true` while the stream is switched on |
+| `status/camera_stream_clients` | number of clients receiving the picture |
+| `status/camera_stream_url` | the stream's RTSP address |
 | `status/battery` | percent, only with an internal battery |
 | `status/plugged_in` | `true` on the power adapter, `false` on battery, only with an internal battery |
 | `status/charging` | `true` while the battery charges, only with an internal battery |
@@ -173,6 +207,7 @@ Home Assistant takes care of these by itself. They are useful for other MQTT cli
 | `command/screensaver` | `start` or the name of an installed screen saver |
 | `command/app` | an entry from `apps` |
 | `command/snapshot` | the command's own name; needs `camera.snapshots` |
+| `command/camera_stream` | `on`, `off`; needs `camera.stream.enabled` |
 | `command/say` | text |
 | `command/notification` | text, or JSON: `{"title":"…","message":"…"}` |
 
@@ -182,7 +217,7 @@ Anything else is rejected, and so are retained commands.
 
 Turn on **Allow camera snapshots from Home Assistant** in the settings and answer the question macOS asks. The Mac then gets a *Take snapshot* button and a *Camera snapshot* image in Home Assistant. Pressing the button takes one picture, which arrives after a few seconds. The green light next to the camera is on while that happens.
 
-- The built-in camera is used, otherwise a connected one. An iPhone is never used as a camera.
+- The camera chosen under *Camera* is used, by default the built-in one. An iPhone is never used as a camera.
 - Anyone who can write to the command topic on your broker can take a picture, and anyone who can read the state topics can see it. Use a broker password, and TLS if you do not trust the network.
 - The picture does not stay on the broker. After a restart of Home Assistant the image is therefore empty until the next snapshot.
 
@@ -199,32 +234,61 @@ Take a picture in an automation and wait for it:
   timeout: "00:00:20"
 ```
 
+### Camera stream
+
+The Mac can show its camera as a live video in Home Assistant, for example as part of an alarm system. The service then runs a small RTSP server in the local network. Picture only, no sound.
+
+1. In the settings under *Camera*, choose the camera and turn on **Allow the live stream from Home Assistant**. A random password is created and kept in the keychain.
+2. In Home Assistant, add the integration *Generic Camera* once: enter the **URL** from the settings as *Stream source*, the **user name** and **password** below it, set *Authentication* to **digest** and *RTSP transport protocol* to **TCP**. Leave *Still image URL* empty.
+3. Switch the stream on with the *Camera stream* switch of the Mac's device. Home Assistant then shows the picture.
+
+How it behaves:
+
+- The switch is always off after the Mac restarts or wakes, and after the service restarts. It has to be switched on on purpose.
+- Switching it on starts the server, not the camera. The camera only runs while a client receives the picture and stops 10 seconds after the last one. The green light is on while the camera runs. While it runs, the Mac does not go to sleep on its own; the display may still turn off and lock. Snapshots and the stream work with the display off and the screen locked.
+- At most two clients at the same time. Only TCP is offered.
+- The video is H.264, made by the Mac's hardware encoder where there is one. 1280×720 at 15 frames per second and 1.5 Mbit/s needs about 2 to 3 % CPU on an Intel iMac. Resolution, frame rate and bit rate can be changed under *Camera*; they cost network bandwidth for each client, not on the broker.
+- **Security.** The stream is meant for the local network. It uses Digest authentication, so the password does not cross the network in plain text, but the video itself is not encrypted. Enter Home Assistant's address under *Allowed clients* (the settings suggest the broker's address), so that no other device can even try a password. After a wrong password the answer is delayed, and after three wrong tries the connection closes. Do not forward the port to the internet.
+- **New password.** *New…* next to the password creates another one. Enter it in Generic Camera afterwards.
+- If the chosen camera is not connected, the stream gives no picture instead of using another camera. An iPhone is never used.
+
 ### Waking the Mac from sleep
 
-A sleeping Mac is not connected to the broker, so no MQTT command can wake it. Home Assistant can wake it with a Wake-on-LAN magic packet instead, sent to the MAC address the service reports. That address and the IP address stay visible in Home Assistant while the Mac sleeps.
+A sleeping Mac is not connected to the broker, so no MQTT command can wake it. Home Assistant wakes it with a Wake-on-LAN magic packet instead. The MAC and IP address stay visible in Home Assistant while the Mac sleeps.
 
-On the Mac, turn on *Wake for network access* under *System Settings → Energy* (on a MacBook: *Battery → Options*). Ethernet is the reliable way. Over Wi-Fi the packet usually only arrives if a Bonjour sleep proxy is on the network, such as an Apple TV or a HomePod. On a MacBook the setting also decides whether this works on battery.
+On the Mac, turn on *Wake for network access* under *System Settings → Energy* (on a MacBook: *Battery → Options*). Then there are two ways, and the blueprint below uses both:
 
-A magic packet may wake the Mac only in the background: it comes online, but the display stays off and it can go back to sleep. Pressing *Display wake* after that wakes it fully.
+- **Classic Wake-on-LAN** goes to the network card. It is the way for a Mac on Ethernet and also wakes a Mac that is completely off the network while it sleeps.
+- **Wake over the network** goes to the Mac2MQTT-HA service. It is the way for a MacBook with Wi-Fi only. Such a Mac can keep Wi-Fi connected while it sleeps, and the service keeps running, but its Wi-Fi card ignores a magic packet. Turn it on under *Home Assistant → Waking* in the settings. The service then accepts a magic packet for this Mac on a UDP port (40009 unless you change it), but only from the local network and only if it carries this Mac's MAC address; anything else is dropped. Repeated packets wake it at most once every 10 seconds. It wakes the Mac fully and reports the port as the *Wake port* sensor.
 
-The blueprint `blueprints/script/wake_mac.yaml` does both. Add the *Wake on LAN* integration under *Settings → Devices & services*, then import the blueprint from this address:
+A classic magic packet wakes the Mac only in the background: the display stays off, and without anything else to do the Mac goes back to sleep after a short while. The service notices such a wake, connects and reports the Mac as online, so that *Display wake* can wake it fully. Timed wakes that macOS does for maintenance every few hours are left alone, so the Mac does not show up in Home Assistant each time.
+
+The blueprint `blueprints/script/wake_mac.yaml` handles all of this. Add the *Wake on LAN* integration under *Settings → Devices & services*, then import the blueprint from this address:
 
 ```
 https://github.com/djiwondee/mac2mqtt-ha/blob/main/blueprints/script/wake_mac.yaml
 ```
 
-Create a script from it and pick the Mac's *MAC address*, *Alive* and *Display wake* entities. Running the script sends the packet, waits until the Mac is online and then turns on the display.
+Create a script from it and pick the Mac's *MAC address*, *Alive* and *Display wake* entities. For *Wake over the network* also pick *IP address* and *Wake port*; to be able to turn the display off, pick *Display sleep*. Running the script sends the packets every 15 seconds until the Mac is online, then handles the display. If the Mac is online already, it only handles the display. If the Mac does not come online in time, the script ends with an error and shows a notification in Home Assistant, so a failed wake does not go unnoticed.
+
+What happens with the display is set in the script, and a single run can choose differently by passing `display`: `on`, `off` (for example to take a camera snapshot or watch the stream with the screen dark and locked) or `unchanged`:
+
+```yaml
+action: script.wake_my_mac
+data:
+  display: "off"
+```
+
+Waking turns the display on, so with `off` or `unchanged` the script turns it off again right after the Mac is online; this needs *Display sleep* in the script. On a Mac that is already online, `unchanged` leaves the display alone.
 
 If only the display is off, the Mac is still connected and *Display wake* alone is enough.
 
-On a Mac with Wi-Fi only, waking is less reliable:
+Limits:
 
-- Without a sleep proxy the packet often does not arrive, because the Wi-Fi chip is mostly off while the Mac sleeps.
-- After a longer sleep the Mac goes into standby and drops Wi-Fi completely. Then nothing wakes it over the network. When that happens depends on the model.
-- A MacBook may be set to wake for network access only on the power adapter.
+- Whether a MacBook can be woken on battery is decided by *Wake for network access* in *System Settings → Battery → Options*: *Only on Power Adapter*, *Always* or *Never*. Mac2MQTT-HA adds no limit of its own. With *Always*, a MacBook with Apple silicon also woke on battery in tests, but less reliably than on the power adapter.
+- After a long sleep a Mac can go into standby and drop the network completely. Then nothing wakes it over the network. When that happens depends on the model.
 - The private Wi-Fi address macOS uses per network is no problem. The service reports the address the Mac actually uses in that network.
-
-If such a Mac must stay reachable from Home Assistant, turn off only the display instead of putting it to sleep. It stays connected, and *Display wake* is enough.
+- *Power Nap* does not help: during its wake-ups macOS runs only its own services.
 
 ### Battery and power adapter
 
@@ -375,7 +439,9 @@ Home Assistant forms entity IDs once, when it first sees an entity, and keeps th
 
 - *Wake for network access* must be on, on a MacBook for the power source it is using.
 - The script waits only as long as set. Check the Mac's *Alive* sensor to see whether it came online at all.
+- Test it only once the Mac is really asleep, when its *Alive* sensor shows it as unavailable or off. A packet sent while the Mac is still going to sleep is ignored.
 - Over Wi-Fi it depends on a sleep proxy (see [Waking the Mac from sleep](#waking-the-mac-from-sleep)). If you can, use Ethernet.
+- A MacBook with Wi-Fi only on battery cannot be woken over the network. On the power adapter, let it turn off only the display instead of sleeping.
 - Home Assistant must be in the same network, or the broadcast address in the script must point to the Mac's network.
 
 ### Everything is unavailable
@@ -393,6 +459,13 @@ Home Assistant forms entity IDs once, when it first sees an entity, and keeps th
 ### Camera snapshots do not arrive
 
 The log names the reason, for example missing permission or no camera. Check *System Settings → Privacy & Security → Camera*. The camera of a closed MacBook cannot take pictures. After an update macOS may ask for the permission again, because the app is not signed with a developer certificate.
+
+### The camera stream shows no picture
+
+- Check that the *Camera stream* switch is on; it is off after every restart and wake.
+- In Generic Camera, *Authentication* must be **digest** and *RTSP transport protocol* **TCP**.
+- If you set *Allowed clients*, Home Assistant's address must be in it. The log names refused clients and wrong passwords.
+- The log also says when the camera has no permission, is not connected, or the port is taken by another program, for example a second installation of this app.
 
 ### Notifications do not appear
 

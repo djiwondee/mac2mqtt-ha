@@ -62,8 +62,8 @@
 
 /* Updates */
 "No update" = "Kein Update";
-"Mac2MQTT-HA %@ is up to date." = "Mac2MQTT-HA %@ ist aktuell.";
-"Mac2MQTT-HA %@ is available" = "Mac2MQTT-HA %@ ist verfügbar";
+"Mac2MQTT for Home Assistant %@ is up to date." = "Mac2MQTT für Home Assistant %@ ist aktuell.";
+"Mac2MQTT for Home Assistant %@ is available" = "Mac2MQTT für Home Assistant %@ ist verfügbar";
 "Update check failed" = "Update-Prüfung fehlgeschlagen";
 "Update failed" = "Update fehlgeschlagen";
 "Install" = "Installieren";
@@ -130,7 +130,6 @@
 "Shows notifications and asks once." = "Zeigt Mitteilungen an und fragt einmal nach.";
 "Needed to reach a broker in your network." = "Nötig, um einen Broker im eigenen Netzwerk zu erreichen.";
 "Shutting down, and resuming some players after Say." = "Herunterfahren und Fortsetzen mancher Player nach der Sprachausgabe.";
-"macOS asks at the first snapshot." = "macOS fragt beim ersten Schnappschuss.";
 "Only if locking the screen has to fall back to the keyboard shortcut." = "Nur falls das Sperren auf das Tastenkürzel ausweichen muss.";
 "Allowed" = "Erlaubt";
 "Not allowed" = "Nicht erlaubt";
@@ -146,7 +145,7 @@
 "Installing Update…" = "Update wird installiert …";
 "Quit %@" = "%@ beenden";
 "Update available" = "Update verfügbar";
-"Mac2MQTT-HA %@ is available. Click to see what is new." = "Mac2MQTT-HA %@ ist verfügbar. Klicke, um zu sehen, was neu ist.";
+"Mac2MQTT for Home Assistant %@ is available. Click to see what is new." = "Mac2MQTT für Home Assistant %@ ist verfügbar. Klicke, um zu sehen, was neu ist.";
 "You have version %@." = "Installiert ist Version %@.";
 "The app restarts after the update, and the service is updated with it." = "Die App startet nach dem Update neu, der Dienst wird dabei mit aktualisiert.";
 "Install Update" = "Update installieren";
@@ -164,3 +163,51 @@
 "The lightweight service that brings your Mac into Home Assistant" = "Der schlanke Dienst, der deinen Mac in Home Assistant bringt";
 "GitHub allows only a limited number of update checks per hour from your network. Please try again later." = "GitHub erlaubt aus deinem Netzwerk nur eine begrenzte Zahl von Update-Prüfungen pro Stunde. Bitte versuche es später noch einmal.";
 "GitHub allows only a limited number of update checks per hour from your network. Please try again after %@." = "GitHub erlaubt aus deinem Netzwerk nur eine begrenzte Zahl von Update-Prüfungen pro Stunde. Bitte versuche es nach %@ Uhr noch einmal.";
+
+/* Camera (2.1) */
+"Automatic (built-in camera)" = "Automatisch (eingebaute Kamera)";
+"Not connected" = "Nicht angeschlossen";
+"Used for snapshots and the live stream. iPhone cameras are never used." = "Für Schnappschüsse und den Livestream. iPhone-Kameras werden nie verwendet.";
+"Snapshots" = "Schnappschüsse";
+"Allow the live stream from Home Assistant" = "Livestream durch Home Assistant erlauben";
+"Live stream" = "Livestream";
+"Home Assistant can then switch the stream on and off. It is always off after the Mac restarts or wakes. The camera only runs while a client receives the picture." = "Home Assistant kann den Stream dann ein- und ausschalten. Nach einem Neustart oder dem Aufwachen ist er immer aus. Die Kamera läuft nur, solange ein Client das Bild abruft.";
+"URL" = "URL";
+"User name" = "Benutzername";
+"Hide" = "Ausblenden";
+"Copy" = "Kopieren";
+"New…" = "Neu …";
+"Access for Home Assistant" = "Zugang für Home Assistant";
+"In Home Assistant, add the integration “Generic Camera”, enter the URL as stream source, user name and password below it, set the authentication to “digest” and choose TCP as RTSP transport. Leave the still image URL empty." = "Füge in Home Assistant die Integration „Generic Camera“ hinzu, trage die URL als Stream-Quelle ein, Benutzername und Passwort darunter, stelle die Authentifizierung auf „digest“ und wähle TCP als RTSP-Transport. Die Standbild-URL bleibt leer.";
+"Resolution" = "Auflösung";
+"Frame rate" = "Bildrate";
+"Bit rate" = "Bitrate";
+"%lld fps" = "%lld Bilder/s";
+"%lld kbit/s" = "%lld kbit/s";
+"Quality" = "Qualität";
+"Higher values need more network bandwidth for each client, not more on the broker." = "Höhere Werte brauchen mehr Bandbreite im Netzwerk für jeden Client, nicht mehr auf dem Broker.";
+"Allowed clients" = "Erlaubte Clients";
+"Any client with the password" = "Jeder Client mit Passwort";
+"Home Assistant usually runs the broker. Allow only %@?" = "Meist läuft der Broker auf Home Assistant. Nur %@ erlauben?";
+"Use" = "Übernehmen";
+"Path" = "Pfad";
+"Ignored settings" = "Ignorierte Einstellungen";
+"Create a new stream password?" = "Neues Stream-Passwort erzeugen?";
+"Home Assistant can no longer connect until you enter the new password there." = "Home Assistant kann sich erst wieder verbinden, wenn du dort das neue Passwort einträgst.";
+"New Password" = "Neues Passwort";
+"macOS asks when the camera is used for the first time." = "macOS fragt, wenn die Kamera zum ersten Mal benutzt wird.";
+"Report a problem or suggest an idea" = "Problem melden oder Idee vorschlagen";
+"Show" = "Einblenden";
+"Not allowed yet" = "Noch nicht erlaubt";
+"The service checks its permissions itself. No mark means it has not needed that permission yet, or macOS gives no answer." = "Der Dienst prüft seine Berechtigungen selbst. Ohne Zeichen hat er die Berechtigung noch nicht gebraucht, oder macOS gibt keine Auskunft.";
+
+/* Waking over the network */
+"Waking" = "Aufwecken";
+"Wake over the network" = "Über das Netzwerk aufwecken";
+"For a Mac whose network card does not wake on a magic packet, such as a MacBook with Wi-Fi only. The service then accepts a magic packet for this Mac on this UDP port while the Mac sleeps, and wakes it. Use it with the “Wake a Mac” blueprint. Whether this also works on battery is decided by “Wake for network access” in System Settings." = "Für einen Mac, dessen Netzwerkkarte nicht auf ein Magic Packet reagiert, etwa ein MacBook nur mit WLAN. Der Dienst nimmt dann im Ruhezustand ein Magic Packet für diesen Mac auf diesem UDP-Port an und weckt ihn auf. Zusammen mit dem Blueprint „Wake a Mac“ verwenden. Ob das auch im Batteriebetrieb geht, entscheidet „Bei Netzwerkzugriff aufwecken“ in den Systemeinstellungen.";
+
+/* Camera pane, stream address */
+"Who may connect" = "Wer darf sich verbinden";
+"IP addresses separated by commas. Others are refused before they can try a password." = "IP-Adressen, durch Kommas getrennt. Andere werden abgewiesen, bevor sie ein Passwort probieren können.";
+"Address of the stream" = "Adresse des Streams";
+"Together they make up the URL above. Change them only if the port is taken or Home Assistant cannot resolve the host name." = "Zusammen ergeben sie die URL oben. Nur ändern, wenn der Port belegt ist oder Home Assistant den Hostnamen nicht auflösen kann.";

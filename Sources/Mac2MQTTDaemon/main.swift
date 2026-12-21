@@ -453,6 +453,17 @@ func displaySleep() throws {
     _ = try runProcess("/usr/bin/pmset", ["displaysleepnow"])
 }
 
+/// "Wake Reason" and "Wake Type" of the last wake, from the power management root.
+func currentWakeReason() -> (reason: String?, type: String?) {
+    let root = IOServiceGetMatchingService(kIOMainPortDefault, IOServiceMatching("IOPMrootDomain"))
+    guard root != 0 else { return (nil, nil) }
+    defer { IOObjectRelease(root) }
+    func property(_ key: String) -> String? {
+        IORegistryEntryCreateCFProperty(root, key as CFString, kCFAllocatorDefault, 0)?.takeRetainedValue() as? String
+    }
+    return (property("Wake Reason"), property("Wake Type"))
+}
+
 func displayWake() throws {
     _ = try runProcess("/usr/bin/caffeinate", ["-u", "-t", "2"])
 }
@@ -740,6 +751,12 @@ final class Daemon: NSObject, CocoaMQTTDelegate, @unchecked Sendable {
     private var lastPublished: [String: String] = [:]
     private var removedAbsentEntities = false
     private let deviceIdentifier: String
+    private let stream = StreamController()
+    /// Only on the workQueue.
+    private var permissions = PermissionStatus()
+    private var clearedStreamTopics = false
+    private let networkWake = NetworkWakeListener()
+    private var clearedWakePort = false
 
     /// Bei „Offline“ (Ruhezustand, Beenden) wartet der Dienst kurz auf die Bestätigung des Brokers.
     private static let offlineTimeout: TimeInterval = 2
@@ -797,6 +814,7 @@ final class Daemon: NSObject, CocoaMQTTDelegate, @unchecked Sendable {
     func start() {
         setbuf(stdout, nil)
         registerLockNotifications()
+        registerPermissionNotifications()
         useOwnThreadForAudioNotifications()
         registerSystemEvents()
         nowPlaying.onChange = { [weak self] in
@@ -814,7 +832,15 @@ final class Daemon: NSObject, CocoaMQTTDelegate, @unchecked Sendable {
         reportConnection(.connecting)
         registerPowerNotifications()
         registerSignals()
+        startNetworkWake()
         requestCameraPermission()
+        stream.onChange = { [weak self] on, clients in
+            guard let self else { return }
+            self.workQueue.async { self.publishStreamStatus(on: on, clients: clients) }
+        }
+        if config.streamEnabled {
+            for problem in streamSettings.problems { logMessage("Camera stream: \(problem), using the default", .warning) }
+        }
         connect()
         pathMonitor.pathUpdateHandler = { [weak self] path in self?.networkPathUpdated(path) }
         pathMonitor.start(queue: .main)
@@ -828,6 +854,7 @@ final class Daemon: NSObject, CocoaMQTTDelegate, @unchecked Sendable {
             source.setEventHandler { [weak self] in
                 logMessage("Stopping mac2mqttd")
                 guard let self else { exit(0) }
+                self.stream.stop(reason: "service stopped")
                 self.goOffline { exit(0) }
             }
             source.resume()
@@ -857,11 +884,15 @@ final class Daemon: NSObject, CocoaMQTTDelegate, @unchecked Sendable {
         case 0xe000_0280:   // kIOMessageSystemWillSleep: macOS wartet bis zur Freigabe (höchstens 30 s)
             logMessage("Going to sleep")
             asleep = true
+            // Always off after sleep: the stream has to be switched on again on purpose.
+            stream.stop(reason: "sleep")
             goOffline { [weak self] in
                 guard let self else { return }
                 IOAllowPowerChange(self.powerPort, argument)
             }
-        case 0xe000_0300:   // kIOMessageSystemHasPoweredOn
+        case 0xe000_0320:   // kIOMessageSystemWillPowerOn: also at a background wake; the network needs a moment
+            DispatchQueue.main.asyncAfter(deadline: .now() + 5) { [weak self] in self?.checkBackgroundWake() }
+        case 0xe000_0300:   // kIOMessageSystemHasPoweredOn: only when the wake is complete
             guard asleep else { return }
             logMessage("Woke up")
             asleep = false
@@ -958,7 +989,23 @@ final class Daemon: NSObject, CocoaMQTTDelegate, @unchecked Sendable {
 
     /// Beim Wechsel zwischen LAN und WLAN bleibt die alte Verbindung an der alten Adresse hängen,
     /// ohne dass ein Fehler gemeldet wird. Deshalb wird nach jeder Änderung neu verbunden.
+    /// A magic packet wakes the Mac only in the background. Connect then, so that Home Assistant
+    /// sees it online and can turn the display on ("Display wake" declares user activity, which
+    /// completes the wake). Timed maintenance wakes are left alone.
+    private func checkBackgroundWake() {
+        guard asleep, pathMonitor.currentPath.status == .satisfied else { return }
+        let wake = currentWakeReason()
+        guard WakeReason.cameFromOutside(reason: wake.reason, type: wake.type) else { return }
+        logMessage("Woke up in the background (\([wake.reason, wake.type].compactMap { $0 }.joined(separator: ", ")))")
+        asleep = false
+        reconnectDelay = 1
+        connect()
+    }
+
     private func networkPathUpdated(_ path: NWPath) {
+        if asleep, path.status == .satisfied {
+            DispatchQueue.main.asyncAfter(deadline: .now() + 1) { [weak self] in self?.checkBackgroundWake() }
+        }
         // Ein Wechsel löst mehrere Meldungen aus: kurz warten, bis Ruhe ist.
         let check = DispatchWorkItem { [weak self] in
             guard let self else { return }
@@ -997,7 +1044,8 @@ final class Daemon: NSObject, CocoaMQTTDelegate, @unchecked Sendable {
             baseTopic: baseTopic, prefix: config.discoveryPrefix, version: appVersion,
             hasBattery: batteryStatus() != nil, apps: config.allowedApps,
             screenSavers: installedScreenSavers().map(\.name),
-            hasCamera: config.snapshotsEnabled, language: config.language)
+            hasCamera: config.snapshotsEnabled, hasCameraStream: config.streamEnabled,
+            hasNetworkWake: config.networkWakeEnabled, language: config.language)
         do {
             // Einmal pro Start: Entitäten entfernen lassen, die es nicht mehr gibt (z. B. App-Liste geleert).
             if !removedAbsentEntities, !discovery.absentComponents.isEmpty {
@@ -1022,6 +1070,37 @@ final class Daemon: NSObject, CocoaMQTTDelegate, @unchecked Sendable {
         if !config.allowedApps.isEmpty { publishStatusTopic("app", "None") }
         if !installedScreenSavers().isEmpty { publishStatusTopic("screensaver", "None") }
         for field in ["say", "notification"] { publishStatusTopic(field, Discovery.textFieldState(busy: false)) }
+        publishStreamStatus(on: stream.isOn, clients: stream.clients)
+    }
+
+    private var streamSettings: StreamSettings {
+        StreamSettings(config.camera?.stream, defaultHost: StreamController.localHost(fallback: config.computerName))
+    }
+
+    /// Only on the workQueue.
+    private func publishStreamStatus(on: Bool, clients: Int) {
+        guard config.streamEnabled else {
+            if !clearedStreamTopics {
+                for topic in ["camera_stream", "camera_stream_clients", "camera_stream_url"] { clearRetainedStatusTopic(topic) }
+                clearedStreamTopics = true
+            }
+            return
+        }
+        publishStatusTopic("camera_stream", String(on))
+        publishStatusTopic("camera_stream_clients", String(clients))
+        publishStatusTopic("camera_stream_url", streamSettings.url)
+    }
+
+    private func setCameraStream(_ on: Bool) throws {
+        guard on else { return stream.stop(reason: "switched off") }
+        guard let password = try StreamPassword.read(), !password.isEmpty else {
+            throw ShellError.failed("no stream password, create one in the app under Camera")
+        }
+        // Answers at once if access was already decided; asks on the Mac otherwise.
+        try CameraSnapshot.requestPermission()
+        try stream.start(StreamLaunch(stream: config.camera?.stream, device: config.camera?.device, password: password,
+                                      defaultHost: StreamController.localHost(fallback: config.computerName)))
+        logMessage("Camera stream on: \(streamSettings.logText)")
     }
 
     /// Wird regelmäßig wiederholt: Nach einem Neustart des Dienstes kann der Broker die alte
@@ -1044,11 +1123,28 @@ final class Daemon: NSObject, CocoaMQTTDelegate, @unchecked Sendable {
         publishStatusTopic("media", (nowPlaying.media ?? MediaInfo()).payload)
     }
 
-    /// Bleibt retained stehen, wenn der Mac schläft: Genau dann braucht Home Assistant die MAC-Adresse.
+    /// Stays retained while the Mac sleeps: that is when Home Assistant needs the addresses.
     private func publishNetworkIdentity() {
+        if config.networkWakeEnabled {
+            publishStatusTopic("wake_port", String(config.networkWakePort))
+        } else if !clearedWakePort {
+            clearRetainedStatusTopic("wake_port")
+            clearedWakePort = true
+        }
         guard let networkIdentity else { return }
         publishStatusTopic("mac_address", networkIdentity.mac)
         publishStatusTopic("ip_address", networkIdentity.ip)
+    }
+
+    private func startNetworkWake() {
+        guard config.networkWakeEnabled else { return }
+        networkWake.expectedMAC = { [weak self] in
+            // Not tied to the sleep state: a background wake (DarkWake) already counts as awake
+            // for the service, but the Mac only completes it with user activity.
+            guard let self else { return nil }
+            return self.workQueue.sync { self.networkIdentity?.mac }
+        }
+        networkWake.start(port: config.networkWakePort, name: config.computerName)
     }
 
     private func publishVolumeStatus() {
@@ -1215,6 +1311,37 @@ final class Daemon: NSObject, CocoaMQTTDelegate, @unchecked Sendable {
         mqtt.subscribe("\(baseTopic)/command/#", qos: .qos0)
     }
 
+    // MARK: Permissions for the app's settings
+
+    private func registerPermissionNotifications() {
+        let center = DistributedNotificationCenter.default()
+        center.addObserver(self, selector: #selector(permissionsMayHaveChanged),
+                           name: Notification.Name(PermissionStatus.refreshNotification), object: nil)
+        // Posted by macOS when Accessibility access changes.
+        center.addObserver(self, selector: #selector(permissionsMayHaveChanged),
+                           name: Notification.Name("com.apple.accessibility.api"), object: nil)
+        workQueue.async { [weak self] in self?.checkPermissions() }
+    }
+
+    @objc private func permissionsMayHaveChanged() {
+        // The accessibility notification comes before the change is in effect.
+        workQueue.asyncAfter(deadline: .now() + 0.5) { [weak self] in self?.checkPermissions() }
+    }
+
+    /// Only on the workQueue. Writes the file only when something changed.
+    private func checkPermissions(localNetwork: PermissionStatus.State? = nil) {
+        var new = permissions
+        new.camera = Permissions.camera()
+        new.accessibility = Permissions.accessibility()
+        if let automation = Permissions.automation() { new.automation = automation }
+        if let localNetwork { new.localNetwork = localNetwork }
+        guard new != permissions else { return }
+        permissions = new
+        do { try new.write(toDirectory: supportDir) } catch {
+            logMessage("Permission status could not be saved: \(error.localizedDescription)", .warning)
+        }
+    }
+
     private func registerLockNotifications() {
         let center = DistributedNotificationCenter.default()
         center.addObserver(self,
@@ -1252,12 +1379,16 @@ final class Daemon: NSObject, CocoaMQTTDelegate, @unchecked Sendable {
         do {
             let command = try Command.parse(name: String(topic.dropFirst(prefix.count)), payload: payload,
                                             apps: config.allowedApps, screenSavers: savers.map(\.name),
-                                            camera: config.snapshotsEnabled)
+                                            camera: config.snapshotsEnabled, cameraStream: config.streamEnabled)
             do {
                 try execute(command, savers: savers)
                 logMessage("Command executed: \(command.logText)")
             } catch {
                 logMessage("Command failed: \(command.logText): \(error)", .error)
+            }
+            switch command {
+            case .shutdown, .lock, .snapshot, .cameraStream, .media: workQueue.async { [weak self] in self?.checkPermissions() }
+            default: break
             }
         } catch {
             logMessage("Command rejected: \(error)", .warning)
@@ -1287,7 +1418,8 @@ final class Daemon: NSObject, CocoaMQTTDelegate, @unchecked Sendable {
             try launchOrActivateApp(name)
             confirmSelection("app", name)
         case .media(let media): try controlMedia(media)
-        case .snapshot: publishSnapshot(try CameraSnapshot.capture())
+        case .snapshot: publishSnapshot(try CameraSnapshot.capture(device: config.camera?.device))
+        case .cameraStream(let on): try setCameraStream(on)
         }
     }
 
@@ -1300,9 +1432,11 @@ final class Daemon: NSObject, CocoaMQTTDelegate, @unchecked Sendable {
 
     /// Schon beim Start fragen, dann sitzt nach dem Einschalten in den Einstellungen noch jemand am Mac.
     private func requestCameraPermission() {
-        guard config.snapshotsEnabled else { return }
-        DispatchQueue.global(qos: .utility).async {
-            do { try CameraSnapshot.requestPermission() } catch { logMessage("Camera snapshots are not possible: \(error)", .warning) }
+        guard config.snapshotsEnabled || config.streamEnabled else { return }
+        DispatchQueue.global(qos: .utility).async { [weak self] in
+            do { try CameraSnapshot.requestPermission() } catch { logMessage("The camera cannot be used: \(error)", .warning) }
+            guard let self else { return }
+            self.workQueue.async { self.checkPermissions() }
         }
     }
 
@@ -1344,6 +1478,12 @@ final class Daemon: NSObject, CocoaMQTTDelegate, @unchecked Sendable {
         }
         logMessage("Connected to MQTT")
         reportConnection(.connected)
+        // A broker in the local network can only be reached with that permission.
+        let host = config.mqtt.host
+        DispatchQueue.global(qos: .utility).async { [weak self] in
+            guard let self, Permissions.isLocalNetwork(host: host) else { return }
+            self.workQueue.async { self.checkPermissions(localNetwork: .allowed) }
+        }
         stopResponseTimer()
         reconnectDelay = 1
         // Beim Beenden oder Einschlafen nichts Neues mehr anstoßen.
@@ -1451,6 +1591,7 @@ func startupErrorText(_ error: Error) -> String {
 }
 
 CameraSnapshot.runIfRequested(CommandLine.arguments)
+CameraStreamHelper.runIfRequested(CommandLine.arguments)
 
 do {
     let config = try loadConfig()

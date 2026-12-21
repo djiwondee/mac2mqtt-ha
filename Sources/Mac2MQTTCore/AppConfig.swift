@@ -45,8 +45,59 @@ public struct AppConfig: Codable, Equatable, Sendable {
     public struct Camera: Codable, Equatable, Sendable {
         /// Einzelbilder per MQTT erlauben. Ohne Angabe nein: Die Kamera soll niemand unbemerkt freigeben.
         public var snapshots: Bool?
+        /// Unique ID of the camera to use for snapshots and the stream. Without it, the built-in camera
+        /// is used, otherwise the first connected one. iPhone (Continuity) cameras are never used.
+        public var device: String?
+        public var stream: Stream?
 
-        public init(snapshots: Bool? = nil) { self.snapshots = snapshots }
+        public init(snapshots: Bool? = nil, device: String? = nil, stream: Stream? = nil) {
+            self.snapshots = snapshots
+            self.device = device
+            self.stream = stream
+        }
+    }
+
+    /// RTSP stream of the camera. Off unless allowed here on the Mac; Home Assistant can then switch it
+    /// on and off. See `StreamSettings` for the defaults and limits.
+    public struct Stream: Codable, Equatable, Sendable {
+        public var enabled: Bool?
+        /// Host name or IP address in the stream URL. Default: this Mac's local host name (`name.local`).
+        public var host: String?
+        public var port: Int?
+        public var path: String?
+        /// "1280x720" or "1920x1080".
+        public var resolution: String?
+        public var fps: Int?
+        public var bitrateKbps: Int?
+        /// IP addresses that may connect. Empty: every client with the password.
+        public var allowedClients: [String]?
+        /// User name for the stream; the password is in the keychain.
+        public var username: String?
+
+        public init(enabled: Bool? = nil, host: String? = nil, port: Int? = nil, path: String? = nil,
+                    resolution: String? = nil, fps: Int? = nil, bitrateKbps: Int? = nil,
+                    allowedClients: [String]? = nil, username: String? = nil) {
+            self.enabled = enabled
+            self.host = host
+            self.port = port
+            self.path = path
+            self.resolution = resolution
+            self.fps = fps
+            self.bitrateKbps = bitrateKbps
+            self.allowedClients = allowedClients
+            self.username = username
+        }
+    }
+
+    /// Waking the Mac with a magic packet sent to the service, see NetworkWake.
+    public struct Wake: Codable, Equatable, Sendable {
+        public var enabled: Bool?
+        public var port: Int?
+
+        public init(enabled: Bool? = nil, port: Int? = nil) {
+            self.enabled = enabled
+            self.port = port
+        }
     }
 
     public var computerName: String
@@ -56,15 +107,17 @@ public struct AppConfig: Codable, Equatable, Sendable {
     /// Apps, die per MQTT gestartet werden dürfen (Name, Bundle-ID oder Pfad). Leer = keine.
     public var apps: [String]?
     public var camera: Camera?
+    public var wake: Wake?
 
     public init(computerName: String, mqtt: MQTT, topics: Topics,
-                homeAssistant: HomeAssistant? = nil, apps: [String]? = nil, camera: Camera? = nil) {
+                homeAssistant: HomeAssistant? = nil, apps: [String]? = nil, camera: Camera? = nil, wake: Wake? = nil) {
         self.computerName = computerName
         self.mqtt = mqtt
         self.topics = topics
         self.homeAssistant = homeAssistant
         self.apps = apps
         self.camera = camera
+        self.wake = wake
     }
 
     public var baseTopic: String { "\(topics.base)/\(computerName)" }
@@ -78,11 +131,16 @@ public struct AppConfig: Codable, Equatable, Sendable {
         return "Settings: broker \(mqtt.host):\(mqtt.port), TLS \(mqtt.useTLS ? "on" : "off"), "
             + "user \(user), password \(hasPassword ? "set" : "none"), topics \(baseTopic), "
             + "discovery \(discoveryEnabled ? "on (\(discoveryPrefix))" : "off"), language \(language.rawValue), "
-            + "area \(area), camera \(snapshotsEnabled ? "on" : "off"), "
+            + "area \(area), camera \(snapshotsEnabled ? "on" : "off"), stream \(streamEnabled ? "allowed" : "off"), "
+            + "network wake \(networkWakeEnabled ? "on (UDP \(networkWakePort))" : "off"), "
             + "apps \(appList.isEmpty ? "none" : appList.joined(separator: ", "))"
     }
     public var discoveryEnabled: Bool { homeAssistant?.discovery ?? true }
     public var snapshotsEnabled: Bool { camera?.snapshots ?? false }
+    /// Whether the camera stream may be switched on from Home Assistant.
+    public var streamEnabled: Bool { camera?.stream?.enabled ?? false }
+    public var networkWakeEnabled: Bool { wake?.enabled ?? false }
+    public var networkWakePort: Int { NetworkWake.port(wake?.port) }
     public var discoveryPrefix: String {
         let prefix = homeAssistant?.discoveryPrefix ?? ""
         return prefix.isEmpty ? "homeassistant" : prefix

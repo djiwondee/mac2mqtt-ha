@@ -31,10 +31,15 @@ public struct Discovery {
     public let apps: [String]
     public let screenSavers: [String]
     public let hasCamera: Bool
+    /// Whether the camera stream is allowed in the settings; adds its switch and sensors.
+    public let hasCameraStream: Bool
+    /// Whether waking over the network is on; adds the "Wake port" sensor.
+    public let hasNetworkWake: Bool
     public let language: Language
 
     public init(device: Device, baseTopic: String, prefix: String, version: String,
-                hasBattery: Bool, apps: [String], screenSavers: [String], hasCamera: Bool, language: Language) {
+                hasBattery: Bool, apps: [String], screenSavers: [String], hasCamera: Bool, hasCameraStream: Bool = false,
+                hasNetworkWake: Bool = false, language: Language) {
         self.device = device
         self.baseTopic = baseTopic
         self.prefix = prefix
@@ -43,6 +48,8 @@ public struct Discovery {
         self.apps = apps
         self.screenSavers = screenSavers
         self.hasCamera = hasCamera
+        self.hasCameraStream = hasCameraStream
+        self.hasNetworkWake = hasNetworkWake
         self.language = language
     }
 
@@ -61,6 +68,8 @@ public struct Discovery {
     private var optionalPlatforms: [String: String] {
         ["battery": "sensor", "plugged_in": "binary_sensor", "charging": "binary_sensor",
          "app": "select", "screensaver": "select", "snapshot": "image", "take_snapshot": "button",
+         "camera_stream": "switch", "camera_stream_clients": "sensor", "camera_stream_url": "sensor",
+         "wake_port": "sensor",
          // bis 1.0b: Rohwerte wie „ac_power“, die Home Assistant nicht übersetzen kann
          "power_source": "sensor"]
     }
@@ -146,6 +155,11 @@ public struct Discovery {
         add("ip_address", "sensor", "IP address", icon: "mdi:ip-network", [
             "state_topic": status("ip_address"), "entity_category": "diagnostic"
         ])
+        if hasNetworkWake {
+            add("wake_port", "sensor", "Wake port", icon: "mdi:power-sleep", [
+                "state_topic": status("wake_port"), "entity_category": "diagnostic"
+            ])
+        }
         if hasBattery {
             add("battery", "sensor", "Battery", [
                 "state_topic": status("battery"), "device_class": "battery", "state_class": "measurement",
@@ -190,6 +204,15 @@ public struct Discovery {
             ])
             button("take_snapshot", "Take snapshot", icon: "mdi:camera-iris", command: "snapshot", press: "snapshot")
         }
+        if hasCameraStream {
+            toggle("camera_stream", "Camera stream", icon: "mdi:cctv", state: "camera_stream", command: "camera_stream", on: "on", off: "off")
+            add("camera_stream_clients", "sensor", "Camera stream clients", icon: "mdi:eye", [
+                "state_topic": status("camera_stream_clients"), "state_class": "measurement"
+            ])
+            add("camera_stream_url", "sensor", "Camera stream URL", icon: "mdi:link-variant", [
+                "state_topic": status("camera_stream_url"), "entity_category": "diagnostic"
+            ])
+        }
 
         // Eingabefelder für die Oberfläche; „notify“ hat dort keine, taugt aber für Automationen und lange Texte.
         func textField(_ key: String, _ name: String, icon: String, _ extra: [String: Any] = [:]) {
@@ -230,7 +253,7 @@ public struct Discovery {
             .sorted { $0.key < $1.key }
     }
 
-    static let alwaysAvailable: Set<String> = ["alive", "mac_address", "ip_address"]
+    static let alwaysAvailable: Set<String> = ["alive", "mac_address", "ip_address", "wake_port"]
 
     private func status(_ name: String) -> String { "\(baseTopic)/status/\(name)" }
     private func command(_ name: String) -> String { "\(baseTopic)/command/\(name)" }
