@@ -4,6 +4,9 @@ blueprint:
     Wakes a sleeping Mac with a Wake-on-LAN magic packet sent to the MAC address that
     Mac2MQTT-HA reports. A packet alone often wakes the Mac only in the background with the
     display off; the script can then turn the display on as soon as the Mac is back online.
+    If the Mac is already online, it only turns on the display. If the Mac does not come
+    online in time, the script says so instead of failing silently: a MacBook with Wi-Fi only
+    usually cannot be woken over the network on battery or without a sleep proxy.
     Needs the Wake on LAN integration and "Wake for network access" on the Mac.
   domain: script
   author: djiwondee
@@ -48,6 +51,12 @@ blueprint:
           max: 300
           unit_of_measurement: seconds
           mode: box
+    report_failure:
+      name: Report when the Mac does not wake
+      description: Show a notification in Home Assistant if the Mac is not online after the waiting time.
+      default: true
+      selector:
+        boolean:
     broadcast_address:
       name: Broadcast address
       description: Only needed if Home Assistant is in a different network than the Mac.
@@ -55,35 +64,77 @@ blueprint:
       selector:
         text:
 
-mode: single
-max_exceeded: silent
+# Pressing it again starts over instead of being ignored.
+mode: restart
 
 variables:
   mac_entity: !input mac_address
   alive_entity: !input alive
   wait_seconds: !input timeout
+  report: !input report_failure
+  turn_on: !input turn_on_display
+  mac_name: "{{ state_attr(alive_entity, 'friendly_name') or alive_entity }}"
 
 sequence:
-  - condition: not
-    conditions:
+  - alias: Already online, only turn on the display
+    if:
+      - condition: state
+        entity_id: !input alive
+        state: "on"
+    then:
+      - if:
+          - "{{ turn_on }}"
+        then:
+          - action: button.press
+            target:
+              entity_id: !input display_wake
+      - stop: The Mac is already online.
+  - alias: Without a known MAC address there is nothing to send
+    if:
       - condition: state
         entity_id: !input mac_address
         state:
           - unknown
           - unavailable
-  - alias: Send the magic packet
-    action: wake_on_lan.send_magic_packet
-    data:
-      mac: "{{ states(mac_entity) }}"
-      broadcast_address: !input broadcast_address
-  - alias: Wait until the Mac is online
-    enabled: !input turn_on_display
-    wait_template: "{{ is_state(alive_entity, 'on') }}"
-    timeout:
-      seconds: "{{ wait_seconds }}"
-    continue_on_timeout: false
+    then:
+      - stop: "The MAC address is not known yet. The Mac must have been online once with Mac2MQTT-HA."
+        error: true
+  - alias: Send the magic packet every 15 seconds until the Mac is online
+    # A single packet gets lost if the Mac was still falling asleep or the network dropped it.
+    repeat:
+      sequence:
+        - action: wake_on_lan.send_magic_packet
+          data:
+            mac: "{{ states(mac_entity) }}"
+            broadcast_address: !input broadcast_address
+        - wait_template: "{{ is_state(alive_entity, 'on') }}"
+          timeout:
+            seconds: "{{ [15, wait_seconds | int - repeat.index * 15 + 15] | min }}"
+      until:
+        - "{{ is_state(alive_entity, 'on') or repeat.index * 15 >= wait_seconds | int }}"
+  - alias: Not online in time
+    if:
+      - "{{ not is_state(alive_entity, 'on') }}"
+    then:
+      - if:
+          - "{{ report }}"
+        then:
+          - action: persistent_notification.create
+            data:
+              notification_id: "wake_mac_{{ alive_entity }}"
+              title: Mac not woken
+              message: >-
+                {{ mac_name }} did not come online within {{ wait_seconds | int }} seconds.
+                A Mac with Wi-Fi only usually cannot be woken over the network while it runs on battery,
+                after a long sleep, or without a sleep proxy (Apple TV or HomePod). Check
+                "Wake for network access" on the Mac, or let it turn off only the display on the power adapter.
+                See "Waking the Mac from sleep" in the README.
+      - stop: "The Mac did not come online in time."
+        error: true
   - alias: Turn on the display
-    enabled: !input turn_on_display
-    action: button.press
-    target:
-      entity_id: !input display_wake
+    if:
+      - "{{ turn_on }}"
+    then:
+      - action: button.press
+        target:
+          entity_id: !input display_wake
