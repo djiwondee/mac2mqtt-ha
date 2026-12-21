@@ -242,7 +242,7 @@ The Mac can show its camera as a live video in Home Assistant, for example as pa
 How it behaves:
 
 - The switch is always off after the Mac restarts or wakes, and after the service restarts. It has to be switched on on purpose.
-- Switching it on starts the server, not the camera. The camera only runs while a client receives the picture and stops 10 seconds after the last one. The green light is on while the camera runs.
+- Switching it on starts the server, not the camera. The camera only runs while a client receives the picture and stops 10 seconds after the last one. The green light is on while the camera runs. While it runs, the Mac does not go to sleep on its own; the display may still turn off and lock. Snapshots and the stream work with the display off and the screen locked.
 - At most two clients at the same time. Only TCP is offered.
 - The video is H.264, made by the Mac's hardware encoder where there is one. 1280×720 at 15 frames per second and 1.5 Mbit/s needs about 2 to 3 % CPU on an Intel iMac. Resolution, frame rate and bit rate can be changed under *Camera*; they cost network bandwidth for each client, not on the broker.
 - **Security.** The stream is meant for the local network. It uses Digest authentication, so the password does not cross the network in plain text, but the video itself is not encrypted. Enter Home Assistant's address under *Allowed clients* (the settings suggest the broker's address), so that no other device can even try a password. After a wrong password the answer is delayed, and after three wrong tries the connection closes. Do not forward the port to the internet.

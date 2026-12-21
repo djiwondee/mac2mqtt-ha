@@ -81,6 +81,9 @@ final class StreamEncoder: NSObject, AVCaptureVideoDataOutputSampleBufferDelegat
     private var compression: VTCompressionSession?
     private var lastFrameTime: CMTime?
     private var forceKeyframe = false
+    /// Keeps the Mac from idle sleep while the camera runs, so a stream does not end when the
+    /// sleep timer runs out. The display may still turn off. Sleep on demand is not prevented.
+    private var awake: NSObjectProtocol?
 
     /// SPS and PPS of the running encoder; read on the target queue.
     private(set) var parameters: (sps: Data, pps: Data)?
@@ -113,6 +116,7 @@ final class StreamEncoder: NSObject, AVCaptureVideoDataOutputSampleBufferDelegat
         session.commitConfiguration()
         configureFrameRate(camera)
         self.session = session
+        awake = ProcessInfo.processInfo.beginActivity(options: .idleSystemSleepDisabled, reason: "Camera stream has a viewer")
         queue.async { self.lastFrameTime = nil }
         session.startRunning()
     }
@@ -122,6 +126,8 @@ final class StreamEncoder: NSObject, AVCaptureVideoDataOutputSampleBufferDelegat
         guard let session else { return }
         session.stopRunning()
         self.session = nil
+        if let awake { ProcessInfo.processInfo.endActivity(awake) }
+        awake = nil
         parameters = nil
         queue.sync {
             if let compression {
