@@ -22,3 +22,14 @@ import Testing
         #expect(summary.hasPrefix("• Item 1 with some text"))
     }
 }
+
+@Suite struct ConfigSummaryTests {
+    @Test func listsTheSettingsButNotThePassword() {
+        let config = AppConfig(computerName: "Studio", mqtt: .init(host: "broker", port: 1883, username: "mac", password: "geheim",
+                                                                  useTLS: false, keepAliveSeconds: 60),
+                               topics: .init(base: "mac2mqtt"), homeAssistant: .init(language: "de"), apps: ["Music"])
+        let line = config.logSummary(hasPassword: true)
+        #expect(line == "Settings: broker broker:1883, TLS off, user mac, password set, topics mac2mqtt/Studio, discovery on (homeassistant), language de, area none, camera off, apps Music")
+        #expect(!line.contains("geheim"))
+    }
+}

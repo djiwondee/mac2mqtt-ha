@@ -13,6 +13,7 @@ Each section becomes the release notes of its version on GitHub. Write for peopl
 **Changed**
 - Changes in the settings apply right away, as in System Settings. There is no Save or Cancel button any more.
 - A new version is announced with a notification instead of a window that interrupts your work. The update window shows short release notes.
+- The log shows the settings the service uses each time it starts (without the password), which helps finding errors.
 - The menu follows Apple's guidelines: *Settings…* and *Quit* keep their usual shortcuts, the others have none.
 
 ## 1.0b2

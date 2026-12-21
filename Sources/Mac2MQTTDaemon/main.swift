@@ -810,6 +810,7 @@ final class Daemon: NSObject, CocoaMQTTDelegate, @unchecked Sendable {
         currentMediaPlaying = { [weak self] in self?.combinedMediaPlaying() }
         currentNowPlayingPID = { [weak self] in self?.nowPlaying.nowPlayingPID }
         logMessage("Starting mac2mqttd \(appVersion) ...")
+        logMessage(config.logSummary(hasPassword: !(mqtt.password ?? "").isEmpty))
         reportConnection(.connecting)
         registerPowerNotifications()
         registerSignals()

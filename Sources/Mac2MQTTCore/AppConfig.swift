@@ -68,6 +68,19 @@ public struct AppConfig: Codable, Equatable, Sendable {
     }
 
     public var baseTopic: String { "\(topics.base)/\(computerName)" }
+
+    /// Eine Zeile für das Protokoll beim Start des Dienstes, damit sich Änderungen nachvollziehen
+    /// lassen. Ohne Passwort; nur ob eines vorhanden ist.
+    public func logSummary(hasPassword: Bool) -> String {
+        let user = (mqtt.username ?? "").isEmpty ? "none" : mqtt.username!
+        let area = homeAssistant?.suggestedArea.flatMap { $0.isEmpty ? nil : $0 } ?? "none"
+        let appList = apps ?? []
+        return "Settings: broker \(mqtt.host):\(mqtt.port), TLS \(mqtt.useTLS ? "on" : "off"), "
+            + "user \(user), password \(hasPassword ? "set" : "none"), topics \(baseTopic), "
+            + "discovery \(discoveryEnabled ? "on (\(discoveryPrefix))" : "off"), language \(language.rawValue), "
+            + "area \(area), camera \(snapshotsEnabled ? "on" : "off"), "
+            + "apps \(appList.isEmpty ? "none" : appList.joined(separator: ", "))"
+    }
     public var discoveryEnabled: Bool { homeAssistant?.discovery ?? true }
     public var snapshotsEnabled: Bool { camera?.snapshots ?? false }
     public var discoveryPrefix: String {
