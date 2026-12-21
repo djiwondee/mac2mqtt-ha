@@ -312,6 +312,8 @@ swift build
 
 The version number is kept only in the file `VERSION`; the build passes it on to the app, the service and Home Assistant.
 
+After every push to `main`, a GitHub Actions workflow tests and builds both apps and keeps a release draft for the version in `VERSION` up to date. Its notes come from the matching section in `CHANGELOG.md`. A version with a letter, such as `1.0b2`, becomes a pre-release. The workflow never publishes: that is done by hand on GitHub, and after that it leaves the release alone until `VERSION` changes.
+
 ### Where things are installed
 
 | What | Where |

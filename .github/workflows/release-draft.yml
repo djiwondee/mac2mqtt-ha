@@ -1,0 +1,72 @@
+# Builds both apps after every push to main and keeps a release draft for the version in VERSION
+# up to date: assets, release notes from CHANGELOG.md, and pre-release if the version has a letter
+# (1.0b2). It never publishes. Once the release is published by hand, pushes with the same VERSION
+# leave it alone; the next draft starts when VERSION changes.
+name: Release draft
+
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+concurrency:
+  group: release-draft
+  cancel-in-progress: true
+
+jobs:
+  draft:
+    runs-on: macos-15
+    env:
+      GH_TOKEN: ${{ github.token }}
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Read version
+        id: version
+        run: |
+          version="$(tr -d '[:space:]' < VERSION)"
+          echo "version=$version" >> "$GITHUB_OUTPUT"
+          if [[ "$version" =~ [A-Za-z] ]]; then echo "prerelease=true"; else echo "prerelease=false"; fi >> "$GITHUB_OUTPUT"
+          state="$(gh release view "$version" --json isDraft --jq 'if .isDraft then "draft" else "published" end' 2>/dev/null || echo none)"
+          echo "state=$state" >> "$GITHUB_OUTPUT"
+          echo "Version $version, release: $state"
+
+      - name: Release notes from CHANGELOG.md
+        if: steps.version.outputs.state != 'published'
+        env:
+          VERSION: ${{ steps.version.outputs.version }}
+        run: |
+          awk -v v="$VERSION" '$0 == "## " v { on = 1; next } /^## / { on = 0 } on' CHANGELOG.md > notes.md
+          if ! grep -q '[^[:space:]]' notes.md; then
+            echo "::warning::CHANGELOG.md has no section '## $VERSION'"
+            echo "**Release notes for $VERSION are still missing.** Add a section \`## $VERSION\` to CHANGELOG.md." > notes.md
+          fi
+          cat .github/release-footer.md >> notes.md
+
+      - name: Test
+        if: steps.version.outputs.state != 'published'
+        run: ./run-tests.sh
+
+      - name: Build
+        if: steps.version.outputs.state != 'published'
+        run: ./build-app.sh
+
+      - name: Create or update the draft
+        if: steps.version.outputs.state != 'published'
+        env:
+          VERSION: ${{ steps.version.outputs.version }}
+          PRERELEASE: ${{ steps.version.outputs.prerelease }}
+          STATE: ${{ steps.version.outputs.state }}
+        run: |
+          assets=(dist/Mac2MQTT-HA-ARM.zip dist/Mac2MQTT-HA-Intel_x64.zip)
+          if [[ "$STATE" == none ]]; then
+            gh release create "$VERSION" "${assets[@]}" --draft --prerelease="$PRERELEASE" \
+              --title "Mac2MQTT-HA $VERSION" --notes-file notes.md --target "$GITHUB_SHA"
+          else
+            gh release edit "$VERSION" --draft --prerelease="$PRERELEASE" \
+              --title "Mac2MQTT-HA $VERSION" --notes-file notes.md --target "$GITHUB_SHA"
+            gh release upload "$VERSION" "${assets[@]}" --clobber
+          fi
