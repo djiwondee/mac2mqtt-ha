@@ -14,14 +14,26 @@ final class SettingsModel {
     var health: ServiceHealth
     let onSave: (AppConfig) -> Void
     let onCheckForUpdates: () -> Void
+    var onStartService: () -> Void = {}
+    var onShowInMenuBarChanged: (Bool) -> Void = { _ in }
+    /// Version, die die App gefunden hat; dann bietet „Info“ die Installation an.
+    var availableUpdate: String?
+    /// Zuletzt gespeicherter Stand. Änderungen gelten ohne „Sichern“, wie in den Systemeinstellungen.
+    private var applied: AppConfig
+    private var pendingApply: Task<Void, Never>?
+    var showInMenuBar: Bool {
+        didSet { onShowInMenuBarChanged(showInMenuBar) }
+    }
     /// Hardware dieses Macs: ändert sich nicht, solange das Fenster offen ist.
     let hasBattery = batteryIsPresent()
     let screenSavers = installedScreenSavers().map(\.name)
     var notificationsAllowed: Bool?
 
     init(config: AppConfig, status: String, health: ServiceHealth, onSave: @escaping (AppConfig) -> Void,
-         onCheckForUpdates: @escaping () -> Void) {
+         onCheckForUpdates: @escaping () -> Void, showInMenuBar: Bool) {
         self.config = config
+        self.applied = config
+        self.showInMenuBar = showInMenuBar
         self.status = status
         self.health = health
         self.onSave = onSave
@@ -73,7 +85,25 @@ final class SettingsModel {
         set { config.apps = newValue }
     }
 
-    func save() {
+    /// Kurz warten: Mehrere Änderungen hintereinander starten den Dienst nur einmal neu.
+    func scheduleApply() {
+        pendingApply?.cancel()
+        pendingApply = Task { [weak self] in
+            try? await Task.sleep(for: .milliseconds(800))
+            guard !Task.isCancelled else { return }
+            self?.applyNow()
+        }
+    }
+
+    func applyNow() {
+        pendingApply?.cancel()
+        let cleaned = cleanedConfig()
+        guard cleaned != applied else { return }
+        applied = cleaned
+        onSave(cleaned)
+    }
+
+    private func cleanedConfig() -> AppConfig {
         var cleaned = config
         cleaned.computerName = cleaned.computerName.trimmingCharacters(in: .whitespacesAndNewlines)
         cleaned.mqtt.host = cleaned.mqtt.host.trimmingCharacters(in: .whitespacesAndNewlines)
@@ -84,7 +114,7 @@ final class SettingsModel {
         // Immer festhalten: Die Namen sollen sich nicht ändern, nur weil der Mac später eine andere Sprache hat.
         homeAssistant.language = config.language.rawValue
         cleaned.homeAssistant = homeAssistant
-        onSave(cleaned)
+        return cleaned
     }
 }
 
@@ -119,7 +149,7 @@ func macModel() -> String {
     return String(decoding: buffer.prefix { $0 != 0 }, as: UTF8.self)
 }
 
-enum SettingsPane: String, CaseIterable, Identifiable {
+enum SettingsPane: String, CaseIterable, Identifiable, Hashable {
     case overview, connection, homeAssistant, security, about
     var id: Self { self }
 
@@ -171,25 +201,24 @@ struct SettingsIcon: View {
 
 struct SettingsView: View {
     @Bindable var model: SettingsModel
-    @State private var pane: SettingsPane?
-    let close: () -> Void
+    /// Öffnet wieder mit dem zuletzt benutzten Bereich.
+    @AppStorage("settingsPane") private var pane: SettingsPane = .overview
 
-    init(model: SettingsModel, initialPane: SettingsPane = .overview, close: @escaping () -> Void) {
+    init(model: SettingsModel, initialPane: SettingsPane? = nil) {
         self.model = model
-        _pane = State(initialValue: initialPane)
-        self.close = close
+        if let initialPane { _pane = AppStorage(wrappedValue: initialPane, "settingsPane") }
     }
 
     var body: some View {
         NavigationSplitView {
-            List(SettingsPane.allCases, selection: $pane) { pane in
+            List(SettingsPane.allCases, selection: Binding<SettingsPane?>(get: { pane }, set: { if let new = $0 { pane = new } })) { pane in
                 Label { Text(pane.title) } icon: { SettingsIcon(symbol: pane.symbol, color: pane.color) }
                     .tag(pane)
             }
             .navigationSplitViewColumnWidth(190)
         } detail: {
             Group {
-                switch pane ?? .overview {
+                switch pane {
                 case .overview: OverviewPane(model: model)
                 case .connection: ConnectionPane(model: model)
                 case .homeAssistant: HomeAssistantPane(model: model)
@@ -197,21 +226,45 @@ struct SettingsView: View {
                 case .about: AboutPane(model: model)
                 }
             }
-            .navigationTitle(Text((pane ?? .overview).title))
-            .safeAreaInset(edge: .bottom) {
-                HStack {
-                    Spacer()
-                    Button("Cancel", action: close).keyboardShortcut(.cancelAction)
-                    Button("Save") { model.save() }.keyboardShortcut(.defaultAction)
-                }
-                .padding(.horizontal, 20)
-                .padding(.vertical, 12)
-                .background(.bar)
-                .overlay(alignment: .top) { Divider() }
-            }
+            .navigationTitle(Text(pane.title))
         }
         .frame(minWidth: 760, minHeight: 540)
+        .onChange(of: model.config) { model.scheduleApply() }
         .task { await model.refreshNotificationPermission() }
+    }
+}
+
+/// Textfeld, das erst beim Zeilenschalter oder beim Verlassen übernimmt. Sonst würde jeder
+/// Tastendruck im Hostnamen den Dienst neu starten.
+struct CommitField: View {
+    let title: LocalizedStringKey
+    @Binding var text: String
+    var prompt: Text?
+    var secure = false
+    @State private var draft = ""
+    @FocusState private var focused: Bool
+
+    init(_ title: LocalizedStringKey, text: Binding<String>, prompt: Text? = nil, secure: Bool = false) {
+        self.title = title
+        _text = text
+        self.prompt = prompt
+        self.secure = secure
+        _draft = State(initialValue: text.wrappedValue)
+    }
+
+    var body: some View {
+        Group {
+            if secure { SecureField(title, text: $draft, prompt: prompt) } else { TextField(title, text: $draft, prompt: prompt) }
+        }
+        .focused($focused)
+        .onSubmit(commit)
+        .onChange(of: focused) { if !focused { commit() } }
+        .onChange(of: text) { draft = text }
+        .onDisappear(perform: commit)
+    }
+
+    private func commit() {
+        if draft != text { text = draft }
     }
 }
 
@@ -407,11 +460,19 @@ struct ConnectionPane: View {
     var body: some View {
         Form {
             Section {
-                LabeledContent("Status", value: model.status)
+                LabeledContent("Status") {
+                    HStack {
+                        Text(model.status)
+                        if model.health == .off { Button("Start Service", action: model.onStartService) }
+                    }
+                }
+            } footer: {
+                Footnote("Changes apply right away. The service restarts by itself to use them.")
             }
             Section {
-                TextField("Host", text: $model.config.mqtt.host, prompt: Text(verbatim: "homeassistant.local"))
-                TextField("Port", value: $model.config.mqtt.port, format: .number.grouping(.never))
+                CommitField("Host", text: $model.config.mqtt.host, prompt: Text(verbatim: "homeassistant.local"))
+                CommitField("Port", text: Binding(get: { String(model.config.mqtt.port) },
+                                                  set: { model.config.mqtt.port = Int($0.trimmingCharacters(in: .whitespaces)) ?? 1883 }))
                 Toggle("Use TLS", isOn: $model.config.mqtt.useTLS)
             } header: {
                 Text("MQTT broker")
@@ -419,15 +480,15 @@ struct ConnectionPane: View {
                 Footnote("Usually port 1883, or 8883 with TLS.")
             }
             Section {
-                TextField("User", text: $model.username)
-                SecureField("Password", text: $model.password)
+                CommitField("User", text: $model.username)
+                CommitField("Password", text: $model.password, secure: true)
             } header: {
                 Text("Sign-in")
             } footer: {
                 Footnote("The password is stored in the keychain, not in the settings file.")
             }
             Section {
-                TextField("Topic base", text: $model.config.topics.base)
+                CommitField("Topic base", text: $model.config.topics.base)
             } header: {
                 Text("Topics")
             } footer: {
@@ -451,8 +512,8 @@ struct HomeAssistantPane: View {
                 Footnote("Home Assistant then creates the device and all its entities through MQTT discovery. No integration needs to be installed.")
             }
             Section {
-                TextField("Computer name", text: $model.config.computerName)
-                TextField("Home Assistant area", text: $model.area, prompt: Text("optional"))
+                CommitField("Computer name", text: $model.config.computerName)
+                CommitField("Home Assistant area", text: $model.area, prompt: Text("optional"))
                 Picker("Names in Home Assistant", selection: $model.language) {
                     ForEach(Language.allCases, id: \.self) { Text(verbatim: $0.displayName).tag($0) }
                 }
@@ -560,21 +621,35 @@ private struct AppList: NSViewRepresentable {
 // MARK: - Info
 
 struct AboutPane: View {
-    let model: SettingsModel
+    @Bindable var model: SettingsModel
 
     var body: some View {
         VStack(spacing: 10) {
             Image(nsImage: NSApp.applicationIconImage).resizable().frame(width: 96, height: 96)
-            Text(verbatim: AppIdentity.current.name).font(.title.weight(.semibold))
+            Text("Mac2MQTT for Home Assistant").font(.title.weight(.semibold))
             Text("Version \(appVersion)").foregroundStyle(.secondary)
-            Button("Check for Updates …", action: model.onCheckForUpdates).padding(.top, 6)
+            Group {
+                if let update = model.availableUpdate {
+                    Button("Install Update \(update)…", action: model.onCheckForUpdates).buttonStyle(.borderedProminent)
+                } else {
+                    Button("Check for Updates…", action: model.onCheckForUpdates)
+                }
+            }
+            .padding(.top, 6)
             Link("Instructions and troubleshooting", destination: URL(string: "https://github.com/djiwondee/mac2mqtt-ha#readme")!)
                 .padding(.top, 2)
             Link("License and credits", destination: URL(string: "https://github.com/djiwondee/mac2mqtt-ha#license-and-credits")!)
             Spacer()
+            Toggle("Show in menu bar", isOn: $model.showInMenuBar)
+            Text(model.showInMenuBar
+                 ? "The service runs without the app. Without the symbol, open the app from Applications to reach these settings."
+                 : "Open the app from Applications to reach these settings. It quits when you close this window.")
+                .font(.footnote).foregroundStyle(.secondary).multilineTextAlignment(.center)
+                .frame(maxWidth: 420)
         }
         .padding(.top, 60)
         .padding(.bottom, 20)
+        .padding(.horizontal, 20)
         .frame(maxWidth: .infinity)
     }
 }

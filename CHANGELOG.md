@@ -8,6 +8,12 @@ Each section becomes the release notes of its version on GitHub. Write for peopl
 - **Settings in the style of System Settings.** A sidebar leads to Overview, Connection, Home Assistant, Security and About. Connection, Home Assistant and security settings are now kept apart.
 - **Overview.** It shows this Mac and every entity it creates in Home Assistant, grouped like a dashboard: status, sound, display, media, power, notifications, camera and network. It changes as you edit, before you save.
 - **Permissions at a glance.** The Security section lists the macOS permissions the app may need, with a button to each in System Settings.
+- **Hide the menu bar symbol** if you like. The service keeps running; open the app from Applications to reach the settings.
+
+**Changed**
+- Changes in the settings apply right away, as in System Settings. There is no Save or Cancel button any more.
+- A new version is announced with a notification instead of a window that interrupts your work. The update window shows short release notes.
+- The menu follows Apple's guidelines: *Settings…* and *Quit* keep their usual shortcuts, the others have none.
 
 ## 1.0b2
 

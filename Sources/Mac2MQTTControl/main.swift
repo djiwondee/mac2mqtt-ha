@@ -240,8 +240,15 @@ func loadService(_ label: String = AppIdentity.current.serviceLabel, plist: Stri
 }
 
 @MainActor
-final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate, UNUserNotificationCenterDelegate {
-    private var statusItem: NSStatusItem!
+final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate, NSWindowDelegate, UNUserNotificationCenterDelegate {
+    private var statusItem: NSStatusItem?
+    private var statusTimer: Timer?
+    /// Symbol in der Menüleiste. Ohne Symbol öffnet die App beim Start die Einstellungen und
+    /// beendet sich mit dem Fenster; der Dienst läuft so oder so weiter.
+    private var showInMenuBar: Bool {
+        get { UserDefaults.standard.object(forKey: "showInMenuBar") as? Bool ?? true }
+        set { UserDefaults.standard.set(newValue, forKey: "showInMenuBar") }
+    }
     private var settingsWindow: NSWindow?
     private var settingsModel: SettingsModel?
     private var updateTimer: Timer?
@@ -253,7 +260,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate, UNUser
         ensureBaseFiles()
         let migrationError = Migration(installRuntime: installBundledRuntimeIfNeeded, writeLaunchAgent: writeLaunchAgentPlist).runIfNeeded()
         if migrationError == nil { syncRuntimeIfBundleChanged() }
-        buildMenu()
+        if showInMenuBar { buildMenu() }
         refreshStateTitle()
         if Bundle.main.bundleIdentifier != nil {
             try? AppLocation.write(Bundle.main.bundlePath, toDirectory: Paths.appDir)
@@ -265,10 +272,25 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate, UNUser
         } else if let error = movePasswordToKeychainIfNeeded() {
             showAlert(String(localized: "The password was not moved to the keychain"), error)
         }
+        if !showInMenuBar { openSettings() }
         // Automatisch nach Updates suchen: kurz nach dem Start, danach alle 24 Stunden
         DispatchQueue.main.asyncAfter(deadline: .now() + 15) { [weak self] in self?.checkForUpdates(interactive: false) }
         updateTimer = Timer.scheduledTimer(withTimeInterval: 24 * 3600, repeats: true) { [weak self] _ in
             Task { @MainActor in self?.checkForUpdates(interactive: false) }
+        }
+    }
+
+    /// Erneutes Öffnen aus „Programme“ oder Spotlight, während die App schon läuft.
+    func applicationShouldHandleReopen(_ sender: NSApplication, hasVisibleWindows flag: Bool) -> Bool {
+        openSettings()
+        return false
+    }
+
+    /// Klick auf die Mitteilung über ein Update.
+    nonisolated func userNotificationCenter(_ center: UNUserNotificationCenter, didReceive response: UNNotificationResponse) async {
+        guard response.notification.request.identifier == "update" else { return }
+        await MainActor.run {
+            if let release = availableRelease { offer(release) } else { checkForUpdates(interactive: true) }
         }
     }
 
@@ -277,7 +299,9 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate, UNUser
         -> UNNotificationPresentationOptions { [.banner, .list, .sound] }
 
     private func buildMenu() {
-        statusItem = NSStatusBar.system.statusItem(withLength: NSStatusItem.variableLength)
+        guard statusItem == nil else { return }
+        let statusItem = NSStatusBar.system.statusItem(withLength: NSStatusItem.variableLength)
+        self.statusItem = statusItem
         statusItem.button?.image = IconMotif.menuBarImage()
         statusItem.button?.imagePosition = .imageOnly
         statusItem.button?.title = ""
@@ -285,21 +309,23 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate, UNUser
         let menu = NSMenu()
         menu.addItem(NSMenuItem(title: String(localized: "Status: \("…")"), action: nil, keyEquivalent: ""))
         menu.addItem(.separator())
-        menu.addItem(NSMenuItem(title: String(localized: "Start Service"), action: #selector(startService), keyEquivalent: "s"))
-        menu.addItem(NSMenuItem(title: String(localized: "Stop Service"), action: #selector(stopService), keyEquivalent: "x"))
-        menu.addItem(NSMenuItem(title: String(localized: "Restart Service"), action: #selector(restartService), keyEquivalent: "r"))
+        // Nur die Standard-Tastenkürzel ⌘, und ⌘Q; ⌘S und ⌘X gehören bei Apple zu Sichern und Ausschneiden.
+        menu.addItem(NSMenuItem(title: String(localized: "Start Service"), action: #selector(startService), keyEquivalent: ""))
+        menu.addItem(NSMenuItem(title: String(localized: "Stop Service"), action: #selector(stopService), keyEquivalent: ""))
+        menu.addItem(NSMenuItem(title: String(localized: "Restart Service"), action: #selector(restartService), keyEquivalent: ""))
         menu.addItem(.separator())
-        menu.addItem(NSMenuItem(title: String(localized: "Settings"), action: #selector(openSettings), keyEquivalent: ","))
-        menu.addItem(NSMenuItem(title: String(localized: "Log"), action: #selector(openLog), keyEquivalent: "l"))
+        menu.addItem(NSMenuItem(title: String(localized: "Settings…"), action: #selector(openSettings), keyEquivalent: ","))
+        menu.addItem(NSMenuItem(title: String(localized: "Log"), action: #selector(openLog), keyEquivalent: ""))
         menu.addItem(.separator())
-        let update = NSMenuItem(title: String(localized: "Check for Updates …"), action: #selector(updateMenuClicked), keyEquivalent: "u")
+        let update = NSMenuItem(title: availableRelease.map { String(localized: "Install Update \($0.version)…") }
+                                    ?? String(localized: "Check for Updates…"), action: #selector(updateMenuClicked), keyEquivalent: "")
         menu.addItem(update)
         updateMenuItem = update
         let version = NSMenuItem(title: String(localized: "Version \(Updater.currentVersion)"), action: nil, keyEquivalent: "")
         version.isEnabled = false
         menu.addItem(version)
         menu.addItem(.separator())
-        menu.addItem(NSMenuItem(title: String(localized: "Quit"), action: #selector(quitApp), keyEquivalent: "q"))
+        menu.addItem(NSMenuItem(title: String(localized: "Quit \(AppIdentity.current.name)"), action: #selector(quitApp), keyEquivalent: "q"))
 
         menu.items.forEach { $0.target = self }
         menu.delegate = self
@@ -311,8 +337,14 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate, UNUser
         refreshStateTitle()
     }
 
+    private func removeMenu() {
+        if let statusItem { NSStatusBar.system.removeStatusItem(statusItem) }
+        statusItem = nil
+        updateMenuItem = nil
+    }
+
     private func setStatus(_ text: String) {
-        statusItem.menu?.items.first?.title = String(localized: "Status: \(text)")
+        statusItem?.menu?.items.first?.title = String(localized: "Status: \(text)")
     }
 
     private func refreshStateTitle() {
@@ -400,18 +432,31 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate, UNUser
         let (status, health) = statusText()
         let model = SettingsModel(config: cfg, status: status, health: health,
                                   onSave: { [weak self] in self?.save($0) },
-                                  onCheckForUpdates: { [weak self] in self?.checkForUpdates(interactive: true) })
+                                  onCheckForUpdates: { [weak self] in self?.updateMenuClicked() },
+                                  showInMenuBar: showInMenuBar)
+        model.availableUpdate = availableRelease?.version
+        model.onStartService = { [weak self] in self?.startService() }
+        model.onShowInMenuBarChanged = { [weak self] show in
+            self?.showInMenuBar = show
+            if show { self?.buildMenu(); self?.refreshStateTitle() } else { self?.removeMenu() }
+        }
+        // Nach Apples Richtlinien: kein Minimieren und kein Zoomen für ein Einstellungsfenster.
         let window = NSWindow(contentRect: NSRect(x: 0, y: 0, width: 820, height: 600),
-                              styleMask: [.titled, .closable, .miniaturizable, .resizable, .fullSizeContentView],
+                              styleMask: [.titled, .closable, .resizable, .fullSizeContentView],
                               backing: .buffered, defer: false)
-        window.contentViewController = NSHostingController(rootView: SettingsView(model: model) { [weak window] in window?.close() })
+        window.contentViewController = NSHostingController(rootView: SettingsView(model: model))
         window.isReleasedWhenClosed = false   // gehört ARC, sonst doppelt freigegeben
-        window.title = String(localized: "Mac2MQTT-HA Settings")
         window.toolbar = NSToolbar()          // damit die Seitenleiste bis oben reicht, wie in den Systemeinstellungen
         window.toolbarStyle = .unified
         window.setContentSize(NSSize(width: 820, height: 600))
+        window.standardWindowButton(.zoomButton)?.isEnabled = false
+        window.delegate = self
         window.center()
         settingsModel = model
+        // Nur solange das Fenster offen ist: Der Status ändert sich nach dem Speichern von selbst.
+        statusTimer = Timer.scheduledTimer(withTimeInterval: 3, repeats: true) { [weak self] _ in
+            Task { @MainActor in self?.refreshStateTitle() }
+        }
         bringToFront(window)
         settingsWindow = window
     }
@@ -427,22 +472,35 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate, UNUser
         window.orderFrontRegardless()
     }
 
+    /// Wird bei jeder Änderung im Fenster aufgerufen (gesammelt), nicht über einen Knopf.
     private func save(_ config: AppConfig) {
         if let error = saveSettings(config) {
-            // Fenster bleibt offen, damit die Eingaben nicht verloren gehen.
             showAlert(String(localized: "Error"), error)
             return
         }
-        settingsWindow?.close()
-        // Ohne LaunchAgent wurde der Dienst auf diesem Mac noch nie eingerichtet.
+        // Der Dienst liest die Konfiguration nur beim Start.
         if serviceState() != .stopped {
-            stopService()   // der Dienst liest die Konfiguration nur beim Start
-            guard launchService() else { return }
-            showAlert(String(localized: "Saved"), String(localized: "The configuration has been saved and the service restarted."))
-        } else if FileManager.default.fileExists(atPath: Paths.plistPath) {
-            showAlert(String(localized: "Saved"), String(localized: "The configuration has been saved."))
-        } else if askToStartService() {
-            startService()
+            stopService()
+            launchService()
+        }
+        refreshStateTitle()
+    }
+
+    /// Offenes Textfeld übernehmen, gesammelte Änderungen sofort speichern.
+    func windowWillClose(_ notification: Notification) {
+        guard (notification.object as? NSWindow) === settingsWindow else { return }
+        settingsWindow?.makeFirstResponder(nil)
+        statusTimer?.invalidate()
+        statusTimer = nil
+        DispatchQueue.main.async { [weak self] in
+            guard let self else { return }
+            settingsModel?.applyNow()
+            // Noch nie eingerichtet: einmal fragen, statt den Dienst ungefragt zu starten.
+            if !FileManager.default.fileExists(atPath: Paths.plistPath), !loadConfig().mqtt.host.isEmpty, askToStartService() {
+                startService()
+            }
+            settingsModel = nil
+            if !showInMenuBar { NSApp.terminate(nil) }
         }
     }
 
@@ -483,17 +541,20 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate, UNUser
             do {
                 guard let release = try await Updater.fetchLatest(), Updater.isNewer(release.version, than: Updater.currentVersion) else {
                     availableRelease = nil
-                    updateMenuItem?.title = String(localized: "Check for Updates …")
+                    settingsModel?.availableUpdate = nil
+                    updateMenuItem?.title = String(localized: "Check for Updates…")
                     if interactive { showAlert(String(localized: "No update"), String(localized: "Mac2MQTT-HA \(Updater.currentVersion) is up to date.")) }
                     return
                 }
                 availableRelease = release
-                updateMenuItem?.title = String(localized: "Install update \(release.version) …")
-                // Automatisch nur einmal pro Version nachfragen
-                let key = "updateAskedVersion"
-                if interactive || UserDefaults.standard.string(forKey: key) != release.version {
-                    UserDefaults.standard.set(release.version, forKey: key)
+                settingsModel?.availableUpdate = release.version
+                updateMenuItem?.title = String(localized: "Install Update \(release.version)…")
+                if interactive {
                     offer(release)
+                } else if UserDefaults.standard.string(forKey: "updateAskedVersion") != release.version {
+                    // Von selbst kein Fenster, das die Arbeit unterbricht: einmal pro Version eine Mitteilung.
+                    UserDefaults.standard.set(release.version, forKey: "updateAskedVersion")
+                    announce(release)
                 }
             } catch {
                 if interactive { showAlert(String(localized: "Update check failed"), error.localizedDescription) }
@@ -501,24 +562,30 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate, UNUser
         }
     }
 
-    private func shortNotes(_ release: ReleaseInfo) -> String {
-        release.notes.count > 900 ? String(release.notes.prefix(900)) + " …" : release.notes
+    private func announce(_ release: ReleaseInfo) {
+        guard Bundle.main.bundleIdentifier != nil else { return }
+        let content = UNMutableNotificationContent()
+        content.title = String(localized: "Update available")
+        content.body = String(localized: "Mac2MQTT-HA \(release.version) is available. Click to see what is new.")
+        UNUserNotificationCenter.current().add(UNNotificationRequest(identifier: "update", content: content, trigger: nil))
     }
 
     private func offer(_ release: ReleaseInfo) {
         let alert = NSAlert()
         alert.messageText = String(localized: "Mac2MQTT-HA \(release.version) is available")
-        alert.informativeText = String(localized: "Installed: \(Updater.currentVersion)\n\n\(shortNotes(release))\n\nThe app will be replaced and restarted; the service is then updated automatically.")
-        alert.addButton(withTitle: String(localized: "Install"))
+        let notes = ReleaseNotes.summary(release.notes)
+        alert.informativeText = String(localized: "You have version \(Updater.currentVersion).") + (notes.isEmpty ? "" : "\n\n" + notes)
+            + "\n\n" + String(localized: "The app restarts after the update, and the service is updated with it.")
+        alert.addButton(withTitle: String(localized: "Install Update"))
         alert.addButton(withTitle: String(localized: "Later"))
-        alert.addButton(withTitle: String(localized: "View Release"))
+        alert.addButton(withTitle: String(localized: "Release Notes"))
         NSApp.activate(ignoringOtherApps: true)
         switch alert.runModal() {
         case .alertFirstButtonReturn:
-            updateMenuItem?.title = String(localized: "Installing update …")
+            updateMenuItem?.title = String(localized: "Installing Update…")
             Task { @MainActor in
                 do { try await Updater.install(release) } catch {
-                    updateMenuItem?.title = String(localized: "Install update \(release.version) …")
+                    updateMenuItem?.title = String(localized: "Install Update \(release.version)…")
                     showAlert(String(localized: "Update failed"), error.localizedDescription)
                 }
             }

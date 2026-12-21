@@ -43,9 +43,11 @@ The entity names are in English or German, depending on the language of the Mac.
 - starts, stops and restarts the service
 - has a settings window in the style of System Settings (see [Configuration](#configuration))
 - opens the service log
-- looks for new releases and installs them if you agree
+- looks for new releases once a day, tells you with a notification, and installs them if you agree
 
 The app is in English and German and follows the system language.
+
+The service does not need the app. You can quit it, or turn off **Show in menu bar** under *About* in the settings. Without the symbol, open the app from *Applications* to reach the settings; it quits again when you close the window. Opening the app while it runs also opens the settings.
 
 ## Quickstart
 
@@ -55,8 +57,8 @@ You need macOS 14 or later, an MQTT broker, and Home Assistant with the MQTT int
    - Apple silicon: `Mac2MQTT-HA-ARM.zip`
    - Intel: `Mac2MQTT-HA-Intel_x64.zip`
 2. Unpack it, move `Mac2MQTT-HA.app` to *Applications* and open it. If macOS blocks it, see [Troubleshooting](#macos-does-not-open-the-app).
-3. Click the icon in the menu bar and choose **Settings**. Under *Connection*, enter the broker's host, user and password, and under *Home Assistant* a name for this Mac.
-4. Save, and let the app start the service.
+3. Click the icon in the menu bar and choose **Settings…**. Under *Connection*, enter the broker's host, user and password, and under *Home Assistant* a name for this Mac.
+4. Close the window and let the app start the service.
 5. Allow what macOS asks for (see [Permissions](#permissions)).
 
 The menu now shows *connected to …*, and the Mac appears in Home Assistant under *Settings → Devices & services → MQTT*.
@@ -83,9 +85,9 @@ The **Settings** window covers everything most people need. It looks and works l
 - **Connection**: the broker, sign-in, TLS and the topic base. The password goes to the keychain.
 - **Home Assistant**: whether the Mac is announced, its name, the area and the language of the entity names.
 - **Security**: the apps that may be started, camera snapshots, and the macOS permissions with a button to each in System Settings.
-- **About**: version and update check.
+- **About**: version, update check and whether the app shows its symbol in the menu bar.
 
-Saving restarts a running service.
+There is no Save button. As in System Settings, changes apply right away: switches at once, text fields when you press Return or leave the field. A running service then restarts by itself.
 
 The settings are stored in `~/Library/Application Support/Mac2MQTT-HA/mac2mqtt.yaml`. If you edit the file by hand, choose **Restart Service** afterwards.
 
