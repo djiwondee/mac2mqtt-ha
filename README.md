@@ -69,7 +69,7 @@ You need macOS 14 or later, an MQTT broker, and Home Assistant with the MQTT int
 1. Download the file for your Mac from [Releases](https://github.com/djiwondee/mac2mqtt-ha/releases), or [build the app yourself](#build):
    - Apple silicon: `Mac2MQTT-HA-ARM.zip`
    - Intel: `Mac2MQTT-HA-Intel_x64.zip`
-2. Unpack it, move `Mac2MQTT-HA.app` to *Applications* and open it. If macOS blocks it, see [Troubleshooting](#macos-does-not-open-the-app).
+2. Unpack it, move `Mac2MQTT-HA.app` to *Applications* and open it. The first time, macOS blocks it; see [Opening the app the first time](#opening-the-app-the-first-time).
 3. On the first start the settings open by themselves; later you find them in the menu bar under **Settings…**. Under *Connection*, enter the broker's host, user and password, and under *Home Assistant* a name for this Mac.
 4. Close the window and let the app start the service.
 5. Allow what macOS asks for (see [Permissions](#permissions)).
@@ -77,6 +77,24 @@ You need macOS 14 or later, an MQTT broker, and Home Assistant with the MQTT int
 The menu now shows *connected to …*, and the Mac appears in Home Assistant under *Settings → Devices & services → MQTT*.
 
 **Coming from Mac2MQTT?** On first launch the app copies the settings and the password. If they came from an earlier version of this app, it also takes over the service and removes the old files, and you can delete `Mac2MQTT.app`. Any other installation is left alone. Stop its service first, because both would use the same topics.
+
+### Opening the app the first time
+
+The app is not signed with an Apple developer certificate and not notarized by Apple. macOS therefore blocks a copy downloaded from *Releases* the first time you open it, with a message that it cannot check the app for malicious software. Download it only from this repository's [Releases](https://github.com/djiwondee/mac2mqtt-ha/releases) page. To open it:
+
+1. Open `Mac2MQTT-HA.app` in *Applications* once and close the message with **Done**.
+2. Open *System Settings → Privacy & Security* and scroll down to *Security*. There is a line saying that Mac2MQTT-HA was blocked. Click **Open Anyway** and confirm with your password.
+3. Open the app again and choose **Open** in the question that follows.
+
+Since macOS 15, right-clicking the app and choosing **Open** no longer skips this step. If the button does not appear, open the app once more and look again.
+
+If you prefer Terminal, this removes the download mark from the app instead, so that macOS opens it without asking:
+
+```bash
+xattr -dr com.apple.quarantine /Applications/Mac2MQTT-HA.app
+```
+
+This is only needed once. Updates that the app installs itself and an app you built yourself are not blocked.
 
 ### Permissions
 
@@ -411,7 +429,7 @@ Start with the status in the menu and with **Log**. Every connection, every comm
 
 ### macOS does not open the app
 
-The app is not notarized by Apple, so macOS blocks a downloaded copy the first time. Try to open it once, then choose **Open Anyway** under *System Settings → Privacy & Security*. An app you built yourself is not affected.
+The app is not notarized by Apple, so macOS blocks a downloaded copy the first time. See [Opening the app the first time](#opening-the-app-the-first-time).
 
 ### "No connection", although the broker is running
 
