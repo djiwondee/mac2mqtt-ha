@@ -64,9 +64,9 @@ jobs:
           assets=(dist/Mac2MQTT-HA-ARM.zip dist/Mac2MQTT-HA-Intel_x64.zip)
           if [[ "$STATE" == none ]]; then
             gh release create "$VERSION" "${assets[@]}" --draft --prerelease="$PRERELEASE" \
-              --title "Mac2MQTT-HA $VERSION" --notes-file notes.md --target "$GITHUB_SHA"
+              --title "Mac2MQTT for Home Assistant $VERSION" --notes-file notes.md --target "$GITHUB_SHA"
           else
             gh release edit "$VERSION" --draft --prerelease="$PRERELEASE" \
-              --title "Mac2MQTT-HA $VERSION" --notes-file notes.md --target "$GITHUB_SHA"
+              --title "Mac2MQTT for Home Assistant $VERSION" --notes-file notes.md --target "$GITHUB_SHA"
             gh release upload "$VERSION" "${assets[@]}" --clobber
           fi
