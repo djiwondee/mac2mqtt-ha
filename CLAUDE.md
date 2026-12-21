@@ -90,9 +90,9 @@ swift build
 3. After the go-ahead, merge into `main` and push. `.github/workflows/release-draft.yml` runs on `macos-15-intel`, tests, builds both variants and keeps a release draft titled "Mac2MQTT for Home Assistant <VERSION>" up to date (betas as pre-releases, footer from `.github/release-footer.md`).
 4. The user publishes the draft by hand. After that, the workflow leaves the release alone until `VERSION` changes.
 
-## Open items (as of 2026-12-21)
+## Open items (as of 2026-12-21, evening)
 
-- **Next version: 2.1, starting with the beta `2.1b`** (decided by the user). Everything for it is on branch `feature/camera-stream` (built on `feature/readable-update-name`), not pushed yet: readable name in the update dialogs, the camera stream, the Camera settings pane, the service's permission status in the settings, the issue tracker link in About, waking over the network and the reworked wake blueprint.
+- **2.1b** (decided by the user) is on `main` since 2026-12-21; the release draft waits for the user to publish it. It holds the readable name in the update dialogs, the camera stream, the Camera settings pane, the service's permission status, the issue tracker link in About, waking over the network and the reworked wake blueprint.
 - **Camera stream** (decided by the user): helper process `mac2mqttd --stream` with its own RTSP server (Network.framework, TCP interleaved only, Digest auth, at most 2 clients), H.264 from VideoToolbox, AVFoundation capture only while a client plays, stopped 10 s after the last one. Two steps: `camera.stream.enabled` in the settings and the `camera_stream` switch in HA, which is always off after restart and wake. Separate stream password in the keychain (account `camera-stream`), optional allowed clients, no sound. HA adds the video once by hand through Generic Camera (digest, TCP). Tested live on the Intel iMac and in HA by the user; ARM not measured yet. Ideas for later: RTSPS.
 - **Issue tracker:** enabled on GitHub with issue forms (`.github/ISSUE_TEMPLATE`), area and platform labels, and private vulnerability reporting.
 - **Siri:** postponed.
