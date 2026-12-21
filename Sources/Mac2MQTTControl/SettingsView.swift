@@ -570,8 +570,8 @@ struct AboutPane: View {
             Button("Check for Updates …", action: model.onCheckForUpdates).padding(.top, 6)
             Link("Instructions and troubleshooting", destination: URL(string: "https://github.com/djiwondee/mac2mqtt-ha#readme")!)
                 .padding(.top, 2)
+            Link("License and credits", destination: URL(string: "https://github.com/djiwondee/mac2mqtt-ha#license-and-credits")!)
             Spacer()
-            Text("Based on mac2mqtt by dr-apple. MIT license.").font(.footnote).foregroundStyle(.secondary)
         }
         .padding(.top, 60)
         .padding(.bottom, 20)
