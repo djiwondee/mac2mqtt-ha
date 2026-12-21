@@ -2,7 +2,7 @@ import AppKit
 import IOKit.ps
 import Mac2MQTTCore
 import SwiftUI
-import UserNotifications
+@preconcurrency import UserNotifications
 
 /// Einstellungen im Stil der Systemeinstellungen: Seitenleiste links, gruppierte Formulare rechts.
 /// Alles kommt aus SwiftUI und AppKit, also aus macOS selbst; der Dienst lädt nichts davon.
