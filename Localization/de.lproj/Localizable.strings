@@ -204,7 +204,7 @@
 /* Waking over the network */
 "Waking" = "Aufwecken";
 "Wake over the network" = "Über das Netzwerk aufwecken";
-"For a Mac whose network card does not wake on a magic packet, such as a MacBook with Wi-Fi only. The service then accepts a magic packet for this Mac on this UDP port while the Mac sleeps, and wakes it. Use it with the “Wake a Mac” blueprint. The Mac must stay on its power adapter." = "Für einen Mac, dessen Netzwerkkarte nicht auf ein Magic Packet reagiert, etwa ein MacBook nur mit WLAN. Der Dienst nimmt dann im Ruhezustand ein Magic Packet für diesen Mac auf diesem UDP-Port an und weckt ihn auf. Zusammen mit dem Blueprint „Wake a Mac“ verwenden. Der Mac muss am Netzteil bleiben.";
+"For a Mac whose network card does not wake on a magic packet, such as a MacBook with Wi-Fi only. The service then accepts a magic packet for this Mac on this UDP port while the Mac sleeps, and wakes it. Use it with the “Wake a Mac” blueprint. Whether this also works on battery is decided by “Wake for network access” in System Settings." = "Für einen Mac, dessen Netzwerkkarte nicht auf ein Magic Packet reagiert, etwa ein MacBook nur mit WLAN. Der Dienst nimmt dann im Ruhezustand ein Magic Packet für diesen Mac auf diesem UDP-Port an und weckt ihn auf. Zusammen mit dem Blueprint „Wake a Mac“ verwenden. Ob das auch im Batteriebetrieb geht, entscheidet „Bei Netzwerkzugriff aufwecken“ in den Systemeinstellungen.";
 
 /* Camera pane, stream address */
 "Who may connect" = "Wer darf sich verbinden";

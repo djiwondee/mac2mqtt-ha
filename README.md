@@ -259,7 +259,7 @@ A sleeping Mac is not connected to the broker, so no MQTT command can wake it. H
 On the Mac, turn on *Wake for network access* under *System Settings → Energy* (on a MacBook: *Battery → Options*). Then there are two ways, and the blueprint below uses both:
 
 - **Classic Wake-on-LAN** goes to the network card. It is the way for a Mac on Ethernet and also wakes a Mac that is completely off the network while it sleeps.
-- **Wake over the network** goes to the Mac2MQTT-HA service. It is the way for a MacBook with Wi-Fi only on its power adapter. Such a Mac keeps Wi-Fi connected while it sleeps, and the service keeps running, but its Wi-Fi card ignores a magic packet. Turn it on under *Home Assistant → Waking* in the settings. The service then accepts a magic packet for this Mac on a UDP port (40009 unless you change it), but only from the local network, only while the Mac sleeps, and only if it carries this Mac's MAC address; anything else is dropped. It wakes the Mac fully and reports the port as the *Wake port* sensor.
+- **Wake over the network** goes to the Mac2MQTT-HA service. It is the way for a MacBook with Wi-Fi only. Such a Mac can keep Wi-Fi connected while it sleeps, and the service keeps running, but its Wi-Fi card ignores a magic packet. Turn it on under *Home Assistant → Waking* in the settings. The service then accepts a magic packet for this Mac on a UDP port (40009 unless you change it), but only from the local network, only while the Mac sleeps, and only if it carries this Mac's MAC address; anything else is dropped. It wakes the Mac fully and reports the port as the *Wake port* sensor.
 
 A classic magic packet wakes the Mac only in the background: the display stays off, and without anything else to do the Mac goes back to sleep after a short while. The service notices such a wake, connects and reports the Mac as online, so that *Display wake* can wake it fully. Timed wakes that macOS does for maintenance every few hours are left alone, so the Mac does not show up in Home Assistant each time.
 
@@ -285,7 +285,7 @@ If only the display is off, the Mac is still connected and *Display wake* alone 
 
 Limits:
 
-- A MacBook on battery cannot be woken over the network. Let it sleep; that is what saves the battery.
+- Whether a MacBook can be woken on battery is decided by *Wake for network access* in *System Settings → Battery → Options*: *Only on Power Adapter*, *Always* or *Never*. Mac2MQTT-HA adds no limit of its own. If the Mac turns Wi-Fi off in sleep, nothing can wake it over the network. Tested so far only on the power adapter.
 - After a long sleep a Mac can go into standby and drop the network completely. Then nothing wakes it over the network. When that happens depends on the model.
 - The private Wi-Fi address macOS uses per network is no problem. The service reports the address the Mac actually uses in that network.
 - *Power Nap* does not help: during its wake-ups macOS runs only its own services.

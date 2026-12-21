@@ -7,7 +7,7 @@ A final release such as 1.1 also collects the sections of its betas (1.1b, 1.1b2
 ## 2.1b
 
 **New**
-- Wake over the network: wakes a MacBook with Wi-Fi only on its power adapter, which ignores a classic magic packet. Turn it on under *Home Assistant → Waking* in the settings; the service then accepts a magic packet for this Mac on a UDP port while the Mac sleeps. Off by default. See *Waking the Mac from sleep* in the README.
+- Wake over the network: wakes a MacBook with Wi-Fi only, which ignores a classic magic packet. Turn it on under *Home Assistant → Waking* in the settings; the service then accepts a magic packet for this Mac on a UDP port while the Mac sleeps. Off by default. See *Waking the Mac from sleep* in the README.
 - Camera stream: the Mac's camera as live video in Home Assistant, for example for an alarm system. Allow it under *Camera* in the settings, add it once in Home Assistant with *Generic Camera*, and switch it on with the new *Camera stream* switch. It is off by default, always off after a restart or wake, protected by its own password, and the camera only runs while someone watches. While it runs, the Mac does not fall asleep on its own; the display can still turn off. See *Camera stream* in the README.
 - Choose which camera is used for snapshots and the stream, if more than one is connected.
 - *Camera* has its own section in the settings.
