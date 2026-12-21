@@ -1,0 +1,122 @@
+name: Bug report
+description: Something does not work as described in the README.
+labels: ["bug", "needs triage"]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Thanks for taking the time to report a problem. Please check the README and its Troubleshooting section first: many problems come from macOS permissions, the broker settings or old entities in Home Assistant.
+
+        **Never post passwords, tokens or other secrets.** The log never contains the MQTT password, but please check what you paste.
+  - type: checkboxes
+    id: checks
+    attributes:
+      label: Before you post
+      options:
+        - label: I read the [README](https://github.com/djiwondee/mac2mqtt-ha#readme) and its [Troubleshooting](https://github.com/djiwondee/mac2mqtt-ha#troubleshooting) section.
+          required: true
+        - label: I use the latest version (menu bar symbol > Check for Updates…), or I say below why I cannot.
+          required: true
+        - label: I looked at the log (menu bar symbol > Log, or `~/Library/Logs/mac2mqtt-ha.log`).
+          required: true
+        - label: I searched the [existing issues](https://github.com/djiwondee/mac2mqtt-ha/issues?q=is%3Aissue) for the same problem.
+          required: true
+  - type: dropdown
+    id: area
+    attributes:
+      label: Area
+      options:
+        - Connection to the broker
+        - Device or entities in Home Assistant (discovery)
+        - Sensor values (volume, display, battery, media, …)
+        - Commands (sleep, lock, volume, notification, say, apps, …)
+        - Camera snapshot
+        - Wake-on-LAN
+        - Menu bar app and settings
+        - Updates
+        - Installation or start of the service
+        - Other
+    validations:
+      required: true
+  - type: textarea
+    id: what-happened
+    attributes:
+      label: What happened?
+      description: Describe the problem. Include any error message from the app or from Home Assistant.
+    validations:
+      required: true
+  - type: textarea
+    id: expected
+    attributes:
+      label: What did you expect?
+    validations:
+      required: true
+  - type: textarea
+    id: steps
+    attributes:
+      label: Steps to reproduce
+      placeholder: |
+        1. Open the settings …
+        2. Press "Lock screen" in Home Assistant …
+        3. …
+    validations:
+      required: true
+  - type: input
+    id: app-version
+    attributes:
+      label: App version
+      description: Shown in the settings under About.
+      placeholder: "1.1"
+    validations:
+      required: true
+  - type: input
+    id: macos-version
+    attributes:
+      label: macOS version
+      placeholder: "macOS 15.2"
+    validations:
+      required: true
+  - type: dropdown
+    id: processor
+    attributes:
+      label: Mac processor
+      options:
+        - Apple silicon (M1 or later)
+        - Intel
+    validations:
+      required: true
+  - type: dropdown
+    id: ui-language
+    attributes:
+      label: Language of the Mac
+      options:
+        - English
+        - German
+        - Other
+  - type: input
+    id: broker
+    attributes:
+      label: MQTT broker and version
+      placeholder: "Mosquitto 2.0.20 (Home Assistant add-on), TLS on port 8883"
+  - type: input
+    id: ha-version
+    attributes:
+      label: Home Assistant version
+      placeholder: "2026.12.1"
+  - type: textarea
+    id: log
+    attributes:
+      label: Log excerpt
+      description: The lines around the problem from `~/Library/Logs/mac2mqtt-ha.log`. Remove host names or addresses you do not want to share.
+      render: text
+  - type: textarea
+    id: config
+    attributes:
+      label: Configuration (optional)
+      description: The relevant part of `~/Library/Application Support/Mac2MQTT-HA/mac2mqtt.yaml`. **Remove passwords.**
+      render: yaml
+  - type: textarea
+    id: more
+    attributes:
+      label: Anything else?
+      description: Screenshots, the entity in Home Assistant, other software that might interfere, …

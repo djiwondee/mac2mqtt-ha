@@ -408,6 +408,10 @@ Since macOS 15.4, only Apple's own programs can read what is playing. The servic
 
 Browsers report the title of a video as well. If you do not want that in your history, disable the media sensors in Home Assistant.
 
+## Reporting a problem or an idea
+
+Please read this README and the Troubleshooting section first, make sure you use the latest version, and look at the log. Then open an [issue](https://github.com/djiwondee/mac2mqtt-ha/issues/new/choose): the forms ask for the app and macOS versions, the processor (Apple silicon or Intel), the broker and a log excerpt. Never post passwords. Security problems go to a [private report](https://github.com/djiwondee/mac2mqtt-ha/security/advisories/new) instead.
+
 ## License and credits
 
 MIT, see [LICENSE](LICENSE).
