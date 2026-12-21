@@ -124,7 +124,10 @@ struct CameraPane: View {
             if model.streamAllowed {
                 Section {
                     copyRow("URL", model.streamSettings.url)
-                    copyRow("User name", model.streamSettings.username)
+                    HStack {
+                        CommitField("User name", text: $model.streamUsername)
+                        Button("Copy") { copy(model.streamSettings.username) }
+                    }
                     HStack {
                         Text("Password")
                         Spacer()
@@ -166,14 +169,20 @@ struct CameraPane: View {
                             Button("Use") { model.streamClients = brokerAddress }
                         }
                     }
-                    CommitField("Host in the URL", text: $model.streamHost, prompt: Text(model.localHost))
+                } header: {
+                    Text("Who may connect")
+                } footer: {
+                    Footnote("IP addresses separated by commas. Others are refused before they can try a password.")
+                }
+
+                Section {
+                    CommitField("Host", text: $model.streamHost, prompt: Text(model.localHost))
                     CommitField("Port", text: $model.streamPort)
                     CommitField("Path", text: $model.streamPath)
-                    CommitField("User name", text: $model.streamUsername)
                 } header: {
-                    Text("Network")
+                    Text("Address of the stream")
                 } footer: {
-                    Footnote("Allowed clients are IP addresses separated by commas; others are refused before they can try a password. Port, path and host only change when you change them here.")
+                    Footnote("Together they make up the URL above. Change them only if the port is taken or Home Assistant cannot resolve the host name.")
                 }
                 if !model.streamSettings.problems.isEmpty {
                     Section {

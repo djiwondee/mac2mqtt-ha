@@ -355,7 +355,7 @@ private struct EntityGroup: Identifiable {
         .init(title: "Notifications and apps", symbol: "bell.badge.fill", color: .red,
               keys: ["notification", "notification_text", "app"]),
         .init(title: "Camera", symbol: "camera.fill", color: .teal, keys: ["snapshot", "take_snapshot", "camera_stream", "camera_stream_clients", "camera_stream_url"]),
-        .init(title: "Network", symbol: "network", color: .indigo, keys: ["mac_address", "ip_address"])
+        .init(title: "Network", symbol: "network", color: .indigo, keys: ["mac_address", "ip_address", "wake_port"])
     ]
 }
 

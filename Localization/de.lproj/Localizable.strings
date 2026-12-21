@@ -190,9 +190,7 @@
 "Any client with the password" = "Jeder Client mit Passwort";
 "Home Assistant usually runs the broker. Allow only %@?" = "Meist läuft der Broker auf Home Assistant. Nur %@ erlauben?";
 "Use" = "Übernehmen";
-"Host in the URL" = "Host in der URL";
 "Path" = "Pfad";
-"Allowed clients are IP addresses separated by commas; others are refused before they can try a password. Port, path and host only change when you change them here." = "Erlaubte Clients sind IP-Adressen, durch Kommas getrennt; andere werden abgewiesen, bevor sie ein Passwort probieren können. Port, Pfad und Host ändern sich nur, wenn du sie hier änderst.";
 "Ignored settings" = "Ignorierte Einstellungen";
 "Create a new stream password?" = "Neues Stream-Passwort erzeugen?";
 "Home Assistant can no longer connect until you enter the new password there." = "Home Assistant kann sich erst wieder verbinden, wenn du dort das neue Passwort einträgst.";
@@ -207,3 +205,9 @@
 "Waking" = "Aufwecken";
 "Wake over the network" = "Über das Netzwerk aufwecken";
 "For a Mac whose network card does not wake on a magic packet, such as a MacBook with Wi-Fi only. The service then accepts a magic packet for this Mac on this UDP port while the Mac sleeps, and wakes it. Use it with the “Wake a Mac” blueprint. The Mac must stay on its power adapter." = "Für einen Mac, dessen Netzwerkkarte nicht auf ein Magic Packet reagiert, etwa ein MacBook nur mit WLAN. Der Dienst nimmt dann im Ruhezustand ein Magic Packet für diesen Mac auf diesem UDP-Port an und weckt ihn auf. Zusammen mit dem Blueprint „Wake a Mac“ verwenden. Der Mac muss am Netzteil bleiben.";
+
+/* Camera pane, stream address */
+"Who may connect" = "Wer darf sich verbinden";
+"IP addresses separated by commas. Others are refused before they can try a password." = "IP-Adressen, durch Kommas getrennt. Andere werden abgewiesen, bevor sie ein Passwort probieren können.";
+"Address of the stream" = "Adresse des Streams";
+"Together they make up the URL above. Change them only if the port is taken or Home Assistant cannot resolve the host name." = "Zusammen ergeben sie die URL oben. Nur ändern, wenn der Port belegt ist oder Home Assistant den Hostnamen nicht auflösen kann.";
