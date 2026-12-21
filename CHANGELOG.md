@@ -15,7 +15,7 @@ A final release such as 1.1 also collects the sections of its betas (1.1b, 1.1b2
 
 **Changed**
 - Update notifications and dialogs call the app by its full name, *Mac2MQTT for Home Assistant*.
-- The *Wake a Mac* blueprint tells you when the Mac did not wake, with a notification in Home Assistant, instead of stopping silently. If the Mac is already online, it only turns on the display. Import the blueprint again to get this.
+- The *Wake a Mac* blueprint sends the magic packet again every 15 seconds until the Mac is online, starts over when you run it again, and tells you with a notification in Home Assistant if the Mac did not wake. If the Mac is already online, it only turns on the display. Import the blueprint again to get this.
 - The README explains how to keep a MacBook with Wi-Fi only reachable without Wake-on-LAN.
 
 ## 1.1

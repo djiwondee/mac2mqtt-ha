@@ -64,8 +64,8 @@ blueprint:
       selector:
         text:
 
-mode: single
-max_exceeded: silent
+# Pressing it again starts over instead of being ignored.
+mode: restart
 
 variables:
   mac_entity: !input mac_address
@@ -99,18 +99,22 @@ sequence:
     then:
       - stop: "The MAC address is not known yet. The Mac must have been online once with Mac2MQTT-HA."
         error: true
-  - alias: Send the magic packet
-    action: wake_on_lan.send_magic_packet
-    data:
-      mac: "{{ states(mac_entity) }}"
-      broadcast_address: !input broadcast_address
-  - alias: Wait until the Mac is online
-    wait_template: "{{ is_state(alive_entity, 'on') }}"
-    timeout:
-      seconds: "{{ wait_seconds }}"
+  - alias: Send the magic packet every 15 seconds until the Mac is online
+    # A single packet gets lost if the Mac was still falling asleep or the network dropped it.
+    repeat:
+      sequence:
+        - action: wake_on_lan.send_magic_packet
+          data:
+            mac: "{{ states(mac_entity) }}"
+            broadcast_address: !input broadcast_address
+        - wait_template: "{{ is_state(alive_entity, 'on') }}"
+          timeout:
+            seconds: "{{ [15, wait_seconds | int - repeat.index * 15 + 15] | min }}"
+      until:
+        - "{{ is_state(alive_entity, 'on') or repeat.index * 15 >= wait_seconds | int }}"
   - alias: Not online in time
     if:
-      - "{{ not wait.completed }}"
+      - "{{ not is_state(alive_entity, 'on') }}"
     then:
       - if:
           - "{{ report }}"
