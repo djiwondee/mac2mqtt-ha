@@ -1,13 +1,13 @@
 {
-  "originHash" : "631f219db1f6dbfe97b04c7400a5e9b406fd9ef35016a8bc9507a52414845f8d",
+  "originHash" : "9e475bc44f05f9ddbf5c612b2659cf52baf90c6f092f1f4659698c9a8ffd7bdc",
   "pins" : [
     {
       "identity" : "cocoamqtt",
       "kind" : "remoteSourceControl",
       "location" : "https://github.com/emqx/CocoaMQTT.git",
       "state" : {
-        "revision" : "7ad043c42b91944958bc81f8694eba1fde55ff0d",
-        "version" : "2.2.3"
+        "revision" : "236ff0621ad93504ad2419222636a3340d6b6c7a",
+        "version" : "2.4.2"
       }
     },
     {
