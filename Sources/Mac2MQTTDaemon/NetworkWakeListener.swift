@@ -12,8 +12,7 @@ final class NetworkWakeListener: @unchecked Sendable {
     private let queue = DispatchQueue(label: "mac2mqttd.wake")
     private var listener: NWListener?
     private var lastWake = Date.distantPast
-    /// The MAC address a packet must carry, or nil while the Mac is awake: then packets are ignored.
-    /// Called on the listener's queue.
+    /// The MAC address a packet must carry. Called on the listener's queue.
     var expectedMAC: (@Sendable () -> String?)?
 
     func start(port: Int, name: String) {
@@ -48,7 +47,8 @@ final class NetworkWakeListener: @unchecked Sendable {
             connection.cancel()
             guard let self, let data else { return }
             let sender = StreamServer.address(of: connection.endpoint)
-            // Only from the local network, only a packet for this Mac, only while it sleeps.
+            // Only from the local network and only a packet for this Mac. On an awake Mac it just
+            // turns the display on, like the "Display wake" command.
             guard IPAddress.isLocalNetwork(sender), let mac = self.expectedMAC?(),
                   NetworkWake.isMagicPacket(data, for: mac) else { return }
             // Home Assistant repeats the packet; one wake is enough.

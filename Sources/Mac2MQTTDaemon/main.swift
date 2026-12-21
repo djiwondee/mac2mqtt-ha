@@ -1139,7 +1139,9 @@ final class Daemon: NSObject, CocoaMQTTDelegate, @unchecked Sendable {
     private func startNetworkWake() {
         guard config.networkWakeEnabled else { return }
         networkWake.expectedMAC = { [weak self] in
-            guard let self, DispatchQueue.main.sync(execute: { self.asleep }) else { return nil }
+            // Not tied to the sleep state: a background wake (DarkWake) already counts as awake
+            // for the service, but the Mac only completes it with user activity.
+            guard let self else { return nil }
             return self.workQueue.sync { self.networkIdentity?.mac }
         }
         networkWake.start(port: config.networkWakePort, name: config.computerName)

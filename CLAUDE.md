@@ -45,7 +45,7 @@ Principles:
 - **Permissions:** the service checks its own macOS permissions without asking and writes them to `permissions.json`; the app shows them under Security.
 - **Updater:** checks the fork's GitHub releases (falls back to the release feed when GitHub's API limit returns 403), picks the ARM or Intel zip, installs after confirmation; the app restarts and updates the service.
 - **Blueprints:** only where discovery entities are not enough (`blueprints/script/wake_mac.yaml` for Wake-on-LAN).
-- **Network wake:** optional UDP listener (`wake.enabled`, port 40009) for Macs whose Wi-Fi card ignores a magic packet; Apple silicon on AC keeps Wi-Fi and the service running in sleep. Strict packet check against the reported MAC, local network only, only while asleep; wakes with IOPMAssertionDeclareUserActivity. Announced via Bonjour (`_mac2mqtt-wake._udp`) for sleep proxies (untested). Tested by hand on an M-series MacBook. A sleep proxy is not involved for Apple silicon.
+- **Network wake:** optional UDP listener (`wake.enabled`, port 40009) for Macs whose Wi-Fi card ignores a magic packet; Apple silicon on AC keeps Wi-Fi and the service running in sleep. Strict packet check against the reported MAC, local network only, at most one wake per 10 s (not tied to the sleep flag: a DarkWake already counts as awake); wakes with IOPMAssertionDeclareUserActivity. Announced via Bonjour (`_mac2mqtt-wake._udp`) for sleep proxies (untested). Tested by hand on an M-series MacBook. A sleep proxy is not involved for Apple silicon.
 
 Installed files: `~/Library/Application Support/Mac2MQTT-HA/`, `~/Library/LaunchAgents/io.github.djiwondee.mac2mqtt-ha.daemon.plist`, log `~/Library/Logs/mac2mqtt-ha.log`.
 
