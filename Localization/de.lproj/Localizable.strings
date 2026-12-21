@@ -211,3 +211,6 @@
 "IP addresses separated by commas. Others are refused before they can try a password." = "IP-Adressen, durch Kommas getrennt. Andere werden abgewiesen, bevor sie ein Passwort probieren können.";
 "Address of the stream" = "Adresse des Streams";
 "Together they make up the URL above. Change them only if the port is taken or Home Assistant cannot resolve the host name." = "Zusammen ergeben sie die URL oben. Nur ändern, wenn der Port belegt ist oder Home Assistant den Hostnamen nicht auflösen kann.";
+
+"Include beta versions" = "Auch Betaversionen anbieten";
+"Betas bring new features earlier and may still have bugs." = "Betas bringen neue Funktionen früher und können noch Fehler haben.";

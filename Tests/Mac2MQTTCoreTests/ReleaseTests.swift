@@ -78,8 +78,15 @@ import Testing
         let beta = try #require(ReleaseInfo.newest(inAtomFeed: Data(feed.utf8), repo: "o/r", for: .arm, includePrereleases: true))
         #expect(beta.version == "1.1b")
         #expect(beta.zipURL.absoluteString == "https://github.com/o/r/releases/download/1.1b/Mac2MQTT-HA-ARM.zip")
-        #expect(ReleaseNotes.summary(beta.notes) == "New\n\n• Settings & more")
+        #expect(ReleaseNotes.blocks(beta.notes) == [.heading("New"), .bullet("Settings & more")])
         let final = ReleaseInfo.newest(inAtomFeed: Data(feed.utf8), repo: "o/r", for: .intel, includePrereleases: false)
         #expect(final?.version == "1.0")
+    }
+
+    @Test func betasAreOfferedByChoiceOrWhileABetaRuns() {
+        #expect(AppVersion.offersBetas(choice: nil, current: "2.1b"))
+        #expect(!AppVersion.offersBetas(choice: nil, current: "1.1"))
+        #expect(AppVersion.offersBetas(choice: true, current: "1.1"))
+        #expect(!AppVersion.offersBetas(choice: false, current: "2.1b"))
     }
 }

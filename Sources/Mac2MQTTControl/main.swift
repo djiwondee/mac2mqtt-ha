@@ -456,6 +456,10 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate, NSWind
         model.availableUpdate = availableRelease?.version
         model.onStartService = { [weak self] in self?.startService() }
         model.onOpenLog = { [weak self] in self?.openLog() }
+        model.onIncludeBetasChanged = { [weak self] in
+            AppLog.write("Update check: betas \(Updater.includeBetas ? "included" : "not included")")
+            self?.checkForUpdates(interactive: false)
+        }
         model.onShowInMenuBarChanged = { [weak self] show in
             self?.showInMenuBar = show
             if show { self?.buildMenu(); self?.refreshStateTitle() } else { self?.removeMenu() }
@@ -598,9 +602,9 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate, NSWind
     private func offer(_ release: ReleaseInfo) {
         let alert = NSAlert()
         alert.messageText = String(localized: "Mac2MQTT for Home Assistant \(release.version) is available")
-        let notes = ReleaseNotes.summary(release.notes)
-        alert.informativeText = String(localized: "You have version \(Updater.currentVersion).") + (notes.isEmpty ? "" : "\n\n" + notes)
-            + "\n\n" + String(localized: "The app restarts after the update, and the service is updated with it.")
+        alert.informativeText = String(localized: "You have version \(Updater.currentVersion).")
+            + " " + String(localized: "The app restarts after the update, and the service is updated with it.")
+        alert.accessoryView = ReleaseNotesView.make(release.notes)
         alert.addButton(withTitle: String(localized: "Install Update"))
         alert.addButton(withTitle: String(localized: "Later"))
         alert.addButton(withTitle: String(localized: "Release Notes"))
