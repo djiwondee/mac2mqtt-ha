@@ -263,7 +263,7 @@ The blueprint `blueprints/script/wake_mac.yaml` does both. Add the *Wake on LAN*
 https://github.com/djiwondee/mac2mqtt-ha/blob/main/blueprints/script/wake_mac.yaml
 ```
 
-Create a script from it and pick the Mac's *MAC address*, *Alive* and *Display wake* entities. Running the script sends the packet, waits until the Mac is online and then turns on the display.
+Create a script from it and pick the Mac's *MAC address*, *Alive* and *Display wake* entities. Running the script sends the packet, waits until the Mac is online and then turns on the display. If the Mac is online already, it only turns on the display. If the Mac does not come online in time, the script ends with an error and shows a notification in Home Assistant, so a failed wake does not go unnoticed.
 
 If only the display is off, the Mac is still connected and *Display wake* alone is enough.
 
@@ -274,7 +274,13 @@ On a Mac with Wi-Fi only, waking is less reliable:
 - A MacBook may be set to wake for network access only on the power adapter.
 - The private Wi-Fi address macOS uses per network is no problem. The service reports the address the Mac actually uses in that network.
 
-If such a Mac must stay reachable from Home Assistant, turn off only the display instead of putting it to sleep. It stays connected, and *Display wake* is enough.
+*Power Nap* does not help either: during its wake-ups macOS runs only its own services, so the Mac2MQTT-HA service stays asleep and gets no commands.
+
+What works best for a MacBook with Wi-Fi only:
+
+- **On the power adapter**, let it turn off only the display: turn on *Prevent automatic sleeping on power adapter when the display is off* under *System Settings → Battery → Options*. The Mac then stays connected and uses very little power, and *Display wake* brings it back at once, without Wake-on-LAN.
+- **On battery**, let it sleep. That is what saves the battery, and waking it over the network is not meant to work there.
+- If you want Wake-on-LAN on the power adapter anyway, an Apple TV or HomePod as sleep proxy makes it work in most cases.
 
 ### Battery and power adapter
 
@@ -428,6 +434,7 @@ Home Assistant forms entity IDs once, when it first sees an entity, and keeps th
 - *Wake for network access* must be on, on a MacBook for the power source it is using.
 - The script waits only as long as set. Check the Mac's *Alive* sensor to see whether it came online at all.
 - Over Wi-Fi it depends on a sleep proxy (see [Waking the Mac from sleep](#waking-the-mac-from-sleep)). If you can, use Ethernet.
+- A MacBook with Wi-Fi only on battery cannot be woken over the network. On the power adapter, let it turn off only the display instead of sleeping.
 - Home Assistant must be in the same network, or the broadcast address in the script must point to the Mac's network.
 
 ### Everything is unavailable
