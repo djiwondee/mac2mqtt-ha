@@ -1,0 +1,600 @@
+import AppKit
+import IOKit.ps
+import Mac2MQTTCore
+import SwiftUI
+import UserNotifications
+
+/// Einstellungen im Stil der Systemeinstellungen: Seitenleiste links, gruppierte Formulare rechts.
+/// Alles kommt aus SwiftUI und AppKit, also aus macOS selbst; der Dienst lädt nichts davon.
+@MainActor @Observable
+final class SettingsModel {
+    var config: AppConfig
+    /// Zustand des Dienstes, wie im Menü.
+    var status: String
+    var health: ServiceHealth
+    let onSave: (AppConfig) -> Void
+    let onCheckForUpdates: () -> Void
+    let onOpenLog: () -> Void
+    /// Hardware dieses Macs: ändert sich nicht, solange das Fenster offen ist.
+    let hasBattery = batteryIsPresent()
+    let screenSavers = installedScreenSavers().map(\.name)
+    var notificationsAllowed: Bool?
+
+    init(config: AppConfig, status: String, health: ServiceHealth, onSave: @escaping (AppConfig) -> Void,
+         onCheckForUpdates: @escaping () -> Void, onOpenLog: @escaping () -> Void) {
+        self.config = config
+        self.status = status
+        self.health = health
+        self.onSave = onSave
+        self.onCheckForUpdates = onCheckForUpdates
+        self.onOpenLog = onOpenLog
+    }
+
+    /// Dieselbe Beschreibung, die der Dienst an Home Assistant schickt, aus den Eingaben im Fenster.
+    var discovery: Discovery {
+        Discovery(device: .init(id: "settings", name: config.computerName, model: macModel(), osVersion: "", suggestedArea: nil),
+                  baseTopic: config.baseTopic, prefix: config.discoveryPrefix, version: appVersion,
+                  hasBattery: hasBattery, apps: config.allowedApps, screenSavers: screenSavers,
+                  hasCamera: config.snapshotsEnabled, language: config.language)
+    }
+
+    func refreshNotificationPermission() async {
+        guard Bundle.main.bundleIdentifier != nil else { return }   // ohne Bundle wirft UNUserNotificationCenter
+        let settings = await UNUserNotificationCenter.current().notificationSettings()
+        notificationsAllowed = [.authorized, .provisional].contains(settings.authorizationStatus)
+    }
+
+    // Bindungen an die optionalen Teile der Konfiguration
+
+    var username: String {
+        get { config.mqtt.username ?? "" }
+        set { config.mqtt.username = newValue.isEmpty ? nil : newValue }
+    }
+    var password: String {
+        get { config.mqtt.password ?? "" }
+        set { config.mqtt.password = newValue.isEmpty ? nil : newValue }
+    }
+    var discoveryEnabled: Bool {
+        get { config.discoveryEnabled }
+        set { config.homeAssistant = with(config.homeAssistant ?? .init()) { $0.discovery = newValue } }
+    }
+    var area: String {
+        get { config.homeAssistant?.suggestedArea ?? "" }
+        set { config.homeAssistant = with(config.homeAssistant ?? .init()) { $0.suggestedArea = newValue.isEmpty ? nil : newValue } }
+    }
+    var language: Language {
+        get { config.language }
+        set { config.homeAssistant = with(config.homeAssistant ?? .init()) { $0.language = newValue.rawValue } }
+    }
+    var snapshots: Bool {
+        get { config.snapshotsEnabled }
+        set { config.camera = with(config.camera ?? .init()) { $0.snapshots = newValue } }
+    }
+    var apps: [String] {
+        get { config.apps ?? [] }
+        set { config.apps = newValue }
+    }
+
+    func save() {
+        var cleaned = config
+        cleaned.computerName = cleaned.computerName.trimmingCharacters(in: .whitespacesAndNewlines)
+        cleaned.mqtt.host = cleaned.mqtt.host.trimmingCharacters(in: .whitespacesAndNewlines)
+        cleaned.topics.base = cleaned.topics.base.trimmingCharacters(in: .whitespacesAndNewlines)
+        var homeAssistant = cleaned.homeAssistant ?? .init()
+        let area = homeAssistant.suggestedArea?.trimmingCharacters(in: .whitespacesAndNewlines) ?? ""
+        homeAssistant.suggestedArea = area.isEmpty ? nil : area
+        // Immer festhalten: Die Namen sollen sich nicht ändern, nur weil der Mac später eine andere Sprache hat.
+        homeAssistant.language = config.language.rawValue
+        cleaned.homeAssistant = homeAssistant
+        onSave(cleaned)
+    }
+}
+
+private func with<T>(_ value: T, _ change: (inout T) -> Void) -> T {
+    var copy = value
+    change(&copy)
+    return copy
+}
+
+private func batteryIsPresent() -> Bool {
+    let info = IOPSCopyPowerSourcesInfo().takeRetainedValue()
+    return (IOPSCopyPowerSourcesList(info).takeRetainedValue() as [CFTypeRef]).contains {
+        let source = IOPSGetPowerSourceDescription(info, $0)?.takeUnretainedValue() as? [String: Any]
+        return source?[kIOPSTypeKey] as? String == kIOPSInternalBatteryType && source?[kIOPSIsPresentKey] as? Bool == true
+    }
+}
+
+/// Für die Farbe des Punkts neben dem Status.
+enum ServiceHealth { case good, warning, off }
+
+private func macOSVersion() -> String {
+    let v = ProcessInfo.processInfo.operatingSystemVersion
+    return "\(v.majorVersion).\(v.minorVersion)" + (v.patchVersion > 0 ? ".\(v.patchVersion)" : "")
+}
+
+/// Modellkennung wie „iMac19,1“.
+func macModel() -> String {
+    var size = 0
+    guard sysctlbyname("hw.model", nil, &size, nil, 0) == 0, size > 0 else { return "Mac" }
+    var buffer = [UInt8](repeating: 0, count: size)
+    guard sysctlbyname("hw.model", &buffer, &size, nil, 0) == 0 else { return "Mac" }
+    return String(decoding: buffer.prefix { $0 != 0 }, as: UTF8.self)
+}
+
+enum SettingsPane: String, CaseIterable, Identifiable {
+    case overview, connection, homeAssistant, security, about
+    var id: Self { self }
+
+    var title: LocalizedStringKey {
+        switch self {
+        case .overview: "Overview"
+        case .connection: "Connection"
+        case .homeAssistant: "Home Assistant"
+        case .security: "Security"
+        case .about: "About"
+        }
+    }
+
+    var symbol: String {
+        switch self {
+        case .overview: "square.grid.2x2.fill"
+        case .connection: "network"
+        case .homeAssistant: "house.fill"
+        case .security: "lock.shield.fill"
+        case .about: "info.circle.fill"
+        }
+    }
+
+    var color: Color {
+        switch self {
+        case .overview: .blue
+        case .connection: .indigo
+        case .homeAssistant: .cyan
+        case .security: .orange
+        case .about: .gray
+        }
+    }
+}
+
+/// Symbol in einem farbigen Quadrat, wie in der Seitenleiste der Systemeinstellungen.
+struct SettingsIcon: View {
+    let symbol: String
+    let color: Color
+    var size: CGFloat = 20
+
+    var body: some View {
+        Image(systemName: symbol)
+            .font(.system(size: size * 0.55, weight: .semibold))
+            .foregroundStyle(.white)
+            .frame(width: size, height: size)
+            .background(color.gradient, in: RoundedRectangle(cornerRadius: size * 0.25, style: .continuous))
+    }
+}
+
+struct SettingsView: View {
+    @Bindable var model: SettingsModel
+    @State private var pane: SettingsPane?
+    let close: () -> Void
+
+    init(model: SettingsModel, initialPane: SettingsPane = .overview, close: @escaping () -> Void) {
+        self.model = model
+        _pane = State(initialValue: initialPane)
+        self.close = close
+    }
+
+    var body: some View {
+        NavigationSplitView {
+            List(SettingsPane.allCases, selection: $pane) { pane in
+                Label { Text(pane.title) } icon: { SettingsIcon(symbol: pane.symbol, color: pane.color) }
+                    .tag(pane)
+            }
+            .navigationSplitViewColumnWidth(190)
+        } detail: {
+            Group {
+                switch pane ?? .overview {
+                case .overview: OverviewPane(model: model)
+                case .connection: ConnectionPane(model: model)
+                case .homeAssistant: HomeAssistantPane(model: model)
+                case .security: SecurityPane(model: model)
+                case .about: AboutPane(model: model)
+                }
+            }
+            .navigationTitle(Text((pane ?? .overview).title))
+            .safeAreaInset(edge: .bottom) {
+                HStack {
+                    Spacer()
+                    Button("Cancel", action: close).keyboardShortcut(.cancelAction)
+                    Button("Save") { model.save() }.keyboardShortcut(.defaultAction)
+                }
+                .padding(.horizontal, 20)
+                .padding(.vertical, 12)
+                .background(.bar)
+                .overlay(alignment: .top) { Divider() }
+            }
+        }
+        .frame(minWidth: 760, minHeight: 540)
+        .task { await model.refreshNotificationPermission() }
+    }
+}
+
+/// Erklärung unter einem Abschnitt, linksbündig und klein wie in den Systemeinstellungen.
+struct Footnote: View {
+    let text: Text
+    init(_ key: LocalizedStringKey) { text = Text(key) }
+
+    var body: some View {
+        text.font(.footnote).foregroundStyle(.secondary).multilineTextAlignment(.leading)
+            .frame(maxWidth: .infinity, alignment: .leading)
+            .fixedSize(horizontal: false, vertical: true)
+    }
+}
+
+// MARK: - Übersicht
+
+/// Wie Home Assistant die Typen nennt, mit einem passenden Symbol.
+private enum Platform {
+    static func name(_ platform: String) -> LocalizedStringKey {
+        switch platform {
+        case "sensor": "Sensor"
+        case "binary_sensor": "Binary sensor"
+        case "switch": "Switch"
+        case "button": "Button"
+        case "number": "Number"
+        case "select": "Select"
+        case "text": "Text"
+        case "notify": "Notify"
+        case "image": "Image"
+        default: LocalizedStringKey(platform)
+        }
+    }
+
+    static func symbol(_ platform: String) -> String {
+        switch platform {
+        case "sensor": "gauge.with.dots.needle.33percent"
+        case "binary_sensor": "circle.lefthalf.filled"
+        case "switch": "switch.2"
+        case "button": "button.programmable"
+        case "number": "slider.horizontal.3"
+        case "select": "list.bullet"
+        case "text": "character.cursor.ibeam"
+        case "notify": "bell"
+        case "image": "photo"
+        default: "questionmark.circle"
+        }
+    }
+}
+
+private struct EntityGroup: Identifiable {
+    let title: LocalizedStringKey
+    let symbol: String
+    let color: Color
+    let keys: [String]
+    var id: String { keys.joined() }
+
+    @MainActor static let all: [EntityGroup] = [
+        .init(title: "Status", symbol: "checkmark.circle.fill", color: .green,
+              keys: ["alive", "locked", "display", "display_changed_at"]),
+        .init(title: "Sound and speech", symbol: "speaker.wave.2.fill", color: .pink,
+              keys: ["volume", "mute", "say", "say_text"]),
+        .init(title: "Display and screen", symbol: "display", color: .blue,
+              keys: ["display_power", "display_sleep", "display_wake", "lock_screen", "start_screensaver", "screensaver"]),
+        .init(title: "Media", symbol: "play.circle.fill", color: .purple,
+              keys: ["media_playing", "media_title", "media_artist", "media_app", "media_playback", "play_pause"]),
+        .init(title: "Power", symbol: "bolt.fill", color: .yellow,
+              keys: ["sleep", "shutdown", "battery", "plugged_in", "charging"]),
+        .init(title: "Notifications and apps", symbol: "bell.badge.fill", color: .red,
+              keys: ["notification", "notification_text", "app"]),
+        .init(title: "Camera", symbol: "camera.fill", color: .teal, keys: ["snapshot", "take_snapshot"]),
+        .init(title: "Network", symbol: "network", color: .indigo, keys: ["mac_address", "ip_address"])
+    ]
+}
+
+struct OverviewPane: View {
+    let model: SettingsModel
+
+    var body: some View {
+        let entities = model.discovery.entities
+        let byKey = Dictionary(entities.map { ($0.key, $0) }, uniquingKeysWith: { first, _ in first })
+        let grouped = Set(EntityGroup.all.flatMap(\.keys))
+        let others = entities.filter { !grouped.contains($0.key) }
+        let groups = EntityGroup.all.map { ($0, $0.keys.compactMap { byKey[$0] }) }.filter { !$0.1.isEmpty }
+            + (others.isEmpty ? [] : [(EntityGroup(title: "Other", symbol: "ellipsis.circle.fill", color: .gray,
+                                                   keys: others.map(\.key)), others)])
+
+        ScrollView {
+            VStack(alignment: .leading, spacing: 16) {
+                DeviceCard(model: model, entityCount: entities.count)
+                if model.config.discoveryEnabled {
+                    LazyVGrid(columns: [GridItem(.adaptive(minimum: 250), spacing: 12, alignment: .top)], spacing: 12) {
+                        ForEach(groups, id: \.0.id) { group, members in
+                            GroupCard(group: group, entities: members)
+                        }
+                    }
+                    Text("This is what Home Assistant creates for this Mac with the settings shown here. Battery, screen savers and camera appear only where this Mac has them or you allow them.")
+                        .font(.footnote)
+                        .foregroundStyle(.secondary)
+                }
+            }
+            .padding(20)
+        }
+        .defaultScrollAnchor(.top)
+    }
+}
+
+private struct DeviceCard: View {
+    let model: SettingsModel
+    let entityCount: Int
+
+    var body: some View {
+        HStack(spacing: 16) {
+            Image(nsImage: NSImage(named: NSImage.computerName) ?? NSImage())
+                .resizable()
+                .frame(width: 64, height: 64)
+            VStack(alignment: .leading, spacing: 4) {
+                Text(model.config.computerName.isEmpty ? Host.current().localizedName ?? "Mac" : model.config.computerName)
+                    .font(.title2.weight(.semibold))
+                Text(verbatim: "\(macModel()) · macOS \(macOSVersion())")
+                    .font(.callout)
+                    .foregroundStyle(.secondary)
+                Label {
+                    Text(model.status)
+                } icon: {
+                    Image(systemName: "circle.fill").foregroundStyle(statusColor).font(.system(size: 8))
+                }
+                .font(.callout)
+            }
+            Spacer()
+            VStack(alignment: .trailing, spacing: 2) {
+                if model.config.discoveryEnabled {
+                    Text(verbatim: "\(entityCount)").font(.system(size: 34, weight: .semibold, design: .rounded))
+                    Text("entities in Home Assistant").font(.caption).foregroundStyle(.secondary)
+                } else {
+                    Text("Not announced to Home Assistant").font(.callout).foregroundStyle(.secondary)
+                }
+            }
+        }
+        .padding(16)
+        .background(.background.secondary, in: RoundedRectangle(cornerRadius: 12, style: .continuous))
+    }
+
+    private var statusColor: Color {
+        switch model.health {
+        case .good: .green
+        case .warning: .orange
+        case .off: .gray
+        }
+    }
+}
+
+private struct GroupCard: View {
+    let group: EntityGroup
+    let entities: [Discovery.Entity]
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 10) {
+            HStack(spacing: 8) {
+                SettingsIcon(symbol: group.symbol, color: group.color, size: 22)
+                Text(group.title).font(.headline)
+                Spacer()
+                Text(verbatim: "\(entities.count)")
+                    .font(.caption.weight(.semibold))
+                    .padding(.horizontal, 7).padding(.vertical, 2)
+                    .background(.quaternary, in: Capsule())
+            }
+            ForEach(entities, id: \.key) { entity in
+                HStack(spacing: 8) {
+                    Image(systemName: Platform.symbol(entity.platform))
+                        .foregroundStyle(group.color)
+                        .frame(width: 18)
+                    Text(verbatim: entity.name).lineLimit(1)
+                    Spacer(minLength: 8)
+                    Text(Platform.name(entity.platform))
+                        .font(.caption)
+                        .foregroundStyle(.secondary)
+                }
+                .font(.callout)
+            }
+        }
+        .padding(14)
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .background(.background.secondary, in: RoundedRectangle(cornerRadius: 12, style: .continuous))
+    }
+}
+
+// MARK: - Verbindung
+
+struct ConnectionPane: View {
+    @Bindable var model: SettingsModel
+
+    var body: some View {
+        Form {
+            Section {
+                LabeledContent("Status", value: model.status)
+            }
+            Section {
+                TextField("Host", text: $model.config.mqtt.host, prompt: Text(verbatim: "homeassistant.local"))
+                TextField("Port", value: $model.config.mqtt.port, format: .number.grouping(.never))
+                Toggle("Use TLS", isOn: $model.config.mqtt.useTLS)
+            } header: {
+                Text("MQTT broker")
+            } footer: {
+                Footnote("Usually port 1883, or 8883 with TLS.")
+            }
+            Section {
+                TextField("User", text: $model.username)
+                SecureField("Password", text: $model.password)
+            } header: {
+                Text("Sign-in")
+            } footer: {
+                Footnote("The password is stored in the keychain, not in the settings file.")
+            }
+            Section {
+                TextField("Topic base", text: $model.config.topics.base)
+            } header: {
+                Text("Topics")
+            } footer: {
+                Footnote("Status and commands use topics under \(model.config.baseTopic)/.")
+            }
+        }
+        .formStyle(.grouped)
+    }
+}
+
+// MARK: - Home Assistant
+
+struct HomeAssistantPane: View {
+    @Bindable var model: SettingsModel
+
+    var body: some View {
+        Form {
+            Section {
+                Toggle("Announce this Mac to Home Assistant", isOn: $model.discoveryEnabled)
+            } footer: {
+                Footnote("Home Assistant then creates the device and all its entities through MQTT discovery. No integration needs to be installed.")
+            }
+            Section {
+                TextField("Computer name", text: $model.config.computerName)
+                TextField("Home Assistant area", text: $model.area, prompt: Text("optional"))
+                Picker("Names in Home Assistant", selection: $model.language) {
+                    ForEach(Language.allCases, id: \.self) { Text(verbatim: $0.displayName).tag($0) }
+                }
+            } header: {
+                Text("Device")
+            } footer: {
+                Footnote("The area is only used when Home Assistant creates the device. Entity IDs follow the computer name and the language of the names.")
+            }
+        }
+        .formStyle(.grouped)
+    }
+}
+
+// MARK: - Sicherheit
+
+struct SecurityPane: View {
+    @Bindable var model: SettingsModel
+
+    var body: some View {
+        Form {
+            Section {
+                Label("Home Assistant can only trigger a fixed set of commands, with strictly checked values. There is no command that runs a shell script.",
+                      systemImage: "checkmark.shield")
+            } header: {
+                Text("Commands")
+            }
+            Section {
+                AppList(apps: $model.apps)
+                    .frame(height: 150)
+            } header: {
+                Text("Apps that may be started")
+            } footer: {
+                Footnote("Only these apps can be started from Home Assistant, in this order in the selection.")
+            }
+            Section {
+                Toggle("Allow camera snapshots from Home Assistant", isOn: $model.snapshots)
+            } header: {
+                Text("Camera")
+            } footer: {
+                Footnote("Anyone who can write to your broker can then take a picture, and anyone who can read it can see it. Use a broker password, and TLS if you do not trust the network.")
+            }
+            Section {
+                PermissionRow(title: "Notifications", reason: "Shows notifications and asks once.",
+                              allowed: model.notificationsAllowed,
+                              url: "x-apple.systempreferences:com.apple.Notifications-Settings.extension")
+                PermissionRow(title: "Local network", reason: "Needed to reach a broker in your network.",
+                              url: "x-apple.systempreferences:com.apple.preference.security?Privacy_LocalNetwork")
+                PermissionRow(title: "Automation", reason: "Shutting down, and resuming some players after Say.",
+                              url: "x-apple.systempreferences:com.apple.preference.security?Privacy_Automation")
+                if model.snapshots {
+                    PermissionRow(title: "Camera", reason: "macOS asks at the first snapshot.",
+                                  url: "x-apple.systempreferences:com.apple.preference.security?Privacy_Camera")
+                }
+                PermissionRow(title: "Accessibility", reason: "Only if locking the screen has to fall back to the keyboard shortcut.",
+                              url: "x-apple.systempreferences:com.apple.preference.security?Privacy_Accessibility")
+            } header: {
+                Text("macOS permissions")
+            }
+        }
+        .formStyle(.grouped)
+    }
+}
+
+private struct PermissionRow: View {
+    let title: LocalizedStringKey
+    let reason: LocalizedStringKey
+    var allowed: Bool? = nil
+    let url: String
+
+    var body: some View {
+        HStack {
+            VStack(alignment: .leading, spacing: 2) {
+                Text(title)
+                Text(reason).font(.caption).foregroundStyle(.secondary)
+            }
+            Spacer()
+            if let allowed {
+                Image(systemName: allowed ? "checkmark.circle.fill" : "exclamationmark.circle.fill")
+                    .foregroundStyle(allowed ? .green : .orange)
+                    .help(allowed ? Text("Allowed") : Text("Not allowed"))
+            }
+            Button("Open") {
+                if let target = URL(string: url) { NSWorkspace.shared.open(target) }
+            }
+        }
+    }
+}
+
+/// Die bisherige AppKit-Liste mit Ziehen, Symbolen und Löschtaste.
+private struct AppList: NSViewRepresentable {
+    @Binding var apps: [String]
+
+    func makeNSView(context: Context) -> AppListView {
+        let view = AppListView()
+        view.apps = apps
+        view.onChange = { apps = $0 }
+        return view
+    }
+
+    func updateNSView(_ view: AppListView, context: Context) {
+        if view.apps != apps { view.apps = apps }
+    }
+}
+
+// MARK: - Info
+
+struct AboutPane: View {
+    let model: SettingsModel
+
+    var body: some View {
+        Form {
+            Section {
+                HStack(spacing: 16) {
+                    Image(nsImage: NSApp.applicationIconImage).resizable().frame(width: 72, height: 72)
+                    VStack(alignment: .leading, spacing: 4) {
+                        Text(verbatim: AppIdentity.current.name).font(.title2.weight(.semibold))
+                        Text("Version \(appVersion)").foregroundStyle(.secondary)
+                    }
+                }
+                .padding(.vertical, 4)
+            }
+            Section {
+                LabeledContent("Updates") {
+                    Button("Check for Updates …", action: model.onCheckForUpdates)
+                }
+                LabeledContent("Log") {
+                    Button("Open Log", action: model.onOpenLog)
+                }
+            }
+            Section {
+                Link(destination: URL(string: "https://github.com/djiwondee/mac2mqtt-ha#readme")!) {
+                    Label("Instructions and troubleshooting", systemImage: "book")
+                }
+                Link(destination: URL(string: "https://github.com/djiwondee/mac2mqtt-ha/releases")!) {
+                    Label("Releases", systemImage: "shippingbox")
+                }
+            } footer: {
+                Footnote("Based on mac2mqtt by dr-apple. MIT license.")
+            }
+        }
+        .formStyle(.grouped)
+    }
+}

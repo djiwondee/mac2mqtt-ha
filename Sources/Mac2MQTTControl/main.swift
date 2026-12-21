@@ -1,4 +1,5 @@
 import AppKit
+import SwiftUI
 import Foundation
 import Mac2MQTTCore
 import Mac2MQTTKeychain
@@ -242,6 +243,7 @@ func loadService(_ label: String = AppIdentity.current.serviceLabel, plist: Stri
 final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate, UNUserNotificationCenterDelegate {
     private var statusItem: NSStatusItem!
     private var settingsWindow: NSWindow?
+    private var settingsModel: SettingsModel?
     private var updateTimer: Timer?
     private var updateMenuItem: NSMenuItem?
     private var availableRelease: ReleaseInfo?
@@ -314,10 +316,19 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate, UNUser
     }
 
     private func refreshStateTitle() {
+        let (text, health) = statusText()
+        setStatus(text)
+        settingsModel?.status = text
+        settingsModel?.health = health
+    }
+
+    private func statusText() -> (String, ServiceHealth) {
         switch serviceState() {
-        case .running: setStatus(runningStatus())
-        case .notRunning: setStatus(String(localized: "not running – see Log"))
-        case .stopped: setStatus(String(localized: "stopped"))
+        case .running:
+            let connected = ConnectionStatus.read(fromDirectory: Paths.appDir)?.state == .connected
+            return (runningStatus(), connected ? .good : .warning)
+        case .notRunning: return (String(localized: "not running – see Log"), .warning)
+        case .stopped: return (String(localized: "stopped"), .off)
         }
     }
 
@@ -386,15 +397,22 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate, UNUser
                 return
             }
         }
-        let vc = SettingsViewController(config: cfg) { [weak self] newConfig in
-            self?.save(newConfig)
-        }
-        let window = NSWindow(contentViewController: vc)
+        let (status, health) = statusText()
+        let model = SettingsModel(config: cfg, status: status, health: health,
+                                  onSave: { [weak self] in self?.save($0) },
+                                  onCheckForUpdates: { [weak self] in self?.checkForUpdates(interactive: true) },
+                                  onOpenLog: { [weak self] in self?.openLog() })
+        let window = NSWindow(contentRect: NSRect(x: 0, y: 0, width: 820, height: 600),
+                              styleMask: [.titled, .closable, .miniaturizable, .resizable, .fullSizeContentView],
+                              backing: .buffered, defer: false)
+        window.contentViewController = NSHostingController(rootView: SettingsView(model: model) { [weak window] in window?.close() })
         window.isReleasedWhenClosed = false   // gehört ARC, sonst doppelt freigegeben
-        window.title = String(localized: "mac2mqtt Settings")
-        window.setContentSize(NSSize(width: 540, height: vc.view.fittingSize.height))
-        window.styleMask = [.titled, .closable, .miniaturizable]
+        window.title = String(localized: "Mac2MQTT-HA Settings")
+        window.toolbar = NSToolbar()          // damit die Seitenleiste bis oben reicht, wie in den Systemeinstellungen
+        window.toolbarStyle = .unified
+        window.setContentSize(NSSize(width: 820, height: 600))
         window.center()
+        settingsModel = model
         bringToFront(window)
         settingsWindow = window
     }
@@ -533,145 +551,6 @@ extension Language {
         case .english: "English"
         case .german: "Deutsch"
         }
-    }
-}
-
-final class SettingsViewController: NSViewController {
-    private var config: AppConfig
-    private let onSave: (AppConfig) -> Void
-
-    private let computerName = NSTextField()
-    private let mqttHost = NSTextField()
-    private let mqttPort = NSTextField()
-    private let mqttUser = NSTextField()
-    private let mqttPass = NSSecureTextField()
-    private let mqttTls = NSButton(checkboxWithTitle: String(localized: "Enable MQTT TLS"), target: nil, action: nil)
-    private let topicBase = NSTextField()
-    private let discovery = NSButton(checkboxWithTitle: String(localized: "Announce this Mac to Home Assistant"), target: nil, action: nil)
-    private let snapshots = NSButton(checkboxWithTitle: String(localized: "Allow camera snapshots from Home Assistant"), target: nil, action: nil)
-    private let area = NSTextField()
-    private let language = NSPopUpButton()
-    private let apps = AppListView()
-
-    init(config: AppConfig, onSave: @escaping (AppConfig) -> Void) {
-        self.config = config
-        self.onSave = onSave
-        super.init(nibName: nil, bundle: nil)
-    }
-
-    required init?(coder: NSCoder) {
-        fatalError("init(coder:) has not been implemented")
-    }
-
-    override func loadView() {
-        let root = NSView()
-        root.translatesAutoresizingMaskIntoConstraints = false
-        view = root
-
-        let grid = NSGridView(views: [
-            [label(String(localized: "Computer name")), computerName],
-            [label(String(localized: "MQTT host")), mqttHost],
-            [label(String(localized: "MQTT port")), mqttPort],
-            [label(String(localized: "MQTT user")), mqttUser],
-            [label(String(localized: "MQTT password")), mqttPass],
-            [label(String(localized: "Topic base")), topicBase],
-            [label(String(localized: "Home Assistant area")), area],
-            [label(String(localized: "Names in Home Assistant")), language],
-            [label(String(localized: "Apps that may be started")), apps]
-        ])
-        language.addItems(withTitles: Language.allCases.map(\.displayName))
-        area.placeholderString = String(localized: "optional, used when the device is first created")
-        grid.translatesAutoresizingMaskIntoConstraints = false
-        grid.rowSpacing = 10
-        grid.columnSpacing = 12
-        grid.column(at: 0).xPlacement = .trailing
-        grid.column(at: 1).xPlacement = .fill
-        grid.column(at: 1).width = 300
-
-        let cancelButton = NSButton(title: String(localized: "Cancel"), target: self, action: #selector(cancelTapped))
-        cancelButton.keyEquivalent = "\u{1b}"   // Escape
-        let saveButton = NSButton(title: String(localized: "Save"), target: self, action: #selector(saveTapped))
-        saveButton.keyEquivalent = "\r"
-        let buttons = NSStackView(views: [cancelButton, saveButton])
-        buttons.spacing = 12
-        buttons.translatesAutoresizingMaskIntoConstraints = false
-        mqttTls.translatesAutoresizingMaskIntoConstraints = false
-
-        root.addSubview(grid)
-        discovery.translatesAutoresizingMaskIntoConstraints = false
-        root.addSubview(mqttTls)
-        root.addSubview(discovery)
-        snapshots.translatesAutoresizingMaskIntoConstraints = false
-        root.addSubview(snapshots)
-        root.addSubview(buttons)
-
-        NSLayoutConstraint.activate([
-            grid.topAnchor.constraint(equalTo: root.topAnchor, constant: 20),
-            grid.leadingAnchor.constraint(equalTo: root.leadingAnchor, constant: 20),
-            grid.trailingAnchor.constraint(equalTo: root.trailingAnchor, constant: -20),
-
-            mqttTls.topAnchor.constraint(equalTo: grid.bottomAnchor, constant: 16),
-            mqttTls.leadingAnchor.constraint(equalTo: grid.leadingAnchor),
-
-            discovery.topAnchor.constraint(equalTo: mqttTls.bottomAnchor, constant: 8),
-            discovery.leadingAnchor.constraint(equalTo: grid.leadingAnchor),
-
-            snapshots.topAnchor.constraint(equalTo: discovery.bottomAnchor, constant: 8),
-            snapshots.leadingAnchor.constraint(equalTo: grid.leadingAnchor),
-
-            buttons.topAnchor.constraint(equalTo: snapshots.bottomAnchor, constant: 20),
-            buttons.trailingAnchor.constraint(equalTo: grid.trailingAnchor),
-            buttons.bottomAnchor.constraint(equalTo: root.bottomAnchor, constant: -20)
-        ])
-
-        fillValues()
-    }
-
-    private func label(_ text: String) -> NSTextField {
-        let l = NSTextField(labelWithString: text)
-        l.font = .systemFont(ofSize: 12)
-        return l
-    }
-
-    private func fillValues() {
-        computerName.stringValue = config.computerName
-        mqttHost.stringValue = config.mqtt.host
-        mqttPort.stringValue = String(config.mqtt.port)
-        mqttUser.stringValue = config.mqtt.username ?? ""
-        mqttPass.stringValue = config.mqtt.password ?? ""
-        topicBase.stringValue = config.topics.base
-        mqttTls.state = config.mqtt.useTLS ? .on : .off
-        discovery.state = config.discoveryEnabled ? .on : .off
-        snapshots.state = config.snapshotsEnabled ? .on : .off
-        area.stringValue = config.homeAssistant?.suggestedArea ?? ""
-        language.selectItem(at: Language.allCases.firstIndex(of: config.language) ?? 0)
-        apps.apps = config.allowedApps
-    }
-
-    @objc private func cancelTapped() {
-        view.window?.close()
-    }
-
-    @objc private func saveTapped() {
-        config.computerName = computerName.stringValue.trimmingCharacters(in: .whitespacesAndNewlines)
-        config.mqtt.host = mqttHost.stringValue.trimmingCharacters(in: .whitespacesAndNewlines)
-        config.mqtt.port = Int(mqttPort.stringValue) ?? 1883
-        config.mqtt.username = mqttUser.stringValue.isEmpty ? nil : mqttUser.stringValue
-        config.mqtt.password = mqttPass.stringValue.isEmpty ? nil : mqttPass.stringValue
-        config.mqtt.useTLS = mqttTls.state == .on
-        config.topics.base = topicBase.stringValue.trimmingCharacters(in: .whitespacesAndNewlines)
-        var homeAssistant = config.homeAssistant ?? .init()
-        homeAssistant.discovery = discovery.state == .on
-        let areaName = area.stringValue.trimmingCharacters(in: .whitespacesAndNewlines)
-        homeAssistant.suggestedArea = areaName.isEmpty ? nil : areaName
-        // Immer festhalten: Die Namen sollen sich nicht ändern, nur weil der Mac später eine andere Sprache hat.
-        homeAssistant.language = Language.allCases[language.indexOfSelectedItem].rawValue
-        config.homeAssistant = homeAssistant
-        config.apps = apps.apps
-        var camera = config.camera ?? .init()
-        camera.snapshots = snapshots.state == .on
-        config.camera = camera
-        onSave(config)
     }
 }
 

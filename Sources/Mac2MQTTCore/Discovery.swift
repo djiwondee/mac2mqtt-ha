@@ -216,6 +216,20 @@ public struct Discovery {
         busy ? #"{"text":"…"}"# : #"{"text":""}"#   // eine leere Nachricht würde das retained Topic löschen
     }
 
+    /// Eine Entität, wie Home Assistant sie anlegt, für die Übersicht in den Einstellungen.
+    public struct Entity: Equatable, Sendable {
+        public let key: String
+        /// Typ in Home Assistant, etwa „sensor“ oder „button“.
+        public let platform: String
+        /// Name in der gewählten Sprache.
+        public let name: String
+    }
+
+    public var entities: [Entity] {
+        components.map { Entity(key: $0.key, platform: $0.value["platform"] as? String ?? "", name: $0.value["name"] as? String ?? $0.key) }
+            .sorted { $0.key < $1.key }
+    }
+
     static let alwaysAvailable: Set<String> = ["alive", "mac_address", "ip_address"]
 
     private func status(_ name: String) -> String { "\(baseTopic)/status/\(name)" }

@@ -13,8 +13,13 @@ final class AppListView: NSView, NSTableViewDataSource, NSTableViewDelegate {
     private var downButton: NSButton!
 
     var apps: [String] = [] {
-        didSet { table.reloadData(); updateButtons() }
+        didSet {
+            table.reloadData(); updateButtons()
+            if apps != oldValue { onChange?(apps) }
+        }
     }
+    /// Nach jeder Änderung der Liste, auch durch Ziehen oder Löschen.
+    var onChange: (([String]) -> Void)?
 
     init() {
         super.init(frame: .zero)

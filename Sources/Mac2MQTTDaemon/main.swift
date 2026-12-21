@@ -457,35 +457,6 @@ func displayWake() throws {
     _ = try runProcess("/usr/bin/caffeinate", ["-u", "-t", "2"])
 }
 
-struct InstalledScreenSaver {
-    let name: String
-    let path: String
-
-    var moduleName: String {
-        URL(fileURLWithPath: path).deletingPathExtension().lastPathComponent
-    }
-}
-
-func installedScreenSavers() -> [InstalledScreenSaver] {
-    let fm = FileManager.default
-    let paths = [
-        "\(NSHomeDirectory())/Library/Screen Savers",
-        "/Library/Screen Savers"
-    ]
-
-    return paths.flatMap { directory -> [InstalledScreenSaver] in
-        guard let items = try? fm.contentsOfDirectory(atPath: directory) else { return [] }
-        return items
-            .filter { $0.hasSuffix(".saver") }
-            .map { item in
-                let path = "\(directory)/\(item)"
-                let name = URL(fileURLWithPath: item).deletingPathExtension().lastPathComponent
-                return InstalledScreenSaver(name: name, path: path)
-            }
-    }
-    .sorted { $0.name.localizedCaseInsensitiveCompare($1.name) == .orderedAscending }
-}
-
 func setScreenSaver(_ saver: InstalledScreenSaver) throws {
     _ = try runProcess("/usr/bin/defaults", [
         "-currentHost", "write", "com.apple.screensaver", "moduleDict",

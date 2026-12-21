@@ -2,6 +2,13 @@
 
 Each section becomes the release notes of its version on GitHub. Write for people who use the app, not for developers: what is new, what changed, and what they have to do.
 
+## 1.1b
+
+**New**
+- **Settings in the style of System Settings.** A sidebar leads to Overview, Connection, Home Assistant, Security and About. Connection, Home Assistant and security settings are now kept apart.
+- **Overview.** It shows this Mac and every entity it creates in Home Assistant, grouped like a dashboard: status, sound, display, media, power, notifications, camera and network. It changes as you edit, before you save.
+- **Permissions at a glance.** The Security section lists the macOS permissions the app may need, with a button to each in System Settings.
+
 ## 1.0b2
 
 **New**
