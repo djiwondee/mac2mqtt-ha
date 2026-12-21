@@ -1,6 +1,6 @@
-# Mac2MQTT-HA
+# Mac2MQTT for Home Assistant
 
-A lightweight macOS menu bar app with a background service that connects your Mac to Home Assistant over MQTT. The Mac reports its state, and Home Assistant can control volume, display, media playback, notifications and more.
+A lightweight macOS menu bar app with a background service that connects your Mac to Home Assistant over MQTT. In *Applications* it is called `Mac2MQTT-HA`. The Mac reports its state, and Home Assistant can control volume, display, media playback, notifications and more.
 
 Home Assistant needs nothing but its standard [MQTT integration](https://www.home-assistant.io/integrations/mqtt/). The Mac shows up there by itself as one device with all its entities.
 
