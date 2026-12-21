@@ -272,7 +272,13 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate, NSWind
         } else if let error = movePasswordToKeychainIfNeeded() {
             showAlert(String(localized: "The password was not moved to the keychain"), error)
         }
-        if !showInMenuBar { openSettings() }
+        // Erster Start: Wer die App öffnet, will sie einrichten, also gleich mit „Verbindung“ beginnen.
+        if !FileManager.default.fileExists(atPath: Paths.plistPath) {
+            UserDefaults.standard.set(SettingsPane.connection.rawValue, forKey: "settingsPane")
+            openSettings()
+        } else if !showInMenuBar {
+            openSettings()
+        }
         // Automatisch nach Updates suchen: kurz nach dem Start, danach alle 24 Stunden
         DispatchQueue.main.asyncAfter(deadline: .now() + 15) { [weak self] in self?.checkForUpdates(interactive: false) }
         updateTimer = Timer.scheduledTimer(withTimeInterval: 24 * 3600, repeats: true) { [weak self] _ in

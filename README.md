@@ -57,7 +57,7 @@ You need macOS 14 or later, an MQTT broker, and Home Assistant with the MQTT int
    - Apple silicon: `Mac2MQTT-HA-ARM.zip`
    - Intel: `Mac2MQTT-HA-Intel_x64.zip`
 2. Unpack it, move `Mac2MQTT-HA.app` to *Applications* and open it. If macOS blocks it, see [Troubleshooting](#macos-does-not-open-the-app).
-3. Click the icon in the menu bar and choose **Settings…**. Under *Connection*, enter the broker's host, user and password, and under *Home Assistant* a name for this Mac.
+3. On the first start the settings open by themselves; later you find them in the menu bar under **Settings…**. Under *Connection*, enter the broker's host, user and password, and under *Home Assistant* a name for this Mac.
 4. Close the window and let the app start the service.
 5. Allow what macOS asks for (see [Permissions](#permissions)).
 
