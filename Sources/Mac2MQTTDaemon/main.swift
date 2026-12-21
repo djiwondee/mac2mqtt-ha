@@ -755,6 +755,8 @@ final class Daemon: NSObject, CocoaMQTTDelegate, @unchecked Sendable {
     /// Only on the workQueue.
     private var permissions = PermissionStatus()
     private var clearedStreamTopics = false
+    private let networkWake = NetworkWakeListener()
+    private var clearedWakePort = false
 
     /// Bei „Offline“ (Ruhezustand, Beenden) wartet der Dienst kurz auf die Bestätigung des Brokers.
     private static let offlineTimeout: TimeInterval = 2
@@ -830,6 +832,7 @@ final class Daemon: NSObject, CocoaMQTTDelegate, @unchecked Sendable {
         reportConnection(.connecting)
         registerPowerNotifications()
         registerSignals()
+        startNetworkWake()
         requestCameraPermission()
         stream.onChange = { [weak self] on, clients in
             guard let self else { return }
@@ -1041,7 +1044,8 @@ final class Daemon: NSObject, CocoaMQTTDelegate, @unchecked Sendable {
             baseTopic: baseTopic, prefix: config.discoveryPrefix, version: appVersion,
             hasBattery: batteryStatus() != nil, apps: config.allowedApps,
             screenSavers: installedScreenSavers().map(\.name),
-            hasCamera: config.snapshotsEnabled, hasCameraStream: config.streamEnabled, language: config.language)
+            hasCamera: config.snapshotsEnabled, hasCameraStream: config.streamEnabled,
+            hasNetworkWake: config.networkWakeEnabled, language: config.language)
         do {
             // Einmal pro Start: Entitäten entfernen lassen, die es nicht mehr gibt (z. B. App-Liste geleert).
             if !removedAbsentEntities, !discovery.absentComponents.isEmpty {
@@ -1119,11 +1123,26 @@ final class Daemon: NSObject, CocoaMQTTDelegate, @unchecked Sendable {
         publishStatusTopic("media", (nowPlaying.media ?? MediaInfo()).payload)
     }
 
-    /// Bleibt retained stehen, wenn der Mac schläft: Genau dann braucht Home Assistant die MAC-Adresse.
+    /// Stays retained while the Mac sleeps: that is when Home Assistant needs the addresses.
     private func publishNetworkIdentity() {
+        if config.networkWakeEnabled {
+            publishStatusTopic("wake_port", String(config.networkWakePort))
+        } else if !clearedWakePort {
+            clearRetainedStatusTopic("wake_port")
+            clearedWakePort = true
+        }
         guard let networkIdentity else { return }
         publishStatusTopic("mac_address", networkIdentity.mac)
         publishStatusTopic("ip_address", networkIdentity.ip)
+    }
+
+    private func startNetworkWake() {
+        guard config.networkWakeEnabled else { return }
+        networkWake.expectedMAC = { [weak self] in
+            guard let self, DispatchQueue.main.sync(execute: { self.asleep }) else { return nil }
+            return self.workQueue.sync { self.networkIdentity?.mac }
+        }
+        networkWake.start(port: config.networkWakePort, name: config.computerName)
     }
 
     private func publishVolumeStatus() {

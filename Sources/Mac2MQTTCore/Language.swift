@@ -30,6 +30,7 @@ extension Language {
         "display_changed_at": "Letzte Display-Änderung",
         "mac_address": "MAC-Adresse",
         "ip_address": "IP-Adresse",
+        "wake_port": "Weck-Port",
         "battery": "Batterie",
         "plugged_in": "Netzteil",
         "charging": "Laden",

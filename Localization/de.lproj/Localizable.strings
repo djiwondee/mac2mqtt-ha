@@ -202,3 +202,8 @@
 "Show" = "Einblenden";
 "Not allowed yet" = "Noch nicht erlaubt";
 "The service checks its permissions itself. No mark means it has not needed that permission yet, or macOS gives no answer." = "Der Dienst prüft seine Berechtigungen selbst. Ohne Zeichen hat er die Berechtigung noch nicht gebraucht, oder macOS gibt keine Auskunft.";
+
+/* Waking over the network */
+"Waking" = "Aufwecken";
+"Wake over the network" = "Über das Netzwerk aufwecken";
+"For a Mac whose network card does not wake on a magic packet, such as a MacBook with Wi-Fi only. The service then accepts a magic packet for this Mac on this UDP port while the Mac sleeps, and wakes it. Use it with the “Wake a Mac” blueprint. The Mac must stay on its power adapter." = "Für einen Mac, dessen Netzwerkkarte nicht auf ein Magic Packet reagiert, etwa ein MacBook nur mit WLAN. Der Dienst nimmt dann im Ruhezustand ein Magic Packet für diesen Mac auf diesem UDP-Port an und weckt ihn auf. Zusammen mit dem Blueprint „Wake a Mac“ verwenden. Der Mac muss am Netzteil bleiben.";

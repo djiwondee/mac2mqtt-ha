@@ -1,13 +1,15 @@
 blueprint:
   name: Wake a Mac (Mac2MQTT-HA)
   description: >-
-    Wakes a sleeping Mac with a Wake-on-LAN magic packet sent to the MAC address that
-    Mac2MQTT-HA reports. A packet alone often wakes the Mac only in the background with the
-    display off; the script can then turn the display on as soon as the Mac is back online.
-    If the Mac is already online, it only turns on the display. If the Mac does not come
-    online in time, the script says so instead of failing silently: a MacBook with Wi-Fi only
-    usually cannot be woken over the network on battery or without a sleep proxy.
-    Needs the Wake on LAN integration and "Wake for network access" on the Mac.
+    Wakes a sleeping Mac and waits until it is online. Two ways are used together:
+    a classic Wake-on-LAN magic packet to the Mac's MAC address, which wakes a Mac on Ethernet,
+    and, if "Wake over the network" is on in Mac2MQTT-HA, the same packet sent straight to the
+    Mac's IP address and wake port, which wakes a MacBook with Wi-Fi only while it is on its
+    power adapter. Afterwards the display can be turned on, turned off (for example for camera
+    snapshots or the stream) or left as it is; choose a default here and pass "display" when
+    you run the script to change it once. If the Mac is already online, only the display is
+    handled. If the Mac does not come online in time, the script says so instead of failing
+    silently. Needs the Wake on LAN integration and "Wake for network access" on the Mac.
   domain: script
   author: djiwondee
   source_url: https://github.com/djiwondee/mac2mqtt-ha/blob/main/blueprints/script/wake_mac.yaml
@@ -35,12 +37,43 @@ blueprint:
         entity:
           domain: button
           integration: mqtt
-    turn_on_display:
-      name: Turn on the display
-      description: Wake the Mac fully once it is online, not only in the background.
-      default: true
+    display_sleep:
+      name: Display sleep
+      description: The "Display sleep" button of the Mac. Only needed to turn the display off after waking.
+      default: ""
       selector:
-        boolean:
+        entity:
+          domain: button
+          integration: mqtt
+    ip_address:
+      name: IP address
+      description: The "IP address" sensor of the Mac. Only needed for "Wake over the network".
+      default: ""
+      selector:
+        entity:
+          domain: sensor
+          integration: mqtt
+    wake_port:
+      name: Wake port
+      description: The "Wake port" sensor of the Mac. It exists once "Wake over the network" is on in Mac2MQTT-HA.
+      default: ""
+      selector:
+        entity:
+          domain: sensor
+          integration: mqtt
+    display:
+      name: Display after waking
+      description: The default; a run of the script can pass "display" to choose differently.
+      default: "on"
+      selector:
+        select:
+          options:
+            - label: Turn on
+              value: "on"
+            - label: Turn off
+              value: "off"
+            - label: Leave as it is
+              value: unchanged
     timeout:
       name: Waiting time
       description: How long to wait for the Mac to come online.
@@ -59,10 +92,22 @@ blueprint:
         boolean:
     broadcast_address:
       name: Broadcast address
-      description: Only needed if Home Assistant is in a different network than the Mac.
+      description: For the classic magic packet. Only needed if Home Assistant is in a different network than the Mac.
       default: 255.255.255.255
       selector:
         text:
+
+fields:
+  display:
+    name: Display after waking
+    description: '"on", "off" or "unchanged". Without it, the default of the script applies.'
+    example: "off"
+    selector:
+      select:
+        options:
+          - "on"
+          - "off"
+          - unchanged
 
 # Pressing it again starts over instead of being ignored.
 mode: restart
@@ -70,43 +115,63 @@ mode: restart
 variables:
   mac_entity: !input mac_address
   alive_entity: !input alive
+  wake_entity: !input display_wake
+  sleep_entity: !input display_sleep
+  ip_entity: !input ip_address
+  port_entity: !input wake_port
+  default_display: !input display
   wait_seconds: !input timeout
   report: !input report_failure
-  turn_on: !input turn_on_display
+  broadcast: !input broadcast_address
+  display_mode: >-
+    {{ display if display is defined and display in ['on', 'off', 'unchanged'] else default_display }}
   mac_name: "{{ state_attr(alive_entity, 'friendly_name') or alive_entity }}"
+  direct_ip: "{{ states(ip_entity) if ip_entity else '' }}"
+  direct_port: "{{ states(port_entity) | int(0) if port_entity else 0 }}"
+  direct: "{{ direct_ip not in ['', 'unknown', 'unavailable'] and direct_port > 0 }}"
 
 sequence:
-  - alias: Already online, only turn on the display
+  - alias: Already online, only handle the display
     if:
-      - condition: state
-        entity_id: !input alive
-        state: "on"
+      - "{{ is_state(alive_entity, 'on') }}"
     then:
-      - if:
-          - "{{ turn_on }}"
-        then:
-          - action: button.press
-            target:
-              entity_id: !input display_wake
+      - alias: Handle the display
+        choose:
+          - conditions: "{{ display_mode == 'on' }}"
+            sequence:
+              - action: button.press
+                target:
+                  entity_id: "{{ wake_entity }}"
+          - conditions: "{{ display_mode == 'off' and sleep_entity != '' }}"
+            sequence:
+              - action: button.press
+                target:
+                  entity_id: "{{ sleep_entity }}"
       - stop: The Mac is already online.
   - alias: Without a known MAC address there is nothing to send
     if:
-      - condition: state
-        entity_id: !input mac_address
-        state:
-          - unknown
-          - unavailable
+      - "{{ states(mac_entity) in ['unknown', 'unavailable'] }}"
     then:
       - stop: "The MAC address is not known yet. The Mac must have been online once with Mac2MQTT-HA."
         error: true
-  - alias: Send the magic packet every 15 seconds until the Mac is online
+  - alias: Send the magic packets every 15 seconds until the Mac is online
     # A single packet gets lost if the Mac was still falling asleep or the network dropped it.
     repeat:
       sequence:
-        - action: wake_on_lan.send_magic_packet
+        - alias: Classic Wake-on-LAN to the network card
+          action: wake_on_lan.send_magic_packet
           data:
             mac: "{{ states(mac_entity) }}"
-            broadcast_address: !input broadcast_address
+            broadcast_address: "{{ broadcast }}"
+        - alias: Straight to the service, for "Wake over the network"
+          if:
+            - "{{ direct }}"
+          then:
+            - action: wake_on_lan.send_magic_packet
+              data:
+                mac: "{{ states(mac_entity) }}"
+                broadcast_address: "{{ direct_ip }}"
+                broadcast_port: "{{ direct_port }}"
         - wait_template: "{{ is_state(alive_entity, 'on') }}"
           timeout:
             seconds: "{{ [15, wait_seconds | int - repeat.index * 15 + 15] | min }}"
@@ -125,16 +190,20 @@ sequence:
               title: Mac not woken
               message: >-
                 {{ mac_name }} did not come online within {{ wait_seconds | int }} seconds.
-                A Mac with Wi-Fi only usually cannot be woken over the network while it runs on battery,
-                after a long sleep, or without a sleep proxy (Apple TV or HomePod). Check
-                "Wake for network access" on the Mac, or let it turn off only the display on the power adapter.
-                See "Waking the Mac from sleep" in the README.
+                Check "Wake for network access" on the Mac. A MacBook with Wi-Fi only needs
+                "Wake over the network" in Mac2MQTT-HA, the "IP address" and "Wake port" sensors
+                in this script, and its power adapter. See "Waking the Mac from sleep" in the README.
       - stop: "The Mac did not come online in time."
         error: true
-  - alias: Turn on the display
-    if:
-      - "{{ turn_on }}"
-    then:
-      - action: button.press
-        target:
-          entity_id: !input display_wake
+  - alias: Handle the display
+    choose:
+      - conditions: "{{ display_mode == 'on' }}"
+        sequence:
+          - action: button.press
+            target:
+              entity_id: "{{ wake_entity }}"
+      - conditions: "{{ display_mode == 'off' and sleep_entity != '' }}"
+        sequence:
+          - action: button.press
+            target:
+              entity_id: "{{ sleep_entity }}"

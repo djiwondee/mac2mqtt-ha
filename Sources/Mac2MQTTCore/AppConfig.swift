@@ -89,6 +89,17 @@ public struct AppConfig: Codable, Equatable, Sendable {
         }
     }
 
+    /// Waking the Mac with a magic packet sent to the service, see NetworkWake.
+    public struct Wake: Codable, Equatable, Sendable {
+        public var enabled: Bool?
+        public var port: Int?
+
+        public init(enabled: Bool? = nil, port: Int? = nil) {
+            self.enabled = enabled
+            self.port = port
+        }
+    }
+
     public var computerName: String
     public var mqtt: MQTT
     public var topics: Topics
@@ -96,15 +107,17 @@ public struct AppConfig: Codable, Equatable, Sendable {
     /// Apps, die per MQTT gestartet werden dürfen (Name, Bundle-ID oder Pfad). Leer = keine.
     public var apps: [String]?
     public var camera: Camera?
+    public var wake: Wake?
 
     public init(computerName: String, mqtt: MQTT, topics: Topics,
-                homeAssistant: HomeAssistant? = nil, apps: [String]? = nil, camera: Camera? = nil) {
+                homeAssistant: HomeAssistant? = nil, apps: [String]? = nil, camera: Camera? = nil, wake: Wake? = nil) {
         self.computerName = computerName
         self.mqtt = mqtt
         self.topics = topics
         self.homeAssistant = homeAssistant
         self.apps = apps
         self.camera = camera
+        self.wake = wake
     }
 
     public var baseTopic: String { "\(topics.base)/\(computerName)" }
@@ -119,12 +132,15 @@ public struct AppConfig: Codable, Equatable, Sendable {
             + "user \(user), password \(hasPassword ? "set" : "none"), topics \(baseTopic), "
             + "discovery \(discoveryEnabled ? "on (\(discoveryPrefix))" : "off"), language \(language.rawValue), "
             + "area \(area), camera \(snapshotsEnabled ? "on" : "off"), stream \(streamEnabled ? "allowed" : "off"), "
+            + "network wake \(networkWakeEnabled ? "on (UDP \(networkWakePort))" : "off"), "
             + "apps \(appList.isEmpty ? "none" : appList.joined(separator: ", "))"
     }
     public var discoveryEnabled: Bool { homeAssistant?.discovery ?? true }
     public var snapshotsEnabled: Bool { camera?.snapshots ?? false }
     /// Whether the camera stream may be switched on from Home Assistant.
     public var streamEnabled: Bool { camera?.stream?.enabled ?? false }
+    public var networkWakeEnabled: Bool { wake?.enabled ?? false }
+    public var networkWakePort: Int { NetworkWake.port(wake?.port) }
     public var discoveryPrefix: String {
         let prefix = homeAssistant?.discoveryPrefix ?? ""
         return prefix.isEmpty ? "homeassistant" : prefix

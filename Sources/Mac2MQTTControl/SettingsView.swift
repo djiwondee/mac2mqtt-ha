@@ -50,7 +50,8 @@ final class SettingsModel {
         Discovery(device: .init(id: "settings", name: config.computerName, model: macModel(), osVersion: "", suggestedArea: nil),
                   baseTopic: config.baseTopic, prefix: config.discoveryPrefix, version: appVersion,
                   hasBattery: hasBattery, apps: config.allowedApps, screenSavers: screenSavers,
-                  hasCamera: config.snapshotsEnabled, hasCameraStream: config.streamEnabled, language: config.language)
+                  hasCamera: config.snapshotsEnabled, hasCameraStream: config.streamEnabled,
+                  hasNetworkWake: config.networkWakeEnabled, language: config.language)
     }
 
     /// Reads the service's last report and asks it to check again, then reads once more.
@@ -547,8 +548,32 @@ struct HomeAssistantPane: View {
             } footer: {
                 Footnote("The area is only used when Home Assistant creates the device. Entity IDs follow the computer name and the language of the names.")
             }
+            Section {
+                Toggle("Wake over the network", isOn: $model.networkWake)
+                if model.networkWake {
+                    CommitField("Port", text: $model.networkWakePort)
+                }
+            } header: {
+                Text("Waking")
+            } footer: {
+                Footnote("For a Mac whose network card does not wake on a magic packet, such as a MacBook with Wi-Fi only. The service then accepts a magic packet for this Mac on this UDP port while the Mac sleeps, and wakes it. Use it with the “Wake a Mac” blueprint. The Mac must stay on its power adapter.")
+            }
         }
         .formStyle(.grouped)
+    }
+}
+
+extension SettingsModel {
+    var networkWake: Bool {
+        get { config.networkWakeEnabled }
+        set { config.wake = newValue ? AppConfig.Wake(enabled: true, port: config.wake?.port) : nil }
+    }
+    var networkWakePort: String {
+        get { String(config.networkWakePort) }
+        set {
+            let port = NetworkWake.port(Int(newValue.trimmingCharacters(in: .whitespaces)))
+            config.wake = AppConfig.Wake(enabled: true, port: port == NetworkWake.defaultPort ? nil : port)
+        }
     }
 }
 

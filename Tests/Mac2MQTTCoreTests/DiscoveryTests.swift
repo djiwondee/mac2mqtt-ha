@@ -3,11 +3,11 @@ import Testing
 @testable import Mac2MQTTCore
 
 private func makeDiscovery(hasBattery: Bool = true, apps: [String] = ["Safari"], screenSavers: [String] = ["Fliqlo"], hasCamera: Bool = true,
-                           hasCameraStream: Bool = true, id: String = "abc123", area: String? = "Büro", language: Language = .english) -> Discovery {
+                           hasCameraStream: Bool = true, hasNetworkWake: Bool = true, id: String = "abc123", area: String? = "Büro", language: Language = .english) -> Discovery {
     Discovery(device: .init(id: id, name: "my-macbook", model: "Mac14,2", osVersion: "15.8", suggestedArea: area),
               baseTopic: "mac2mqtt/my-macbook", prefix: "homeassistant", version: "1.0",
               hasBattery: hasBattery, apps: apps, screenSavers: screenSavers, hasCamera: hasCamera,
-              hasCameraStream: hasCameraStream, language: language)
+              hasCameraStream: hasCameraStream, hasNetworkWake: hasNetworkWake, language: language)
 }
 
 private func decode(_ payload: String) throws -> [String: Any] {
@@ -55,7 +55,7 @@ private func components(_ payload: String) throws -> [String: [String: Any]] {
 
     @Test func everyComponentHasPlatformAndUniqueID() throws {
         let all = try components(makeDiscovery().payload())
-        #expect(all.count == 35)
+        #expect(all.count == 36)
         #expect(all.values.allSatisfy { $0["platform"] is String && $0["name"] is String })
         #expect(Set(all.values.compactMap { $0["unique_id"] as? String }).count == all.count)
     }
@@ -158,5 +158,15 @@ private func components(_ payload: String) throws -> [String: [String: Any]] {
                 }
             }
         }
+    }
+
+    @Test func wakePortIsAvailableWhileTheMacSleeps() throws {
+        let entity = try #require(try components(makeDiscovery().payload())["wake_port"])
+        #expect(entity["state_topic"] as? String == "mac2mqtt/my-macbook/status/wake_port")
+        #expect(entity["availability_topic"] == nil)
+        #expect(try components(makeDiscovery(language: .german).payload())["wake_port"]?["name"] as? String == "Weck-Port")
+        let without = makeDiscovery(hasNetworkWake: false)
+        #expect(try components(without.payload())["wake_port"] == nil)
+        #expect(without.absentComponents["wake_port"] == "sensor")
     }
 }

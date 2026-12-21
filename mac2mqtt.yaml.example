@@ -47,3 +47,9 @@ camera:
     # host: "my-mac.local"       # name in the published URL, default: this Mac's local name
     # allowedClients:            # IP addresses that may connect; default: anyone with the password
     #   - "192.168.1.10"
+
+# Wake over the network: accepts a magic packet for this Mac on this UDP port while it sleeps
+# and wakes it fully. For Macs whose network card does not wake on one (Wi-Fi only).
+wake:
+  enabled: false
+  # port: 40009
