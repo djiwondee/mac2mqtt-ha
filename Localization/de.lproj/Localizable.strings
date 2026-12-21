@@ -200,3 +200,5 @@
 "macOS asks when the camera is used for the first time." = "macOS fragt, wenn die Kamera zum ersten Mal benutzt wird.";
 "Report a problem or suggest an idea" = "Problem melden oder Idee vorschlagen";
 "Show" = "Einblenden";
+"Not allowed yet" = "Noch nicht erlaubt";
+"The service checks its permissions itself. No mark means it has not needed that permission yet, or macOS gives no answer." = "Der Dienst prüft seine Berechtigungen selbst. Ohne Zeichen hat er die Berechtigung noch nicht gebraucht, oder macOS gibt keine Auskunft.";

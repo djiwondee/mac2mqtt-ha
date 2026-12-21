@@ -31,6 +31,8 @@ final class SettingsModel {
     let hasBattery = batteryIsPresent()
     let screenSavers = installedScreenSavers().map(\.name)
     var notificationsAllowed: Bool?
+    /// What the service reports about its own permissions; macOS grants them per program.
+    var servicePermissions: PermissionStatus?
 
     init(config: AppConfig, status: String, health: ServiceHealth, onSave: @escaping (AppConfig) -> Void,
          onCheckForUpdates: @escaping () -> Void, showInMenuBar: Bool) {
@@ -49,6 +51,15 @@ final class SettingsModel {
                   baseTopic: config.baseTopic, prefix: config.discoveryPrefix, version: appVersion,
                   hasBattery: hasBattery, apps: config.allowedApps, screenSavers: screenSavers,
                   hasCamera: config.snapshotsEnabled, hasCameraStream: config.streamEnabled, language: config.language)
+    }
+
+    /// Reads the service's last report and asks it to check again, then reads once more.
+    func refreshServicePermissions() async {
+        servicePermissions = PermissionStatus.read(fromDirectory: Paths.appDir)
+        DistributedNotificationCenter.default().postNotificationName(.init(PermissionStatus.refreshNotification), object: nil,
+                                                                     userInfo: nil, deliverImmediately: true)
+        try? await Task.sleep(for: .seconds(1.5))
+        servicePermissions = PermissionStatus.read(fromDirectory: Paths.appDir)
     }
 
     func refreshNotificationPermission() async {
@@ -564,30 +575,40 @@ struct SecurityPane: View {
             }
             Section {
                 PermissionRow(title: "Notifications", reason: "Shows notifications and asks once.",
-                              allowed: model.notificationsAllowed,
+                              state: model.notificationsAllowed.map { $0 ? .allowed : .denied },
                               url: "x-apple.systempreferences:com.apple.Notifications-Settings.extension")
                 PermissionRow(title: "Local network", reason: "Needed to reach a broker in your network.",
+                              state: model.servicePermissions?.localNetwork,
                               url: "x-apple.systempreferences:com.apple.preference.security?Privacy_LocalNetwork")
                 PermissionRow(title: "Automation", reason: "Shutting down, and resuming some players after Say.",
+                              state: model.servicePermissions?.automation,
                               url: "x-apple.systempreferences:com.apple.preference.security?Privacy_Automation")
                 if model.snapshots || model.config.streamEnabled {
                     PermissionRow(title: "Camera", reason: "macOS asks when the camera is used for the first time.",
+                                  state: model.servicePermissions?.camera,
                                   url: "x-apple.systempreferences:com.apple.preference.security?Privacy_Camera")
                 }
                 PermissionRow(title: "Accessibility", reason: "Only if locking the screen has to fall back to the keyboard shortcut.",
+                              state: model.servicePermissions?.accessibility,
                               url: "x-apple.systempreferences:com.apple.preference.security?Privacy_Accessibility")
             } header: {
                 Text("macOS permissions")
+            } footer: {
+                Footnote("The service checks its permissions itself. No mark means it has not needed that permission yet, or macOS gives no answer.")
             }
         }
         .formStyle(.grouped)
+        .task { await model.refreshServicePermissions() }
+        .onReceive(NotificationCenter.default.publisher(for: NSApplication.didBecomeActiveNotification)) { _ in
+            Task { await model.refreshServicePermissions() }
+        }
     }
 }
 
 private struct PermissionRow: View {
     let title: LocalizedStringKey
     let reason: LocalizedStringKey
-    var allowed: Bool? = nil
+    var state: PermissionStatus.State? = nil
     let url: String
 
     var body: some View {
@@ -597,10 +618,15 @@ private struct PermissionRow: View {
                 Text(reason).font(.caption).foregroundStyle(.secondary)
             }
             Spacer()
-            if let allowed {
-                Image(systemName: allowed ? "checkmark.circle.fill" : "exclamationmark.circle.fill")
-                    .foregroundStyle(allowed ? .green : .orange)
-                    .help(allowed ? Text("Allowed") : Text("Not allowed"))
+            switch state {
+            case .allowed?:
+                Image(systemName: "checkmark.circle.fill").foregroundStyle(.green).help(Text("Allowed"))
+            case .denied?:
+                Image(systemName: "exclamationmark.circle.fill").foregroundStyle(.orange).help(Text("Not allowed"))
+            case .notAsked?:
+                Image(systemName: "circle.dashed").foregroundStyle(.secondary).help(Text("Not allowed yet"))
+            case nil:
+                EmptyView()
             }
             Button("Open") {
                 if let target = URL(string: url) { NSWorkspace.shared.open(target) }

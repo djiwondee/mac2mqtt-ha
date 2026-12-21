@@ -1,0 +1,32 @@
+import Foundation
+import Testing
+@testable import Mac2MQTTCore
+
+@Suite struct PermissionStatusTests {
+    @Test func roundTripThroughTheFile() throws {
+        let directory = NSTemporaryDirectory() + UUID().uuidString
+        try FileManager.default.createDirectory(atPath: directory, withIntermediateDirectories: true)
+        defer { try? FileManager.default.removeItem(atPath: directory) }
+        #expect(PermissionStatus.read(fromDirectory: directory) == nil)
+        let status = PermissionStatus(camera: .allowed, accessibility: .notAsked, automation: .denied)
+        try status.write(toDirectory: directory)
+        #expect(PermissionStatus.read(fromDirectory: directory) == status)
+        #expect(PermissionStatus.read(fromDirectory: directory)?.localNetwork == nil)
+    }
+
+    @Test func automationResults() {
+        #expect(PermissionStatus.automation(osStatus: 0) == .allowed)
+        #expect(PermissionStatus.automation(osStatus: -1743) == .denied)
+        #expect(PermissionStatus.automation(osStatus: -1744) == .notAsked)
+        #expect(PermissionStatus.automation(osStatus: -600) == nil)   // the app is not running
+    }
+
+    @Test func localNetworkAddresses() {
+        for local in ["192.168.1.20", "10.0.0.5", "172.16.0.1", "172.31.255.1", "169.254.3.4", "fe80::1%en0", "fd12::4", "::ffff:192.168.0.2"] {
+            #expect(IPAddress.isLocalNetwork(local), "\(local)")
+        }
+        for other in ["127.0.0.1", "::1", "8.8.8.8", "172.32.0.1", "2a00:1450::1", "broker.example.com", ""] {
+            #expect(!IPAddress.isLocalNetwork(other), "\(other)")
+        }
+    }
+}

@@ -741,6 +741,8 @@ final class Daemon: NSObject, CocoaMQTTDelegate, @unchecked Sendable {
     private var removedAbsentEntities = false
     private let deviceIdentifier: String
     private let stream = StreamController()
+    /// Only on the workQueue.
+    private var permissions = PermissionStatus()
     private var clearedStreamTopics = false
 
     /// Bei „Offline“ (Ruhezustand, Beenden) wartet der Dienst kurz auf die Bestätigung des Brokers.
@@ -799,6 +801,7 @@ final class Daemon: NSObject, CocoaMQTTDelegate, @unchecked Sendable {
     func start() {
         setbuf(stdout, nil)
         registerLockNotifications()
+        registerPermissionNotifications()
         useOwnThreadForAudioNotifications()
         registerSystemEvents()
         nowPlaying.onChange = { [weak self] in
@@ -1258,6 +1261,37 @@ final class Daemon: NSObject, CocoaMQTTDelegate, @unchecked Sendable {
         mqtt.subscribe("\(baseTopic)/command/#", qos: .qos0)
     }
 
+    // MARK: Permissions for the app's settings
+
+    private func registerPermissionNotifications() {
+        let center = DistributedNotificationCenter.default()
+        center.addObserver(self, selector: #selector(permissionsMayHaveChanged),
+                           name: Notification.Name(PermissionStatus.refreshNotification), object: nil)
+        // Posted by macOS when Accessibility access changes.
+        center.addObserver(self, selector: #selector(permissionsMayHaveChanged),
+                           name: Notification.Name("com.apple.accessibility.api"), object: nil)
+        workQueue.async { [weak self] in self?.checkPermissions() }
+    }
+
+    @objc private func permissionsMayHaveChanged() {
+        // The accessibility notification comes before the change is in effect.
+        workQueue.asyncAfter(deadline: .now() + 0.5) { [weak self] in self?.checkPermissions() }
+    }
+
+    /// Only on the workQueue. Writes the file only when something changed.
+    private func checkPermissions(localNetwork: PermissionStatus.State? = nil) {
+        var new = permissions
+        new.camera = Permissions.camera()
+        new.accessibility = Permissions.accessibility()
+        if let automation = Permissions.automation() { new.automation = automation }
+        if let localNetwork { new.localNetwork = localNetwork }
+        guard new != permissions else { return }
+        permissions = new
+        do { try new.write(toDirectory: supportDir) } catch {
+            logMessage("Permission status could not be saved: \(error.localizedDescription)", .warning)
+        }
+    }
+
     private func registerLockNotifications() {
         let center = DistributedNotificationCenter.default()
         center.addObserver(self,
@@ -1302,6 +1336,10 @@ final class Daemon: NSObject, CocoaMQTTDelegate, @unchecked Sendable {
             } catch {
                 logMessage("Command failed: \(command.logText): \(error)", .error)
             }
+            switch command {
+            case .shutdown, .lock, .snapshot, .cameraStream, .media: workQueue.async { [weak self] in self?.checkPermissions() }
+            default: break
+            }
         } catch {
             logMessage("Command rejected: \(error)", .warning)
         }
@@ -1345,8 +1383,10 @@ final class Daemon: NSObject, CocoaMQTTDelegate, @unchecked Sendable {
     /// Schon beim Start fragen, dann sitzt nach dem Einschalten in den Einstellungen noch jemand am Mac.
     private func requestCameraPermission() {
         guard config.snapshotsEnabled || config.streamEnabled else { return }
-        DispatchQueue.global(qos: .utility).async {
+        DispatchQueue.global(qos: .utility).async { [weak self] in
             do { try CameraSnapshot.requestPermission() } catch { logMessage("The camera cannot be used: \(error)", .warning) }
+            guard let self else { return }
+            self.workQueue.async { self.checkPermissions() }
         }
     }
 
@@ -1388,6 +1428,12 @@ final class Daemon: NSObject, CocoaMQTTDelegate, @unchecked Sendable {
         }
         logMessage("Connected to MQTT")
         reportConnection(.connected)
+        // A broker in the local network can only be reached with that permission.
+        let host = config.mqtt.host
+        DispatchQueue.global(qos: .utility).async { [weak self] in
+            guard let self, Permissions.isLocalNetwork(host: host) else { return }
+            self.workQueue.async { self.checkPermissions(localNetwork: .allowed) }
+        }
         stopResponseTimer()
         reconnectDelay = 1
         // Beim Beenden oder Einschlafen nichts Neues mehr anstoßen.
