@@ -198,6 +198,15 @@ Create a script from it and pick the Mac's *MAC address*, *Alive* and *Display w
 
 If only the display is off, the Mac is still connected and *Display wake* alone is enough.
 
+On a Mac with Wi-Fi only, waking is less reliable:
+
+- Without a sleep proxy the packet often does not arrive, because the Wi-Fi chip is mostly off while the Mac sleeps.
+- After a longer sleep the Mac goes into standby and drops Wi-Fi completely. Then nothing wakes it over the network. When that happens depends on the model.
+- A MacBook may be set to wake for network access only on the power adapter.
+- The private Wi-Fi address macOS uses per network is no problem. The service reports the address the Mac actually uses in that network.
+
+If such a Mac must stay reachable from Home Assistant, turn off only the display instead of putting it to sleep. It stays connected, and *Display wake* is enough.
+
 ### Using it in Home Assistant
 
 Entity IDs depend on the name of your Mac, so replace the ones in these examples with yours.
