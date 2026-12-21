@@ -1,0 +1,51 @@
+name: Feature request
+description: Suggest a new sensor, command or improvement.
+labels: ["enhancement", "needs triage"]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Mac2MQTT for Home Assistant aims to stay small: it works with the standard MQTT integration of Home Assistant only (no custom integration), uses little CPU and network traffic, and runs only commands from a fixed list. Arbitrary shell commands over MQTT are not planned.
+  - type: checkboxes
+    id: checks
+    attributes:
+      label: Before you post
+      options:
+        - label: I read the [README](https://github.com/djiwondee/mac2mqtt-ha#readme) and the feature is not there yet.
+          required: true
+        - label: I searched the [existing issues](https://github.com/djiwondee/mac2mqtt-ha/issues?q=is%3Aissue) for the same idea.
+          required: true
+  - type: dropdown
+    id: kind
+    attributes:
+      label: Kind of feature
+      options:
+        - New sensor (the Mac reports something)
+        - New command (Home Assistant tells the Mac to do something)
+        - Change to an existing entity
+        - Menu bar app and settings
+        - Documentation
+        - Other
+    validations:
+      required: true
+  - type: textarea
+    id: problem
+    attributes:
+      label: What do you want to do?
+      description: Describe the situation or automation you have in mind, not only the solution.
+    validations:
+      required: true
+  - type: textarea
+    id: solution
+    attributes:
+      label: How could it work?
+      description: For example the entity type in Home Assistant (sensor, binary sensor, button, switch, select, …) and the values.
+  - type: textarea
+    id: alternatives
+    attributes:
+      label: Alternatives you considered
+  - type: textarea
+    id: more
+    attributes:
+      label: Anything else?
+      description: Links to macOS APIs, similar tools, screenshots, …
