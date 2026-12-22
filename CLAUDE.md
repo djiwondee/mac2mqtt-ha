@@ -83,6 +83,7 @@ From the version after 2.1 on (decided by the user on 2026-12-22): [Semantic Ver
 - `MINOR` releases bring **new small features, rework and refactoring** (`v2.2.0`).
 - `MAJOR` releases bring **new large and small features, rework and refactoring**.
 - Pre-releases append `-beta.N`, starting at 1 (`v2.2.0-beta.1`, `v2.2.0-beta.2`); the final release has none. `-alpha.N` is possible before betas.
+- The first version in this scheme is `v2.1.1` (icon with laptop proportions and the switch to SemVer, decided by the user). A new major line starts at `vX.0.0` (next: `v3.0.0`).
 - Released versions up to 2.1 keep their old names (`1.1`, `2.1b2`, `2.1`). The updater orders old and new names correctly (`ReleaseTests.semanticVersionTagsFollowTheOldOnes`), and the app bundle gets only the numbers (`2.2.0`).
 
 ## Release process

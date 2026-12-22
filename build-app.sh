@@ -12,10 +12,11 @@ grep -qF "name: \"${NAME}\", bundleID: \"${BUNDLE_ID}\"" ./Sources/Mac2MQTTCore/
   || { echo "NAME oder BUNDLE_ID passt nicht zu AppIdentity.swift" >&2; exit 1; }
 
 APP_NAME="${NAME}.app"
-ICONSET_DIR="./dist/${NAME}.iconset"
-ICON_PNG="./dist/icon-1024.png"
-ICON_RENDERER="${TMPDIR:-/tmp}/mac2mqtt-ha-render-icon"
-ICNS="./dist/AppIcon.icns"
+# The icon is rendered into a temporary folder; only the finished apps and zips stay in dist.
+ICON_WORK="$(mktemp -d "${TMPDIR:-/tmp}/mac2mqtt-ha-icon.XXXXXX")"
+ICONSET_DIR="${ICON_WORK}/${NAME}.iconset"
+ICON_RENDERER="${ICON_WORK}/render-icon"
+ICNS="${ICON_WORK}/AppIcon.icns"
 BUILD_DIR="${MAC2MQTT_BUILD_DIR:-/tmp/mac2mqtt-ha-build}"
 
 # Je Prozessor eine eigene App; beide lassen sich auf jedem Mac bauen.
@@ -36,8 +37,6 @@ echo "Rendering app icon..."
 swiftc -o "${ICON_RENDERER}" ./Sources/Mac2MQTTControl/IconMotif.swift ./IconRenderer/main.swift
 mkdir -p "${ICONSET_DIR}"
 "${ICON_RENDERER}" "${ICONSET_DIR}"
-rm -f "${ICON_RENDERER}"
-cp "${ICONSET_DIR}/icon_512x512@2x.png" "${ICON_PNG}"
 iconutil -c icns "${ICONSET_DIR}" -o "${ICNS}"
 
 # Schleifenkörper nicht eingerückt: das Heredoc-Ende (EOF) muss am Zeilenanfang stehen.
@@ -103,6 +102,8 @@ echo "Done: ${APP_DIR}"
 # Datei für das GitHub-Release; die Update-Suche erkennt sie am Namen (MacArchitecture.assetName).
 ditto -c -k --norsrc --keepParent "${APP_DIR}" "./dist/${ASSETS[$ARCH]}"
 done
-rm "${ICNS}"
+rm -rf "${ICON_WORK}"
+# Left over by older versions of this script.
+rm -rf "./dist/${NAME}.iconset" "./dist/icon-1024.png"
 
 echo "Now drag the matching ${APP_NAME} into Applications (Intel: dist/Intel, Apple Silicon: dist/AppleSilicon)."

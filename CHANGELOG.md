@@ -4,6 +4,12 @@ Each section becomes the release notes of its version on GitHub. Write for peopl
 
 Headings use the version exactly as in `VERSION`, from v2.2.0 on with a leading `v` (`## v2.2.0-beta.1`). A final release such as v2.2.0 also collects the sections of its betas (v2.2.0-beta.1, v2.2.0-beta.2, ...), so its release notes list everything since the last final release. Its own section only needs what changed after the last beta, and can be left out if nothing did.
 
+## v2.1.1
+
+**Changed**
+- The app icon and the menu bar symbol show the laptop with its real proportions: a wider screen with a smaller house.
+- Version numbers follow Semantic Versioning from now on, with a leading `v`: this release is v2.1.1, betas are called v2.2.0-beta.1 and so on. Updates from earlier versions work as before.
+
 ## 2.1
 
 **Changed**
