@@ -21,7 +21,7 @@ Every change is measured against these, in this order of weight:
 
 ## Names
 
-- Names on the Mac (decided by the user, v2.1.1): what people see is `Mac2MQTT-HA` (app) and `Mac2MQTT-HA Service` (the installed service file, shown in Login Items and Activity Monitor, because without a Developer ID macOS shows the file name). Technical names are lowercase: `mac2mqtt-ha` (app program), `mac2mqtt-had` (service program, log tag, lock file). The bundle keeps links `mac2mqtt-ui` and `mac2mqttd` for the updater of 2.1 and earlier; they can go once nobody runs 2.1 any more. Deliberately unchanged: MQTT base topic `mac2mqtt`, `mac2mqtt.yaml`, Bonjour type `_mac2mqtt-wake._udp` (15-character limit), Swift module names.
+- Names on the Mac (decided by the user, v2.2.0): what people see is `Mac2MQTT-HA` (app) and `Mac2MQTT-HA Service` (the installed service file, shown in Login Items and Activity Monitor, because without a Developer ID macOS shows the file name). Technical names are lowercase: `mac2mqtt-ha` (app program), `mac2mqtt-had` (service program, log tag, lock file). The bundle keeps links `mac2mqtt-ui` and `mac2mqttd` for the updater of 2.1 and earlier; they can go once nobody runs 2.1 any more. Deliberately unchanged: MQTT base topic `mac2mqtt`, `mac2mqtt.yaml`, Bonjour type `_mac2mqtt-wake._udp` (15-character limit), Swift module names.
 - File, bundle and service name: `Mac2MQTT-HA`, bundle ID `io.github.djiwondee.mac2mqtt-ha`, LaunchAgent `io.github.djiwondee.mac2mqtt-ha.daemon` (see `Sources/Mac2MQTTCore/AppIdentity.swift`; `build-app.sh` checks that they match).
 - Wherever people read the name (About, update notification and dialogs, release titles, README heading): **"Mac2MQTT for Home Assistant"** / German **"Mac2MQTT für Home Assistant"**. The Quit menu item keeps the short name.
 
@@ -84,7 +84,7 @@ From the version after 2.1 on (decided by the user on 2026-12-22): [Semantic Ver
 - `MINOR` releases bring **new small features, rework and refactoring** (`v2.2.0`).
 - `MAJOR` releases bring **new large and small features, rework and refactoring**.
 - Pre-releases append `-beta.N`, starting at 1 (`v2.2.0-beta.1`, `v2.2.0-beta.2`); the final release has none. `-alpha.N` is possible before betas.
-- The first version in this scheme is `v2.1.1` (icon with laptop proportions and the switch to SemVer, decided by the user). A new major line starts at `vX.0.0` (next: `v3.0.0`).
+- The first version in this scheme is `v2.2.0` (decided by the user; v2.1.1 was skipped): icon with laptop proportions, SemVer, service renamed, settings open when the app is opened. A new major line starts at `vX.0.0` (next: `v3.0.0`).
 - Released versions up to 2.1 keep their old names (`1.1`, `2.1b2`, `2.1`). The updater orders old and new names correctly (`ReleaseTests.semanticVersionTagsFollowTheOldOnes`), and the app bundle gets only the numbers (`2.2.0`).
 
 ## Release process
