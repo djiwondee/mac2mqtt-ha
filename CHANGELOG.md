@@ -4,6 +4,15 @@ Each section becomes the release notes of its version on GitHub. Write for peopl
 
 A final release such as 1.1 also collects the sections of its betas (1.1b, 1.1b2, ...), so its release notes list everything since the last final release. Its own section only needs what changed after the last beta, and can be left out if nothing did.
 
+## 2.1
+
+**Changed**
+- The *Wake a Mac* blueprint turns the display on after waking unless you choose otherwise. *Turn off* and *Leave it as is* have to be chosen explicitly, and the dialog when you run the script uses the same names. Import the blueprint again to get this.
+- The README shows how to put a wake button on the Mac's device in Home Assistant, with an example for camera snapshots, and has screenshots of the settings.
+
+**Please note**
+- After the update, macOS may ask again for some permissions, such as *Local network*, *Camera* or *Accessibility*. The app is not signed with an Apple developer certificate, so macOS treats each version as a new program. See *Updates* in the README.
+
 ## 2.1b2
 
 **New**

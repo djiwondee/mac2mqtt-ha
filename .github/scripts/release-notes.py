@@ -4,7 +4,8 @@
 A beta (version with a letter, such as 1.1b2) gets its own section. A final release (1.1) also
 collects every beta of the same version (1.1b, 1.1b2, ...), so its notes list everything that
 changed since the last final release. Entries are merged by their group (**New**, **Changed**,
-**Please note**), newest first.
+**Fixed**, **Please note**), oldest first, so the large features of the first beta lead and the
+final release's own section comes last.
 
 Usage: release-notes.py VERSION [CHANGELOG.md]  -> prints Markdown, exit 1 if nothing was found
 """
@@ -40,7 +41,8 @@ if len(wanted) == 1:
     sys.exit(0)
 
 intro, groups, order = [], {}, []
-for lines in wanted:
+# CHANGELOG.md lists the newest version first; the notes read from the first beta onwards.
+for lines in reversed(wanted):
     group = None
     for line in lines:
         header = re.fullmatch(r"\*\*([^*]+)\*\*\s*", line.strip())
