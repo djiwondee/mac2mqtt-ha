@@ -76,12 +76,14 @@ swift build
 
 ## Versions
 
-- Versions are `X.Y.Z`. A `.0` is left out (`1.1`, not `1.1.0`).
-- **There is never an `X.0` release.** A major line starts at `X.1` (`1.1`, later `2.1`).
-- `Z` releases contain **fixes only** (`1.1.1`).
-- `Y` releases bring **new small features, rework and refactoring** (`1.2`).
-- `X` releases bring **new large and small features, rework and refactoring** (`2.1`).
-- Betas append `b`, then `b2`, `b3`, … (`1.2b`, `1.2b2`); the final release has no letter.
+From the version after 2.1 on (decided by the user on 2026-12-22): [Semantic Versioning](https://semver.org) with GitHub's tag suggestions, and the same text in `VERSION`, in the tag and in the `CHANGELOG.md` heading.
+
+- Versions are `vMAJOR.MINOR.PATCH`, always with three numbers and a leading `v` (`v2.2.0`, `v2.2.1`).
+- `PATCH` releases contain **fixes only** (`v2.2.1`).
+- `MINOR` releases bring **new small features, rework and refactoring** (`v2.2.0`).
+- `MAJOR` releases bring **new large and small features, rework and refactoring**.
+- Pre-releases append `-beta.N`, starting at 1 (`v2.2.0-beta.1`, `v2.2.0-beta.2`); the final release has none. `-alpha.N` is possible before betas.
+- Released versions up to 2.1 keep their old names (`1.1`, `2.1b2`, `2.1`). The updater orders old and new names correctly (`ReleaseTests.semanticVersionTagsFollowTheOldOnes`), and the app bundle gets only the numbers (`2.2.0`).
 
 ## Release process
 

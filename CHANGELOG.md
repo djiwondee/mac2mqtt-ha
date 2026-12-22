@@ -2,7 +2,7 @@
 
 Each section becomes the release notes of its version on GitHub. Write for people who use the app, not for developers: what is new, what changed, and what they have to do.
 
-A final release such as 1.1 also collects the sections of its betas (1.1b, 1.1b2, ...), so its release notes list everything since the last final release. Its own section only needs what changed after the last beta, and can be left out if nothing did.
+Headings use the version exactly as in `VERSION`, from v2.2.0 on with a leading `v` (`## v2.2.0-beta.1`). A final release such as v2.2.0 also collects the sections of its betas (v2.2.0-beta.1, v2.2.0-beta.2, ...), so its release notes list everything since the last final release. Its own section only needs what changed after the last beta, and can be left out if nothing did.
 
 ## 2.1
 

@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """Release notes for one version from CHANGELOG.md.
 
-A beta (version with a letter, such as 1.1b2) gets its own section. A final release (1.1) also
+A beta (version with a pre-release part, such as v2.2.0-beta.1 or the older 1.1b2) gets its own section. A final release (1.1) also
 collects every beta of the same version (1.1b, 1.1b2, ...), so its notes list everything that
 changed since the last final release. Entries are merged by their group (**New**, **Changed**,
 **Fixed**, **Please note**), oldest first, so the large features of the first beta lead and the
@@ -29,8 +29,8 @@ for line in open(path, encoding="utf-8").read().splitlines():
 def belongs(name):
     if name == version:
         return True
-    is_final = not re.search(r"[A-Za-z]", version)
-    # 1.1 takes 1.1b, 1.1b2, 1.1-beta.3, but not 1.10 or 1.1.1
+    is_final = not re.search(r"[A-Za-z]", version.lstrip("vV"))
+    # 1.1 takes 1.1b, 1.1b2, 1.1-beta.3, but not 1.10 or 1.1.1; v2.2.0 takes v2.2.0-beta.1
     return is_final and re.fullmatch(re.escape(version) + r"[-.]?[A-Za-z][A-Za-z0-9.]*", name) is not None
 
 wanted = [lines for name, lines in sections if belongs(name)]

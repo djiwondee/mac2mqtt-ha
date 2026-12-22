@@ -1,6 +1,6 @@
 # Builds both apps after every push to main and keeps a release draft for the version in VERSION
 # up to date: assets, release notes from CHANGELOG.md (for a final release including its betas),
-# and pre-release if the version has a letter (1.0b2). It never publishes. Once the release is published by hand, pushes with the same VERSION
+# and pre-release if the version has a pre-release part (v2.2.0-beta.1; older: 2.1b2). It never publishes. Once the release is published by hand, pushes with the same VERSION
 # leave it alone; the next draft starts when VERSION changes.
 name: Release draft
 
@@ -29,7 +29,7 @@ jobs:
         run: |
           version="$(tr -d '[:space:]' < VERSION)"
           echo "version=$version" >> "$GITHUB_OUTPUT"
-          if [[ "$version" =~ [A-Za-z] ]]; then echo "prerelease=true"; else echo "prerelease=false"; fi >> "$GITHUB_OUTPUT"
+          if [[ "${version#v}" =~ [A-Za-z] ]]; then echo "prerelease=true"; else echo "prerelease=false"; fi >> "$GITHUB_OUTPUT"
           state="$(gh release view "$version" --json isDraft --jq 'if .isDraft then "draft" else "published" end' 2>/dev/null || echo none)"
           echo "state=$state" >> "$GITHUB_OUTPUT"
           echo "Version $version, release: $state"

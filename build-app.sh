@@ -3,7 +3,9 @@ set -euo pipefail
 
 NAME="Mac2MQTT-HA"
 BUNDLE_ID="io.github.djiwondee.mac2mqtt-ha"
-VERSION="$(tr -d '[:space:]' < ./VERSION)"   # App und Dienst bekommen sie über Plugins/VersionPlugin
+VERSION="$(tr -d '[:space:]' < ./VERSION)"   # the app and the service get it through Plugins/VersionPlugin
+# macOS wants plain numbers in the bundle: v2.2.0-beta.1 -> 2.2.0
+BUNDLE_VERSION="${VERSION#v}"; BUNDLE_VERSION="${BUNDLE_VERSION%%-*}"
 
 # App und Dienst legen ihre Dateien unter dem Namen aus AppIdentity.swift ab; er muss zum Bundle passen.
 grep -qF "name: \"${NAME}\", bundleID: \"${BUNDLE_ID}\"" ./Sources/Mac2MQTTCore/AppIdentity.swift \
@@ -74,9 +76,9 @@ cat > "${APP_DIR}/Contents/Info.plist" <<EOF
   <key>CFBundlePackageType</key>
   <string>APPL</string>
   <key>CFBundleShortVersionString</key>
-  <string>${VERSION}</string>
+  <string>${BUNDLE_VERSION}</string>
   <key>CFBundleVersion</key>
-  <string>${VERSION}</string>
+  <string>${BUNDLE_VERSION}</string>
   <key>LSMinimumSystemVersion</key>
   <string>14.0</string>
   <key>LSUIElement</key>

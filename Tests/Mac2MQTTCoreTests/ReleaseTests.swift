@@ -27,6 +27,14 @@ import Testing
         #expect(AppVersion("latest") == nil)
     }
 
+    @Test func semanticVersionTagsFollowTheOldOnes() throws {
+        let ordered = ["1.1", "2.1b", "2.1b2", "2.1", "v2.2.0-beta.1", "v2.2.0-beta.2", "v2.2.0-beta.10", "v2.2.0", "v2.2.1", "v3.0.0"]
+        let versions = try ordered.map { try #require(AppVersion($0)) }
+        for (a, b) in zip(versions, versions.dropFirst()) { #expect(a < b && !(b < a)) }
+        #expect(try #require(AppVersion("v2.2.0-beta.1")).isPrerelease)
+        #expect(try !(#require(AppVersion("v2.2.0")).isPrerelease))
+    }
+
     @Test func eachArchitectureGetsItsOwnFile() throws {
         let both = [release("1.0", ["Mac2MQTT-HA-ARM.zip", "Mac2MQTT-HA-Intel_x64.zip", "Mac2MQTT-HA.zip"])]
         #expect(try newest(both, .arm) == "/1.0/Mac2MQTT-HA-ARM.zip")
