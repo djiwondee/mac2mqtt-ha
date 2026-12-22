@@ -350,7 +350,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate, NSWind
         menu.addItem(NSMenuItem(title: String(localized: "Restart Service"), action: #selector(restartService), keyEquivalent: ""))
         menu.addItem(.separator())
         menu.addItem(NSMenuItem(title: String(localized: "Settings…"), action: #selector(openSettings), keyEquivalent: ","))
-        menu.addItem(NSMenuItem(title: String(localized: "Log"), action: #selector(openLog), keyEquivalent: ""))
+        menu.addItem(NSMenuItem(title: String(localized: "Open Log"), action: #selector(openLog), keyEquivalent: ""))
         menu.addItem(.separator())
         let update = NSMenuItem(title: availableRelease.map { String(localized: "Install Update \($0.version)…") }
                                     ?? String(localized: "Check for Updates…"), action: #selector(updateMenuClicked), keyEquivalent: "")
@@ -434,7 +434,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate, NSWind
             try? await Task.sleep(for: .seconds(2))
             refreshStateTitle()
             if serviceState() == .notRunning {
-                showAlert(String(localized: "The service is not running"), String(localized: "The service was started but quit again immediately. The cause is shown under “Log” in the menu."))
+                showAlert(String(localized: "The service is not running"), String(localized: "The service was started but quit again immediately. The cause is shown under “Open Log” in the menu."))
             }
         }
         return true
@@ -558,7 +558,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate, NSWind
     @objc private func openLog() {
         let log = URL(fileURLWithPath: Paths.logsPath)
         if !FileManager.default.fileExists(atPath: log.path) {
-            showAlert(String(localized: "Log"), String(localized: "There are no log entries yet."))
+            showAlert(String(localized: "Open Log"), String(localized: "There are no log entries yet."))
         } else if !NSWorkspace.shared.open(log) {
             NSWorkspace.shared.activateFileViewerSelecting([log])
         }
