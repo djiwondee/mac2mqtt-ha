@@ -11,6 +11,9 @@ Headings use the version exactly as in `VERSION`, from v2.2.0 on with a leading 
 - With *Display brightness* turned on, *Display wake* from Home Assistant brings back the brightness from before the display went off, if the display is darker afterwards. The log shows the values before and after.
 - *Security* and the README now list the functions that Apple does not document: display brightness, lock screen and media. They may stop working after a macOS update.
 
+**Fixed**
+- A MacBook no longer shows as online in Home Assistant shortly after it went to sleep, although it was still sleeping. The *Wake a Mac* script then took it for awake and did not wake it.
+
 ## v2.2.0-beta.3
 
 **New**

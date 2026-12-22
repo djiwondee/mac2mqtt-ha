@@ -8,6 +8,12 @@ import Testing
         #expect(WakeReason.cameFromOutside(reason: "EC.LidOpen", type: "UserActivity Assertion"))
     }
 
+    /// Seen on a MacBook 12 seconds after it went to sleep; Home Assistant then took it for online.
+    @Test func aTypeLeftOverFromTheLastWakeDoesNot() {
+        #expect(!WakeReason.cameFromOutside(reason: nil, type: "UserActivity Assertion"))
+        #expect(!WakeReason.cameFromOutside(reason: "", type: "UserActivity Assertion"))
+    }
+
     @Test func timedWakesDoNot() {
         #expect(!WakeReason.cameFromOutside(reason: "RTC (Maintenance)", type: nil))
         #expect(!WakeReason.cameFromOutside(reason: "EC.SleepTimer (SleepTimer)", type: nil))

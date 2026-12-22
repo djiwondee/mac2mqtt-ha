@@ -12,8 +12,9 @@ public enum WakeReason {
     private static let ignored = ["rtc", "maintenance", "sleepservice", "sleeptimer", "sleep timer", "wifibt", "wlan"]
 
     public static func cameFromOutside(reason: String?, type: String?) -> Bool {
+        // Without a reason nothing woke the Mac: the type is then left over from the wake before.
+        guard let reason, !reason.trimmingCharacters(in: .whitespaces).isEmpty else { return false }
         let text = [reason, type].compactMap { $0 }.joined(separator: " ").lowercased()
-        guard !text.trimmingCharacters(in: .whitespaces).isEmpty else { return false }
         return !ignored.contains { text.contains($0) }
     }
 }
