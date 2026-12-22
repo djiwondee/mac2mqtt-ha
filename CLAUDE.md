@@ -94,7 +94,7 @@ From the version after 2.1 on (decided by the user on 2026-12-22): [Semantic Ver
 
 1. Set the version only in `VERSION`.
 2. Add a section `## <VERSION>` to `CHANGELOG.md`. A final release automatically collects the sections of its betas (`.github/scripts/release-notes.py`).
-3. After the go-ahead, merge into `main` and push. `.github/workflows/release-draft.yml` runs on `macos-15-intel`, tests, builds both variants and keeps a release draft titled "Mac2MQTT for Home Assistant <VERSION>" up to date (betas as pre-releases, footer from `.github/release-footer.md`).
+3. After the go-ahead, merge into `main` and push. `release-draft-intel.yml` (`macos-15-intel`) and `release-draft-apple-silicon.yml` (`macos-15`) both ask for a runner (decided by the user, 2026-12-22, because either kind can be scarce); the first one to get it runs the shared `release-draft.yml`, the other ends or is cancelled. It tests, builds both variants and keeps a release draft titled "Mac2MQTT for Home Assistant <VERSION>" up to date (betas as pre-releases, footer from `.github/release-footer.md`).
 4. The user publishes the draft by hand. After that, the workflow leaves the release alone until `VERSION` changes.
 
 ## Open items (as of 2026-12-22)

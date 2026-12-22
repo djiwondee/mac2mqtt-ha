@@ -1,0 +1,35 @@
+# One of two workflows that race for a free runner, see release-draft.yml.
+name: Release draft (Apple silicon)
+
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: write
+  actions: read
+
+concurrency:
+  group: release-draft-apple-silicon
+  cancel-in-progress: true
+
+jobs:
+  build:
+    uses: ./.github/workflows/release-draft.yml
+    with:
+      runner: macos-15
+      other-workflow: release-draft-intel.yml
+      wins-ties: false
+
+  # Joining the other workflow's concurrency group cancels its run if it still waits for a runner.
+  stop-other:
+    needs: build
+    if: needs.build.outputs.won == 'true'
+    runs-on: ubuntu-latest
+    permissions: {}
+    concurrency:
+      group: release-draft-intel
+      cancel-in-progress: true
+    steps:
+      - run: echo "The draft is ready, the Intel run is no longer needed."

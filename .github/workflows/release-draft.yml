@@ -2,23 +2,37 @@
 # up to date: assets, release notes from CHANGELOG.md (for a final release including its betas),
 # and pre-release if the version has a pre-release part (v2.2.0-beta.1; older: 2.1b2). It never publishes. Once the release is published by hand, pushes with the same VERSION
 # leave it alone; the next draft starts when VERSION changes.
+#
+# GitHub cannot pick a platform by free runners. So release-draft-intel.yml and
+# release-draft-apple-silicon.yml both call this workflow on every push, and the one that gets a
+# runner first builds both apps and the draft (.github/scripts/claim-build.sh).
 name: Release draft
 
 on:
-  push:
-    branches: [main]
-  workflow_dispatch:
+  workflow_call:
+    inputs:
+      runner:
+        type: string
+        required: true
+      other-workflow:   # file name of the workflow this one races against
+        type: string
+        required: true
+      wins-ties:
+        type: boolean
+        required: true
+    outputs:
+      won:
+        value: ${{ jobs.draft.outputs.won }}
 
 permissions:
   contents: write
-
-concurrency:
-  group: release-draft
-  cancel-in-progress: true
+  actions: read   # to see whether the other run has started
 
 jobs:
   draft:
-    runs-on: macos-15-intel   # Intel: kein Engpass wie bei ARM; das Skript baut trotzdem beide Varianten
+    runs-on: ${{ inputs.runner }}
+    outputs:
+      won: ${{ steps.claim.outputs.won }}
     env:
       GH_TOKEN: ${{ github.token }}
     steps:
@@ -34,8 +48,17 @@ jobs:
           echo "state=$state" >> "$GITHUB_OUTPUT"
           echo "Version $version, release: $state"
 
-      - name: Release notes from CHANGELOG.md
+      - name: Build here or leave it to the other runner
+        id: claim
         if: steps.version.outputs.state != 'published'
+        env:
+          VERSION: ${{ steps.version.outputs.version }}
+          OTHER_WORKFLOW: ${{ inputs.other-workflow }}
+          WINS_TIES: ${{ inputs.wins-ties }}
+        run: .github/scripts/claim-build.sh >> "$GITHUB_OUTPUT"
+
+      - name: Release notes from CHANGELOG.md
+        if: steps.claim.outputs.won == 'true'
         env:
           VERSION: ${{ steps.version.outputs.version }}
         run: |
@@ -47,15 +70,15 @@ jobs:
           cat .github/release-footer.md >> notes.md
 
       - name: Test
-        if: steps.version.outputs.state != 'published'
+        if: steps.claim.outputs.won == 'true'
         run: ./run-tests.sh
 
       - name: Build
-        if: steps.version.outputs.state != 'published'
+        if: steps.claim.outputs.won == 'true'
         run: ./build-app.sh --release
 
       - name: Create or update the draft
-        if: steps.version.outputs.state != 'published'
+        if: steps.claim.outputs.won == 'true'
         env:
           VERSION: ${{ steps.version.outputs.version }}
           PRERELEASE: ${{ steps.version.outputs.prerelease }}
@@ -66,7 +89,8 @@ jobs:
             gh release create "$VERSION" "${assets[@]}" --draft --prerelease="$PRERELEASE" \
               --title "Mac2MQTT for Home Assistant $VERSION" --notes-file notes.md --target "$GITHUB_SHA"
           else
+            # Assets first: the target commit then marks the draft as complete (claim-build.sh).
+            gh release upload "$VERSION" "${assets[@]}" --clobber
             gh release edit "$VERSION" --draft --prerelease="$PRERELEASE" \
               --title "Mac2MQTT for Home Assistant $VERSION" --notes-file notes.md --target "$GITHUB_SHA"
-            gh release upload "$VERSION" "${assets[@]}" --clobber
           fi
