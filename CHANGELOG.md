@@ -9,7 +9,11 @@ Headings use the version exactly as in `VERSION`, from v2.2.0 on with a leading 
 **New**
 - *Display brightness* in Home Assistant: a slider from 0 to 100 % for the built-in display of iMacs and MacBooks. It also follows changes made on the Mac, by the brightness keys or by automatic brightness. It is off until you turn it on under *Security* in the settings, because it uses a macOS function that Apple does not document. External monitors are not included.
 - With *Display brightness* turned on, *Display wake* from Home Assistant brings back the brightness from before the display went off, if the display is darker afterwards. The log then has a line with both values.
-- *Security* and the README now list the *Unsupported features*: display brightness, lock screen and media. They use ways that Apple does not officially support and may stop working or behave differently after a macOS update. Use them at your own risk. Each one has a switch: what you turn off disappears from Home Assistant. *Lock screen* and *Media* stay on after the update, *Display brightness* is off.
+- *Unsupported features* is a new section under *Security*, for *Display brightness*, *Lock screen* and *Media*. They use ways that Apple does not officially support and may stop working or behave differently after a macOS update. Use them at your own risk. The README lists what each one depends on.
+- *Lock screen* and *Media* can now be turned off there. What is off disappears from Home Assistant, and the service rejects its commands. Without *Media*, *Say* no longer pauses music that is playing.
+
+**After the update**
+- *Lock screen* and *Media* stay on, so nothing changes for you. *Display brightness* is off until you turn it on.
 
 **Fixed**
 - A MacBook no longer shows as online in Home Assistant shortly after it went to sleep, although it was still sleeping. The *Wake a Mac* script then took it for awake and did not wake it.

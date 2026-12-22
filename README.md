@@ -116,15 +116,33 @@ You can change them later under *System Settings → Notifications* and *System 
 
 A few features use ways that Apple does not officially support: internal functions of macOS that Apple does not document. After a macOS update they may stop working or behave differently. Use them at your own risk. If one fails, everything else keeps working. The settings list them under *Security*.
 
-| Function | On or off | If macOS no longer allows it |
+Each one has its own switch there. After installing or updating, these defaults apply until you change them:
+
+| Feature | Default | Setting in the file |
 |---|---|---|
-| Display brightness | off by default, switch under *Security* | the slider has no effect |
-| Lock screen | on by default, switch under *Security* | the service presses ⌃⌘Q instead, which needs the *Accessibility* permission |
-| Media: what is playing, playback, and the pause for *Say* | on by default, switch under *Security* | the service can only tell whether something is playing, and cannot control it |
+| *Display brightness* | **off** | `display.brightness` |
+| *Lock screen* | **on** | `lock.enabled` |
+| *Media* | **on** | `media.enabled` |
 
-A feature that is turned off disappears from Home Assistant, and the service rejects its commands. Without *Media*, *Say* no longer pauses music that is playing. The *Locked* sensor stays when *Lock screen* is off.
+What each one depends on:
 
-With *Display brightness* turned on, the service also remembers the brightness before the display goes off. If the display is darker after *Display wake* from Home Assistant, the service raises it to that value again.
+| Feature | Uses | Needs | If macOS no longer allows it |
+|---|---|---|---|
+| *Display brightness* | Apple's internal `DisplayServices` framework | a built-in display (iMac or MacBook), no permission | the slider has no effect, and the brightness is not restored |
+| *Lock screen* | the internal function `SACLockScreenImmediate`, which the Apple menu uses too | no permission | the service presses ⌃⌘Q instead, which needs the *Accessibility* permission |
+| *Media* | Apple's internal `MediaRemote` framework, since macOS 15.4 through a small helper in the system's `/usr/bin/perl` | *Automation*, only to resume some players after *Say* | the service can only tell whether something is playing, and may not be able to control it |
+
+What a switch changes in Home Assistant:
+
+| Feature | Entities that disappear when it is off | Also affected |
+|---|---|---|
+| *Display brightness* | *Display brightness* | *Display wake* no longer restores the brightness |
+| *Lock screen* | *Lock screen* | nothing; the *Locked* sensor stays |
+| *Media* | *Media playing*, *Media title*, *Media artist*, *Media app*, *Media playback*, *Play pause* | *Say* no longer pauses music that is playing, and the helper does not run |
+
+The service also rejects the commands of a feature that is off, so other MQTT clients cannot use it either. Automations and dashboards that use these entities stop working until you turn the feature on again.
+
+With *Display brightness* turned on, the service remembers the brightness before the display goes off. If the display is darker after *Display wake* from Home Assistant, the service raises it to that value again.
 
 ### Updates
 
@@ -205,6 +223,12 @@ camera:
 
 display:
   brightness: false
+
+lock:
+  enabled: true
+
+media:
+  enabled: true
 ```
 
 | Setting | Meaning |
@@ -218,8 +242,8 @@ display:
 | `homeAssistant.language` | Optional; `en` or `de` for the entity names, otherwise the language of the Mac |
 | `apps` | Apps that may be started, by name, bundle ID or path; empty means none |
 | `display.brightness` | `true` lets Home Assistant read and set the brightness of the built-in display; off by default. See [Unsupported features](#unsupported-features) |
-| `lock.enabled` | `false` turns off *Lock screen*; on by default |
-| `media.enabled` | `false` turns off media information and playback control; on by default |
+| `lock.enabled` | `false` turns off *Lock screen*; on by default. See [Unsupported features](#unsupported-features) |
+| `media.enabled` | `false` turns off media information and playback control; on by default. See [Unsupported features](#unsupported-features) |
 | `camera.snapshots` | `true` lets Home Assistant take a picture with the Mac's camera; off by default |
 | `camera.device` | Optional; the camera for snapshots and the stream. Without it the built-in camera is used. If the chosen camera is not connected, nothing is taken |
 | `camera.stream.enabled` | `true` lets Home Assistant switch the camera stream on; off by default. See [Camera stream](#camera-stream) |
@@ -590,7 +614,7 @@ Open the app once and allow notifications. If they arrive only in Notification C
 
 Since macOS 15.4, only Apple's own programs can read what is playing. The service therefore loads a small helper library into the system's `/usr/bin/perl`. The log should say `Now Playing: helper started`. Without the helper, the service can only tell whether something is playing. A future macOS version may close this path.
 
-Browsers report the title of a video as well. If you do not want that in your history, disable the media sensors in Home Assistant.
+Browsers report the title of a video as well. If you do not want that in your history, disable the media sensors in Home Assistant, or turn off *Media* under *Security* in the settings.
 
 ## Reporting a problem or an idea
 
