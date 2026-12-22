@@ -68,7 +68,7 @@ final class SettingsModel {
     }
 
     func refreshNotificationPermission() async {
-        guard Bundle.main.bundleIdentifier != nil else { return }   // ohne Bundle wirft UNUserNotificationCenter
+        guard Bundle.main.bundleIdentifier != nil else { return }   // without a bundle UNUserNotificationCenter throws
         let settings = await UNUserNotificationCenter.current().notificationSettings()
         notificationsAllowed = [.authorized, .provisional].contains(settings.authorizationStatus)
     }
@@ -628,8 +628,12 @@ struct SecurityPane: View {
         }
         .formStyle(.grouped)
         .task { await model.refreshServicePermissions() }
+        // Coming back from System Settings: show what was just allowed or turned off there.
         .onReceive(NotificationCenter.default.publisher(for: NSApplication.didBecomeActiveNotification)) { _ in
-            Task { await model.refreshServicePermissions() }
+            Task {
+                await model.refreshNotificationPermission()
+                await model.refreshServicePermissions()
+            }
         }
     }
 }
