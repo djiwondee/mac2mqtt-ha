@@ -303,6 +303,49 @@ Waking turns the display on, so with `off` or `unchanged` the script turns it of
 
 If only the display is off, the Mac is still connected and *Display wake* alone is enough.
 
+#### A wake button on the Mac's device
+
+The discovery entities cannot wake a sleeping Mac by themselves, because the service is not connected then. A template button ties the script to the Mac's device, so that *Wake up* sits next to the other entities of the Mac: on its device page, in dashboards, in automations and for voice assistants. An example for a Mac called *Office Mac*, with a script `script.office_mac_wake` made from the blueprint:
+
+1. Under *Settings → Devices & services → Helpers*, choose *Create helper → Template → Template a button*.
+2. Name it *Wake up* and pick the Mac's MQTT device under *Device*. Home Assistant names the button after the device, here `button.office_mac_wake_up`.
+3. Under *Actions*, add *Script: Turn on* with the script as target. To choose the display for this button, pass `display` as a variable (switch the action to YAML for that):
+
+   ```yaml
+   action: script.turn_on
+   target:
+     entity_id: script.office_mac_wake
+   data:
+     variables:
+       display: "on"
+   ```
+
+4. Under *Advanced options*, set *Availability template* so that the button is only usable once Home Assistant knows the Mac's MAC address:
+
+   ```
+   {{ has_value('sensor.office_mac_mac_address') }}
+   ```
+
+*Script: Turn on* starts the script and returns at once, so the button does not wait the whole waiting time while the Mac wakes. The script itself shows the notification if the wake fails.
+
+A second button on the same device can wake the Mac with a dark screen, for example *Wake for camera* with `display: "off"`. An automation can do the same before it takes a snapshot when the alarm goes off:
+
+```yaml
+triggers:
+  - trigger: state
+    entity_id: alarm_control_panel.home
+    to: triggered
+actions:
+  - action: script.office_mac_wake
+    data:
+      display: "off"
+  - action: button.press
+    target:
+      entity_id: button.office_mac_take_snapshot
+```
+
+Calling the script directly, as here, waits until the Mac is online, so the snapshot follows only once the Mac can take it. If the Mac does not wake, the script ends with an error and the automation stops there.
+
 Limits:
 
 - Whether a MacBook can be woken on battery is decided by *Wake for network access* in *System Settings → Battery → Options*: *Only on Power Adapter*, *Always* or *Never*. Mac2MQTT-HA adds no limit of its own. With *Always*, a MacBook with Apple silicon also woke on battery in tests, but less reliably than on the power adapter.
