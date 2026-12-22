@@ -36,6 +36,8 @@ A few ideas for automations in Home Assistant, all with the standard entities:
 
 ### Entities in Home Assistant
 
+<img width="932" height="1095" alt="Screenshot 2026-12-22 at 08 19 34" src="https://github.com/user-attachments/assets/22652344-5873-4099-99ce-39f81016b4f3" />
+
 | Type | Entities |
 |---|---|
 | Binary sensor | Alive, Display, Locked, Media playing; on MacBooks also Power adapter (plugged in or unplugged) and Charging |
@@ -98,6 +100,8 @@ This is only needed once. Updates that the app installs itself and an app you bu
 
 ### Permissions
 
+<img width="932" height="1090" alt="Screenshot 2026-12-22 at 08 20 30" src="https://github.com/user-attachments/assets/d4f8c589-1184-4b6f-a95a-49b8383f65d4" />
+
 | Permission | Needed for |
 |---|---|
 | Notifications | showing notifications in Notification Center |
@@ -110,6 +114,8 @@ You can change them later under *System Settings → Notifications* and *System 
 
 ### Updates
 
+<img width="932" height="704" alt="Screenshot 2026-12-22 at 08 20 58" src="https://github.com/user-attachments/assets/239297cb-cd87-4902-8d8d-74d225b31cad" />
+
 The app looks for a new release once a day and tells you with a notification. Click it, or choose **Check for Updates…** in the menu or under *About*, to see what is new and install it. The app then replaces itself, restarts and updates the service.
 
 Betas are offered only if **Include beta versions** under *About* is on. Betas bring new features earlier and may still have bugs. Until you change the switch, it is on while a beta is installed and off for a final release. Turning it off does not go back to an older version: a beta stays installed until the next final release.
@@ -120,12 +126,27 @@ After an update, macOS may ask again for some permissions, mostly *Local network
 
 The **Settings** window covers everything most people need. It looks and works like System Settings, with these sections in the sidebar:
 
-- **Overview** shows this Mac and all entities it creates in Home Assistant, grouped as a dashboard. It follows your changes right away, so you can see what turning on the camera or adding apps will add. The entity names appear as Home Assistant gets them, in the language set under *Home Assistant*. That language is fixed when you first set up the app, so the names can be in German while the rest of the window follows an English system language, or the other way round.
-- **Connection**: the broker, sign-in, TLS and the topic base. The password goes to the keychain.
-- **Home Assistant**: whether the Mac is announced, its name, the area and the language of the entity names.
-- **Camera**: which camera to use, snapshots, and the camera stream with its address, user name, password, quality and allowed clients.
-- **Security**: the apps that may be started, and the macOS permissions with their state and a button to each in System Settings.
-- **About**: version, update check, whether betas are offered, and whether the app shows its symbol in the menu bar.
+### Overview
+Shows this Mac and all entities it creates in Home Assistant, grouped as a dashboard. It follows your changes right away, so you can see what turning on the camera or adding apps will add. The entity names appear as Home Assistant gets them, in the language set under *Home Assistant*. That language is fixed when you first set up the app, so the names can be in German while the rest of the window follows an English system language, or the other way round.
+
+### Connection
+The broker settings, sign-in, TLS and the topic base. The password goes to the keychain.
+
+<img width="932" height="1095" alt="Screenshot 2026-12-22 at 08 19 40" src="https://github.com/user-attachments/assets/2e851b00-73a4-488e-82c4-8b6816e491c4" />
+
+### Home Assistant
+Whether the Mac is announced, its name, the area and the language of the entity names. 
+
+<img width="932" height="1095" alt="Screenshot 2026-12-22 at 08 19 56" src="https://github.com/user-attachments/assets/81eb4186-1c02-4c8f-9f17-b1d33a00af89" />
+
+### Camera
+Which camera to use, snapshots, and the camera stream with its address, user name, password, quality and allowed clients. 
+
+### Security
+The apps that may be started, and the macOS permissions with their state and a button to each in System Settings.
+
+### About
+Shows version, update check, whether betas are offered, and whether the app shows its symbol in the menu bar.
 
 There is no Save button. As in System Settings, changes apply right away: switches at once, text fields when you press Return or leave the field. A running service then restarts by itself.
 
@@ -257,6 +278,8 @@ Take a picture in an automation and wait for it:
 ### Camera stream
 
 The Mac can show its camera as a live video in Home Assistant, for example as part of an alarm system. The service then runs a small RTSP server in the local network. Picture only, no sound.
+
+<img width="932" height="1090" alt="Screenshot 2026-12-22 at 08 20 22" src="https://github.com/user-attachments/assets/a1e90d24-74ce-416d-8256-762ce82de395" />
 
 1. In the settings under *Camera*, choose the camera and turn on **Allow the live stream from Home Assistant**. A random password is created and kept in the keychain.
 2. In Home Assistant, add the integration *Generic Camera* once: enter the **URL** from the settings as *Stream source*, the **user name** and **password** below it, set *Authentication* to **digest** and *RTSP transport protocol* to **TCP**. Leave *Still image URL* empty.
