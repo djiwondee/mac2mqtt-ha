@@ -616,6 +616,8 @@ struct SecurityPane: View {
                 Footnote("Only these apps can be started from Home Assistant, in this order in the selection.")
             }
             Section {
+                Label("These features use ways that Apple does not officially support. After a macOS update they may stop working or behave differently. Use at your own risk.",
+                      systemImage: "exclamationmark.triangle")
                 if model.hasBrightness {
                     Toggle(isOn: $model.brightness) {
                         Text("Display brightness")
@@ -635,9 +637,7 @@ struct SecurityPane: View {
                     Text("Reads what is playing and controls playback.")
                 }
             } header: {
-                Text("Functions not documented by Apple")
-            } footer: {
-                Footnote("Apple offers no official interface for these. They use internal functions of macOS and may stop working after a macOS update. Everything else keeps working.")
+                Text("Unsupported features")
             }
             Section {
                 PermissionRow(title: "Notifications", reason: "Shows notifications and asks once.",

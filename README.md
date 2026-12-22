@@ -112,9 +112,9 @@ This is only needed once. Updates that the app installs itself and an app you bu
 
 You can change them later under *System Settings → Notifications* and *System Settings → Privacy & Security*. *Security* in the settings shows which of them the service has: a tick for allowed, an orange mark for not allowed, a dashed circle for not allowed yet, and nothing where macOS gives no answer (for *Automation* while System Events is not running).
 
-### Functions not documented by Apple
+### Unsupported features
 
-Apple offers no official interface for a few functions. For these the service uses internal functions of macOS, which may change or disappear with any macOS update. Only the function concerned then stops working. The settings list them under *Security*.
+A few features use ways that Apple does not officially support: internal functions of macOS that Apple does not document. After a macOS update they may stop working or behave differently. Use them at your own risk. If one fails, everything else keeps working. The settings list them under *Security*.
 
 | Function | On or off | If macOS no longer allows it |
 |---|---|---|
@@ -155,7 +155,7 @@ Whether the Mac is announced, its name, the area and the language of the entity 
 Which camera to use, snapshots, and the camera stream with its address, user name, password, quality and allowed clients. 
 
 ### Security
-The apps that may be started, the switch for *Display brightness* with the other functions that [Apple does not document](#functions-not-documented-by-apple), and the macOS permissions with their state and a button to each in System Settings.
+The apps that may be started, the switch for *Display brightness* with the other [unsupported features](#unsupported-features), and the macOS permissions with their state and a button to each in System Settings.
 
 ### About
 Shows version, update check, whether betas are offered, and whether the app shows its symbol in the menu bar. Links lead to the instructions, the release notes of all versions, the issue tracker and the license.
@@ -215,7 +215,7 @@ display:
 | `homeAssistant.suggestedArea` | Optional; used only when the device is first created |
 | `homeAssistant.language` | Optional; `en` or `de` for the entity names, otherwise the language of the Mac |
 | `apps` | Apps that may be started, by name, bundle ID or path; empty means none |
-| `display.brightness` | `true` lets Home Assistant read and set the brightness of the built-in display; off by default. See [Functions not documented by Apple](#functions-not-documented-by-apple) |
+| `display.brightness` | `true` lets Home Assistant read and set the brightness of the built-in display; off by default. See [Unsupported features](#unsupported-features) |
 | `camera.snapshots` | `true` lets Home Assistant take a picture with the Mac's camera; off by default |
 | `camera.device` | Optional; the camera for snapshots and the stream. Without it the built-in camera is used. If the chosen camera is not connected, nothing is taken |
 | `camera.stream.enabled` | `true` lets Home Assistant switch the camera stream on; off by default. See [Camera stream](#camera-stream) |
