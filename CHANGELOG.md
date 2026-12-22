@@ -7,7 +7,9 @@ Headings use the version exactly as in `VERSION`, from v2.2.0 on with a leading 
 ## v2.3.0-beta.1
 
 **New**
-- *Display brightness* in Home Assistant: a slider from 0 to 100 % for the built-in display of iMacs and MacBooks. It also follows changes made on the Mac, by the brightness keys or by automatic brightness. External monitors are not included.
+- *Display brightness* in Home Assistant: a slider from 0 to 100 % for the built-in display of iMacs and MacBooks. It also follows changes made on the Mac, by the brightness keys or by automatic brightness. It is off until you turn it on under *Security* in the settings, because it uses a macOS function that Apple does not document. External monitors are not included.
+- With *Display brightness* turned on, *Display wake* from Home Assistant brings back the brightness from before the display went off, if the display is darker afterwards. The log shows the values before and after.
+- *Security* and the README now list the functions that Apple does not document: display brightness, lock screen and media. They may stop working after a macOS update.
 
 ## v2.2.0-beta.3
 

@@ -33,9 +33,10 @@ public enum Command: Equatable, Sendable {
     ///   - apps: erlaubte Apps aus der Konfiguration.
     ///   - screenSavers: Namen der installierten Bildschirmschoner.
     ///   - camera: ob Schnappschüsse in der Konfiguration erlaubt sind.
+    ///   - brightnessAllowed: whether brightness control is turned on in the settings on the Mac.
     ///   - cameraStream: whether the camera stream is allowed in the settings on the Mac.
     public static func parse(name: String, payload: String, apps: [String], screenSavers: [String], camera: Bool,
-                             cameraStream: Bool = false) throws -> Command {
+                             cameraStream: Bool = false, brightness brightnessAllowed: Bool = false) throws -> Command {
         let value = payload.trimmingCharacters(in: .whitespacesAndNewlines)
 
         func expect(_ allowed: String..., as command: Command) throws -> Command {
@@ -50,6 +51,7 @@ public enum Command: Equatable, Sendable {
             guard let volume = Int(value), (0...100).contains(volume) else { throw invalid("an integer from 0 to 100") }
             return .volume(volume)
         case "brightness":
+            guard brightnessAllowed else { throw Rejected(description: "\(name): brightness control is turned off in the settings") }
             guard let brightness = Int(value), (0...100).contains(brightness) else { throw invalid("an integer from 0 to 100") }
             return .brightness(brightness)
         case "mute":

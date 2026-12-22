@@ -42,7 +42,7 @@ A few ideas for automations in Home Assistant, all with the standard entities:
 |---|---|
 | Binary sensor | Alive, Display, Locked, Media playing; on MacBooks also Power adapter (plugged in or unplugged) and Charging |
 | Sensor | Media title, Media artist, Media app, Display changed at, MAC address, IP address; with *Wake over the network* also Wake port; on MacBooks also Battery; with the camera stream allowed also Camera stream clients and Camera stream URL |
-| Number | Volume; on iMacs and MacBooks also Display brightness |
+| Number | Volume; on iMacs and MacBooks also Display brightness, if turned on |
 | Switch | Mute, Display power, Media playback; with the camera stream allowed also Camera stream |
 | Button | Play pause, Sleep, Lock screen, Display sleep, Display wake, Start screensaver, Shutdown; with camera snapshots turned on also Take snapshot |
 | Image | Camera snapshot (only if turned on) |
@@ -112,6 +112,18 @@ This is only needed once. Updates that the app installs itself and an app you bu
 
 You can change them later under *System Settings → Notifications* and *System Settings → Privacy & Security*. *Security* in the settings shows which of them the service has: a tick for allowed, an orange mark for not allowed, a dashed circle for not allowed yet, and nothing where macOS gives no answer (for *Automation* while System Events is not running).
 
+### Functions not documented by Apple
+
+Apple offers no official interface for a few functions. For these the service uses internal functions of macOS, which may change or disappear with any macOS update. Only the function concerned then stops working. The settings list them under *Security*.
+
+| Function | On or off | If macOS no longer allows it |
+|---|---|---|
+| Display brightness | off by default, switch under *Security* | the slider has no effect |
+| Lock screen | always on | the service presses ⌃⌘Q instead, which needs the *Accessibility* permission |
+| Media information and playback | always on | the service can only tell whether something is playing, and cannot control it |
+
+With *Display brightness* turned on, the service also remembers the brightness before the display goes off. If the display is darker after *Display wake* from Home Assistant, the service raises it to that value again.
+
 ### Updates
 
 <img width="932" height="704" alt="Screenshot 2026-12-22 at 08 20 58" src="https://github.com/user-attachments/assets/239297cb-cd87-4902-8d8d-74d225b31cad" />
@@ -143,7 +155,7 @@ Whether the Mac is announced, its name, the area and the language of the entity 
 Which camera to use, snapshots, and the camera stream with its address, user name, password, quality and allowed clients. 
 
 ### Security
-The apps that may be started, and the macOS permissions with their state and a button to each in System Settings.
+The apps that may be started, the switch for *Display brightness* with the other functions that [Apple does not document](#functions-not-documented-by-apple), and the macOS permissions with their state and a button to each in System Settings.
 
 ### About
 Shows version, update check, whether betas are offered, and whether the app shows its symbol in the menu bar. Links lead to the instructions, the release notes of all versions, the issue tracker and the license.
@@ -188,6 +200,9 @@ camera:
     # username: "mac2mqtt"
     # host: "my-mac.local"         # name in the published URL
     # allowedClients: ["192.168.1.10"]
+
+display:
+  brightness: false
 ```
 
 | Setting | Meaning |
@@ -200,6 +215,7 @@ camera:
 | `homeAssistant.suggestedArea` | Optional; used only when the device is first created |
 | `homeAssistant.language` | Optional; `en` or `de` for the entity names, otherwise the language of the Mac |
 | `apps` | Apps that may be started, by name, bundle ID or path; empty means none |
+| `display.brightness` | `true` lets Home Assistant read and set the brightness of the built-in display; off by default. See [Functions not documented by Apple](#functions-not-documented-by-apple) |
 | `camera.snapshots` | `true` lets Home Assistant take a picture with the Mac's camera; off by default |
 | `camera.device` | Optional; the camera for snapshots and the stream. Without it the built-in camera is used. If the chosen camera is not connected, nothing is taken |
 | `camera.stream.enabled` | `true` lets Home Assistant switch the camera stream on; off by default. See [Camera stream](#camera-stream) |
@@ -220,7 +236,7 @@ Home Assistant takes care of these by itself. They are useful for other MQTT cli
 | `status/alive` | `true`, `false` |
 | `status/volume` | `0` to `100` |
 | `status/mute` | `true`, `false` |
-| `status/brightness` | `0` to `100`, brightness of the built-in display, only on iMacs and MacBooks |
+| `status/brightness` | `0` to `100`, brightness of the built-in display; needs `display.brightness` |
 | `status/display` | `true` if at least one display is on |
 | `status/display_changed_at` | time of the last change, ISO 8601 |
 | `status/mac_address` | MAC address for Wake-on-LAN, Ethernet before Wi-Fi |
@@ -241,7 +257,7 @@ Home Assistant takes care of these by itself. They are useful for other MQTT cli
 |---|---|
 | `command/volume` | `0` to `100` |
 | `command/mute` | `true`, `false` |
-| `command/brightness` | `0` to `100`, built-in display only |
+| `command/brightness` | `0` to `100`, built-in display only; needs `display.brightness` |
 | `command/display` | `wake`, `sleep` |
 | `command/displaywake`, `command/displaysleep` | the command's own name |
 | `command/sleep`, `command/shutdown`, `command/lock` | the command's own name |
@@ -542,7 +558,7 @@ Home Assistant forms entity IDs once, when it first sees an entity, and keeps th
 - `Command rejected` in the log names the value that was expected.
 - `Command ignored because it is retained` means the sender set the retain flag. The service ignores such commands because they would run again after every reconnect.
 - *Shutdown* works like the Apple menu. An app with unsaved changes can hold it up. It also needs the Automation permission for *System Events*.
-- *Display brightness* works for the built-in display only, not for external monitors, and not while a MacBook's lid is closed. At `0` the display is dark, as with the brightness keys. With *Automatically adjust brightness* turned on in System Settings, macOS keeps changing the value with the light in the room.
+- *Display brightness* has to be turned on under *Security* in the settings. It works for the built-in display only, not for external monitors, and not while a MacBook's lid is closed. At `0` the display is dark, as with the brightness keys. With *Automatically adjust brightness* turned on in System Settings, macOS keeps changing the value with the light in the room.
 - *Volume* has no effect on outputs without a software volume control, such as many HDMI and DisplayPort monitors.
 
 ### Camera snapshots do not arrive

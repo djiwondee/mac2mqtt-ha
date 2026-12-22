@@ -100,6 +100,13 @@ public struct AppConfig: Codable, Equatable, Sendable {
         }
     }
 
+    public struct Display: Codable, Equatable, Sendable {
+        /// Off unless allowed: brightness uses a macOS function that Apple does not document.
+        public var brightness: Bool?
+
+        public init(brightness: Bool? = nil) { self.brightness = brightness }
+    }
+
     public var computerName: String
     public var mqtt: MQTT
     public var topics: Topics
@@ -108,9 +115,11 @@ public struct AppConfig: Codable, Equatable, Sendable {
     public var apps: [String]?
     public var camera: Camera?
     public var wake: Wake?
+    public var display: Display?
 
     public init(computerName: String, mqtt: MQTT, topics: Topics,
-                homeAssistant: HomeAssistant? = nil, apps: [String]? = nil, camera: Camera? = nil, wake: Wake? = nil) {
+                homeAssistant: HomeAssistant? = nil, apps: [String]? = nil, camera: Camera? = nil, wake: Wake? = nil,
+                display: Display? = nil) {
         self.computerName = computerName
         self.mqtt = mqtt
         self.topics = topics
@@ -118,6 +127,7 @@ public struct AppConfig: Codable, Equatable, Sendable {
         self.apps = apps
         self.camera = camera
         self.wake = wake
+        self.display = display
     }
 
     public var baseTopic: String { "\(topics.base)/\(computerName)" }
@@ -133,12 +143,15 @@ public struct AppConfig: Codable, Equatable, Sendable {
             + "discovery \(discoveryEnabled ? "on (\(discoveryPrefix))" : "off"), language \(language.rawValue), "
             + "area \(area), camera \(snapshotsEnabled ? "on" : "off"), stream \(streamEnabled ? "allowed" : "off"), "
             + "network wake \(networkWakeEnabled ? "on (UDP \(networkWakePort))" : "off"), "
+            + "brightness \(brightnessEnabled ? "on" : "off"), "
             + "apps \(appList.isEmpty ? "none" : appList.joined(separator: ", "))"
     }
     public var discoveryEnabled: Bool { homeAssistant?.discovery ?? true }
     public var snapshotsEnabled: Bool { camera?.snapshots ?? false }
     /// Whether the camera stream may be switched on from Home Assistant.
     public var streamEnabled: Bool { camera?.stream?.enabled ?? false }
+    /// Whether Home Assistant may read and set the brightness of the built-in display.
+    public var brightnessEnabled: Bool { display?.brightness ?? false }
     public var networkWakeEnabled: Bool { wake?.enabled ?? false }
     public var networkWakePort: Int { NetworkWake.port(wake?.port) }
     public var discoveryPrefix: String {

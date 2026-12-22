@@ -53,3 +53,8 @@ camera:
 wake:
   enabled: false
   # port: 40009
+
+display:
+  # Lets Home Assistant read and set the brightness of the built-in display.
+  # Uses a macOS function that Apple does not document, so it is off by default.
+  brightness: false

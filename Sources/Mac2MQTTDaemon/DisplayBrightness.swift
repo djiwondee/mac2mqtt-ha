@@ -23,6 +23,7 @@ final class DisplayBrightness: @unchecked Sendable {
     private var observed: CGDirectDisplayID?
     private var reportPending = false
     private var seen = false
+    private var lastWhileOn: Int?
 
     private init() {
         let framework = dlopen("/System/Library/PrivateFrameworks/DisplayServices.framework/DisplayServices", RTLD_NOW)
@@ -55,7 +56,29 @@ final class DisplayBrightness: @unchecked Sendable {
     func current() -> Int? {
         var value: Float = 0
         guard let display, CGDisplayIsAsleep(display) == 0, let get, get(display, &value) == 0 else { return nil }
-        return Int((min(max(value, 0), 1) * 100).rounded())
+        let percent = Int((min(max(value, 0), 1) * 100).rounded())
+        lastWhileOn = percent
+        return percent
+    }
+
+    /// The brightness from before the display went off; nil while it is on or if none is known.
+    func valueToRestore() -> Int? {
+        let previous = lastWhileOn
+        return current() == nil ? previous : nil
+    }
+
+    /// After waking the display macOS may settle on a darker value than before. Looks again a few times
+    /// and raises it back, never lowers it. The values are logged to see what macOS does.
+    func restore(_ percent: Int) {
+        logMessage("Brightness before the display went off: \(percent) %")
+        for delay in [0.0, 3, 8] {
+            queue?.asyncAfter(deadline: .now() + delay) { [self] in
+                guard let now = current() else { return logMessage("Brightness after display wake: display is off") }
+                logMessage("Brightness after display wake: \(now) %" + (now < percent - 2 ? ", restoring \(percent) %" : ""))
+                guard now < percent - 2 else { return }
+                do { try change(to: percent) } catch { logMessage("Brightness could not be restored: \(error)", .warning) }
+            }
+        }
     }
 
     func change(to percent: Int) throws {

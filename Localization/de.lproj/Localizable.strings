@@ -121,6 +121,14 @@
 "Home Assistant can only trigger a fixed set of commands, with strictly checked values. There is no command that runs a shell script." = "Home Assistant kann nur feste Befehle mit streng geprüften Werten auslösen. Einen Befehl, der ein Shell-Skript ausführt, gibt es nicht.";
 "Only these apps can be started from Home Assistant, in this order in the selection." = "Nur diese Apps lassen sich aus Home Assistant starten, in dieser Reihenfolge in der Auswahl.";
 "Anyone who can write to your broker can then take a picture, and anyone who can read it can see it. Use a broker password, and TLS if you do not trust the network." = "Wer auf deinen Broker schreiben darf, kann dann ein Bild aufnehmen, und wer ihn lesen darf, kann es sehen. Nutze ein Passwort für den Broker und TLS, wenn du dem Netzwerk nicht traust.";
+"Functions not documented by Apple" = "Von Apple nicht dokumentierte Funktionen";
+"Display brightness" = "Display-Helligkeit";
+"Lets Home Assistant read and set the brightness of the built-in display, and restores it after Display wake." = "Home Assistant kann die Helligkeit des eingebauten Displays lesen und einstellen. Nach „Display einschalten“ wird sie wiederhergestellt.";
+"Always on" = "Immer aktiv";
+"Lock screen" = "Bildschirm sperren";
+"If macOS no longer offers the function, the service presses ⌃⌘Q instead. That needs Accessibility." = "Bietet macOS die Funktion nicht mehr an, drückt der Dienst stattdessen ⌃⌘Q. Dafür braucht er die Bedienungshilfen.";
+"Reads what is playing and controls playback." = "Liest, was gerade läuft, und steuert die Wiedergabe.";
+"Apple offers no official interface for these. They use internal functions of macOS and may stop working after a macOS update. Everything else keeps working." = "Apple bietet dafür keine offizielle Schnittstelle. Sie nutzen interne Funktionen von macOS und können nach einem macOS-Update ausfallen. Alles andere funktioniert weiter.";
 "macOS permissions" = "macOS-Berechtigungen";
 "Notifications" = "Mitteilungen";
 "Local network" = "Lokales Netzwerk";

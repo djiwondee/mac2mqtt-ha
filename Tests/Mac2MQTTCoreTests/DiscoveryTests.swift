@@ -154,7 +154,7 @@ private func components(_ payload: String) throws -> [String: [String: Any]] {
             for payload in payloads {
                 #expect(throws: Never.self, "\(key) \(payload)") {
                     try Command.parse(name: String(topic.dropFirst(prefix.count)), payload: payload,
-                                      apps: ["Safari"], screenSavers: ["Fliqlo"], camera: true, cameraStream: true)
+                                      apps: ["Safari"], screenSavers: ["Fliqlo"], camera: true, cameraStream: true, brightness: true)
                 }
             }
         }

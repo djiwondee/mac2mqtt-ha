@@ -56,7 +56,7 @@ final class SettingsModel {
                   baseTopic: config.baseTopic, prefix: config.discoveryPrefix, version: appVersion,
                   hasBattery: hasBattery, apps: config.allowedApps, screenSavers: screenSavers,
                   hasCamera: config.snapshotsEnabled, hasCameraStream: config.streamEnabled,
-                  hasNetworkWake: config.networkWakeEnabled, hasBrightness: hasBrightness, language: config.language)
+                  hasNetworkWake: config.networkWakeEnabled, hasBrightness: hasBrightness && config.brightnessEnabled, language: config.language)
     }
 
     /// Reads the service's last report and asks it to check again, then reads once more.
@@ -577,6 +577,10 @@ struct HomeAssistantPane: View {
 }
 
 extension SettingsModel {
+    var brightness: Bool {
+        get { config.brightnessEnabled }
+        set { config.display = newValue ? AppConfig.Display(brightness: true) : nil }
+    }
     var networkWake: Bool {
         get { config.networkWakeEnabled }
         set { config.wake = newValue ? AppConfig.Wake(enabled: true, port: config.wake?.port) : nil }
@@ -610,6 +614,30 @@ struct SecurityPane: View {
                 Text("Apps that may be started")
             } footer: {
                 Footnote("Only these apps can be started from Home Assistant, in this order in the selection.")
+            }
+            Section {
+                if model.hasBrightness {
+                    Toggle(isOn: $model.brightness) {
+                        Text("Display brightness")
+                        Text("Lets Home Assistant read and set the brightness of the built-in display, and restores it after Display wake.")
+                    }
+                }
+                LabeledContent {
+                    Text("Always on").foregroundStyle(.secondary)
+                } label: {
+                    Text("Lock screen")
+                    Text("If macOS no longer offers the function, the service presses ⌃⌘Q instead. That needs Accessibility.")
+                }
+                LabeledContent {
+                    Text("Always on").foregroundStyle(.secondary)
+                } label: {
+                    Text("Media")
+                    Text("Reads what is playing and controls playback.")
+                }
+            } header: {
+                Text("Functions not documented by Apple")
+            } footer: {
+                Footnote("Apple offers no official interface for these. They use internal functions of macOS and may stop working after a macOS update. Everything else keeps working.")
             }
             Section {
                 PermissionRow(title: "Notifications", reason: "Shows notifications and asks once.",

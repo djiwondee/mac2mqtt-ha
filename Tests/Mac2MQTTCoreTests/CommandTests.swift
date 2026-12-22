@@ -2,7 +2,7 @@ import Testing
 @testable import Mac2MQTTCore
 
 private func parse(_ name: String, _ payload: String, camera: Bool = true) throws -> Command {
-    try Command.parse(name: name, payload: payload, apps: ["Safari", "com.apple.mail"], screenSavers: ["Fliqlo"], camera: camera)
+    try Command.parse(name: name, payload: payload, apps: ["Safari", "com.apple.mail"], screenSavers: ["Fliqlo"], camera: camera, brightness: true)
 }
 
 @Suite struct CommandTests {
@@ -53,6 +53,12 @@ private func parse(_ name: String, _ payload: String, camera: Bool = true) throw
 
     @Test func snapshotNeedsTheSetting() {
         #expect(throws: Command.Rejected.self) { try parse("snapshot", "snapshot", camera: false) }
+    }
+
+    @Test func brightnessNeedsTheSetting() {
+        #expect(throws: Command.Rejected.self) {
+            try Command.parse(name: "brightness", payload: "50", apps: [], screenSavers: [], camera: false)
+        }
     }
 
     @Test func textLengthIsLimited() {

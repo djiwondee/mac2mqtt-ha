@@ -757,6 +757,7 @@ final class Daemon: NSObject, CocoaMQTTDelegate, @unchecked Sendable {
     private var clearedStreamTopics = false
     private let networkWake = NetworkWakeListener()
     private var clearedWakePort = false
+    private var clearedBrightness = false
 
     /// Bei „Offline“ (Ruhezustand, Beenden) wartet der Dienst kurz auf die Bestätigung des Brokers.
     private static let offlineTimeout: TimeInterval = 2
@@ -1046,7 +1047,7 @@ final class Daemon: NSObject, CocoaMQTTDelegate, @unchecked Sendable {
             screenSavers: installedScreenSavers().map(\.name),
             hasCamera: config.snapshotsEnabled, hasCameraStream: config.streamEnabled,
             hasNetworkWake: config.networkWakeEnabled,
-            hasBrightness: DisplayBrightness.shared.isSupported(isLaptop: batteryStatus() != nil), language: config.language)
+            hasBrightness: config.brightnessEnabled && DisplayBrightness.shared.isSupported(isLaptop: batteryStatus() != nil), language: config.language)
         do {
             // Einmal pro Start: Entitäten entfernen lassen, die es nicht mehr gibt (z. B. App-Liste geleert).
             if !removedAbsentEntities, !discovery.absentComponents.isEmpty {
@@ -1155,6 +1156,11 @@ final class Daemon: NSObject, CocoaMQTTDelegate, @unchecked Sendable {
     }
 
     private func publishBrightnessStatus() {
+        guard config.brightnessEnabled else {
+            if !clearedBrightness { clearRetainedStatusTopic("brightness") }
+            clearedBrightness = true
+            return
+        }
         DisplayBrightness.shared.follow()
         if let brightness = DisplayBrightness.shared.current() { publishStatusTopic("brightness", String(brightness)) }
     }
@@ -1299,12 +1305,12 @@ final class Daemon: NSObject, CocoaMQTTDelegate, @unchecked Sendable {
             guard let self, self.reporting else { return }
             self.publishBatteryStatus()
         })
-        workQueue.async { [weak self, workQueue] in
+        if config.brightnessEnabled { workQueue.async { [weak self, workQueue] in
             DisplayBrightness.shared.observe(on: workQueue) { [weak self] in
                 guard let self, self.reporting else { return }
                 self.publishBrightnessStatus()
             }
-        }
+        } }
         for name in [NSWorkspace.screensDidSleepNotification, NSWorkspace.screensDidWakeNotification] {
             NSWorkspace.shared.notificationCenter.addObserver(self, selector: #selector(displayDidChange), name: name, object: nil)
         }
@@ -1393,7 +1399,7 @@ final class Daemon: NSObject, CocoaMQTTDelegate, @unchecked Sendable {
         do {
             let command = try Command.parse(name: String(topic.dropFirst(prefix.count)), payload: payload,
                                             apps: config.allowedApps, screenSavers: savers.map(\.name),
-                                            camera: config.snapshotsEnabled, cameraStream: config.streamEnabled)
+                                            camera: config.snapshotsEnabled, cameraStream: config.streamEnabled, brightness: config.brightnessEnabled)
             do {
                 try execute(command, savers: savers)
                 logMessage("Command executed: \(command.logText)")
@@ -1417,7 +1423,16 @@ final class Daemon: NSObject, CocoaMQTTDelegate, @unchecked Sendable {
         case .brightness(let value): try workQueue.sync { try DisplayBrightness.shared.change(to: value) }
         case .sleep: try sleepMac()
         case .shutdown: try shutdownMac()
-        case .display(let on): try on ? displayWake() : displaySleep()
+        case .display(let on):
+            guard config.brightnessEnabled else { return try on ? displayWake() : displaySleep() }
+            if on {
+                let before = workQueue.sync { DisplayBrightness.shared.valueToRestore() }
+                try displayWake()
+                if let before { workQueue.async { DisplayBrightness.shared.restore(before) } }
+            } else {
+                _ = workQueue.sync { DisplayBrightness.shared.current() }   // remembers it
+                try displaySleep()
+            }
         case .say(let text):
             try withBusyTextField("say") { try speakWithMediaPauseAndMuteRestore(text) }
         case .notification(let title, let message):
