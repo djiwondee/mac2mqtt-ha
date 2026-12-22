@@ -709,6 +709,7 @@ struct AboutPane: View {
                 .font(.footnote).foregroundStyle(.secondary)
             Link("Instructions and troubleshooting", destination: URL(string: "https://github.com/djiwondee/mac2mqtt-ha#readme")!)
                 .padding(.top, 2)
+            Link("Release notes", destination: URL(string: "https://github.com/djiwondee/mac2mqtt-ha/releases")!)
             Link("Report a problem or suggest an idea", destination: URL(string: "https://github.com/djiwondee/mac2mqtt-ha/issues/new/choose")!)
             Link("License and credits", destination: URL(string: "https://github.com/djiwondee/mac2mqtt-ha#license-and-credits")!)
             Spacer()

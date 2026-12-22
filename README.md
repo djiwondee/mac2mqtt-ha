@@ -146,7 +146,7 @@ Which camera to use, snapshots, and the camera stream with its address, user nam
 The apps that may be started, and the macOS permissions with their state and a button to each in System Settings.
 
 ### About
-Shows version, update check, whether betas are offered, and whether the app shows its symbol in the menu bar.
+Shows version, update check, whether betas are offered, and whether the app shows its symbol in the menu bar. Links lead to the instructions, the release notes of all versions, the issue tracker and the license.
 
 There is no Save button. As in System Settings, changes apply right away: switches at once, text fields when you press Return or leave the field. A running service then restarts by itself.
 

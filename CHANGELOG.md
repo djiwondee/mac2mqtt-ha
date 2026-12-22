@@ -8,6 +8,7 @@ Headings use the version exactly as in `VERSION`, from v2.2.0 on with a leading 
 
 **New**
 - Installing an update shows a small window with the download progress, then the check and the install. The download can be cancelled, and if the update fails, the window says why and can try again. You see the window from the update after this one on, because an update always runs with the version already installed.
+- *About* in the settings has a link to the release notes of all versions.
 
 ## v2.2.0-beta.2
 
