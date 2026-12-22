@@ -3,11 +3,12 @@ import Testing
 @testable import Mac2MQTTCore
 
 private func makeDiscovery(hasBattery: Bool = true, apps: [String] = ["Safari"], screenSavers: [String] = ["Fliqlo"], hasCamera: Bool = true,
-                           hasCameraStream: Bool = true, hasNetworkWake: Bool = true, hasBrightness: Bool = true, id: String = "abc123", area: String? = "Büro", language: Language = .english) -> Discovery {
+                           hasCameraStream: Bool = true, hasNetworkWake: Bool = true, hasBrightness: Bool = true, hasLock: Bool = true, hasMedia: Bool = true, id: String = "abc123", area: String? = "Büro", language: Language = .english) -> Discovery {
     Discovery(device: .init(id: id, name: "my-macbook", model: "Mac14,2", osVersion: "15.8", suggestedArea: area),
               baseTopic: "mac2mqtt/my-macbook", prefix: "homeassistant", version: "1.0",
               hasBattery: hasBattery, apps: apps, screenSavers: screenSavers, hasCamera: hasCamera,
-              hasCameraStream: hasCameraStream, hasNetworkWake: hasNetworkWake, hasBrightness: hasBrightness, language: language)
+              hasCameraStream: hasCameraStream, hasNetworkWake: hasNetworkWake, hasBrightness: hasBrightness,
+              hasLock: hasLock, hasMedia: hasMedia, language: language)
 }
 
 private func decode(_ payload: String) throws -> [String: Any] {
@@ -168,6 +169,16 @@ private func components(_ payload: String) throws -> [String: [String: Any]] {
         let without = makeDiscovery(hasBrightness: false)
         #expect(try components(without.payload())["brightness"] == nil)
         #expect(without.absentComponents["brightness"] == "number")
+    }
+
+    @Test func turnedOffFeaturesAreRemoved() throws {
+        let discovery = makeDiscovery(hasLock: false, hasMedia: false)
+        let all = try components(discovery.payload()), before = try components(makeDiscovery().payload())
+        let removing = try components(discovery.payload(removingAbsent: true))
+        let gone = ["lock_screen", "media_playing", "media_title", "media_artist", "media_app", "media_playback", "play_pause"]
+        #expect(Set(before.keys).subtracting(all.keys) == Set(gone))
+        for key in gone { #expect(removing[key] as? [String: String] == ["platform": before[key]?["platform"] as? String ?? ""], "\(key)") }
+        #expect(all["locked"] != nil)
     }
 
     @Test func wakePortIsAvailableWhileTheMacSleeps() throws {

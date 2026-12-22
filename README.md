@@ -119,8 +119,10 @@ A few features use ways that Apple does not officially support: internal functio
 | Function | On or off | If macOS no longer allows it |
 |---|---|---|
 | Display brightness | off by default, switch under *Security* | the slider has no effect |
-| Lock screen | always on | the service presses ⌃⌘Q instead, which needs the *Accessibility* permission |
-| Media information and playback | always on | the service can only tell whether something is playing, and cannot control it |
+| Lock screen | on by default, switch under *Security* | the service presses ⌃⌘Q instead, which needs the *Accessibility* permission |
+| Media: what is playing, playback, and the pause for *Say* | on by default, switch under *Security* | the service can only tell whether something is playing, and cannot control it |
+
+A feature that is turned off disappears from Home Assistant, and the service rejects its commands. Without *Media*, *Say* no longer pauses music that is playing. The *Locked* sensor stays when *Lock screen* is off.
 
 With *Display brightness* turned on, the service also remembers the brightness before the display goes off. If the display is darker after *Display wake* from Home Assistant, the service raises it to that value again.
 
@@ -155,7 +157,7 @@ Whether the Mac is announced, its name, the area and the language of the entity 
 Which camera to use, snapshots, and the camera stream with its address, user name, password, quality and allowed clients. 
 
 ### Security
-The apps that may be started, the switch for *Display brightness* with the other [unsupported features](#unsupported-features), and the macOS permissions with their state and a button to each in System Settings.
+The apps that may be started, the switches for the [unsupported features](#unsupported-features), and the macOS permissions with their state and a button to each in System Settings.
 
 ### About
 Shows version, update check, whether betas are offered, and whether the app shows its symbol in the menu bar. Links lead to the instructions, the release notes of all versions, the issue tracker and the license.
@@ -216,6 +218,8 @@ display:
 | `homeAssistant.language` | Optional; `en` or `de` for the entity names, otherwise the language of the Mac |
 | `apps` | Apps that may be started, by name, bundle ID or path; empty means none |
 | `display.brightness` | `true` lets Home Assistant read and set the brightness of the built-in display; off by default. See [Unsupported features](#unsupported-features) |
+| `lock.enabled` | `false` turns off *Lock screen*; on by default |
+| `media.enabled` | `false` turns off media information and playback control; on by default |
 | `camera.snapshots` | `true` lets Home Assistant take a picture with the Mac's camera; off by default |
 | `camera.device` | Optional; the camera for snapshots and the stream. Without it the built-in camera is used. If the chosen camera is not connected, nothing is taken |
 | `camera.stream.enabled` | `true` lets Home Assistant switch the camera stream on; off by default. See [Camera stream](#camera-stream) |

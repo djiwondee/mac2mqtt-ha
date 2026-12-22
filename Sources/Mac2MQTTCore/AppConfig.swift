@@ -107,6 +107,13 @@ public struct AppConfig: Codable, Equatable, Sendable {
         public init(brightness: Bool? = nil) { self.brightness = brightness }
     }
 
+    /// A feature that is on unless it is turned off here on the Mac.
+    public struct Feature: Codable, Equatable, Sendable {
+        public var enabled: Bool?
+
+        public init(enabled: Bool? = nil) { self.enabled = enabled }
+    }
+
     public var computerName: String
     public var mqtt: MQTT
     public var topics: Topics
@@ -116,10 +123,12 @@ public struct AppConfig: Codable, Equatable, Sendable {
     public var camera: Camera?
     public var wake: Wake?
     public var display: Display?
+    public var lock: Feature?
+    public var media: Feature?
 
     public init(computerName: String, mqtt: MQTT, topics: Topics,
                 homeAssistant: HomeAssistant? = nil, apps: [String]? = nil, camera: Camera? = nil, wake: Wake? = nil,
-                display: Display? = nil) {
+                display: Display? = nil, lock: Feature? = nil, media: Feature? = nil) {
         self.computerName = computerName
         self.mqtt = mqtt
         self.topics = topics
@@ -128,6 +137,8 @@ public struct AppConfig: Codable, Equatable, Sendable {
         self.camera = camera
         self.wake = wake
         self.display = display
+        self.lock = lock
+        self.media = media
     }
 
     public var baseTopic: String { "\(topics.base)/\(computerName)" }
@@ -143,7 +154,7 @@ public struct AppConfig: Codable, Equatable, Sendable {
             + "discovery \(discoveryEnabled ? "on (\(discoveryPrefix))" : "off"), language \(language.rawValue), "
             + "area \(area), camera \(snapshotsEnabled ? "on" : "off"), stream \(streamEnabled ? "allowed" : "off"), "
             + "network wake \(networkWakeEnabled ? "on (UDP \(networkWakePort))" : "off"), "
-            + "brightness \(brightnessEnabled ? "on" : "off"), "
+            + "brightness \(brightnessEnabled ? "on" : "off"), lock \(lockEnabled ? "on" : "off"), media \(mediaEnabled ? "on" : "off"), "
             + "apps \(appList.isEmpty ? "none" : appList.joined(separator: ", "))"
     }
     public var discoveryEnabled: Bool { homeAssistant?.discovery ?? true }
@@ -152,6 +163,10 @@ public struct AppConfig: Codable, Equatable, Sendable {
     public var streamEnabled: Bool { camera?.stream?.enabled ?? false }
     /// Whether Home Assistant may read and set the brightness of the built-in display.
     public var brightnessEnabled: Bool { display?.brightness ?? false }
+    /// Whether Home Assistant may lock the screen.
+    public var lockEnabled: Bool { lock?.enabled ?? true }
+    /// Whether the service reads what is playing and may control playback.
+    public var mediaEnabled: Bool { media?.enabled ?? true }
     public var networkWakeEnabled: Bool { wake?.enabled ?? false }
     public var networkWakePort: Int { NetworkWake.port(wake?.port) }
     public var discoveryPrefix: String {

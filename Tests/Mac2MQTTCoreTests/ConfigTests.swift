@@ -19,11 +19,12 @@ intervals: {volumeSeconds: 2, batterySeconds: 60}
         #expect(config.allowedApps.isEmpty)
         #expect(!config.snapshotsEnabled)
         #expect(!config.brightnessEnabled)
+        #expect(config.lockEnabled && config.mediaEnabled)   // an update must not take them away
         #expect(config.baseTopic == "mac2mqtt/my-macbook")
     }
 
     @Test func savingKeepsHomeAssistantAndApps() throws {
-        let yaml = minimal + "homeAssistant: {discovery: false, suggestedArea: Büro}\napps: [Safari]\ncamera: {snapshots: true}\ndisplay: {brightness: true}\n"
+        let yaml = minimal + "homeAssistant: {discovery: false, suggestedArea: Büro}\napps: [Safari]\ncamera: {snapshots: true}\ndisplay: {brightness: true}\nlock: {enabled: false}\nmedia: {enabled: false}\n"
         let config = try YAMLDecoder().decode(AppConfig.self, from: yaml)
         let again = try YAMLDecoder().decode(AppConfig.self, from: try YAMLEncoder().encode(config))
         #expect(again == config)
@@ -31,6 +32,7 @@ intervals: {volumeSeconds: 2, batterySeconds: 60}
         #expect(!again.discoveryEnabled)
         #expect(again.snapshotsEnabled)
         #expect(again.brightnessEnabled)
+        #expect(!again.lockEnabled && !again.mediaEnabled)
     }
 
     @Test func appListIsCleanedUp() throws {

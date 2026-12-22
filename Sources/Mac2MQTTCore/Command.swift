@@ -34,9 +34,11 @@ public enum Command: Equatable, Sendable {
     ///   - screenSavers: Namen der installierten Bildschirmschoner.
     ///   - camera: ob Schnappschüsse in der Konfiguration erlaubt sind.
     ///   - brightnessAllowed: whether brightness control is turned on in the settings on the Mac.
+    ///   - lockAllowed, mediaAllowed: whether these are turned on in the settings on the Mac.
     ///   - cameraStream: whether the camera stream is allowed in the settings on the Mac.
     public static func parse(name: String, payload: String, apps: [String], screenSavers: [String], camera: Bool,
-                             cameraStream: Bool = false, brightness brightnessAllowed: Bool = false) throws -> Command {
+                             cameraStream: Bool = false, brightness brightnessAllowed: Bool = false,
+                             lock lockAllowed: Bool = true, media mediaAllowed: Bool = true) throws -> Command {
         let value = payload.trimmingCharacters(in: .whitespacesAndNewlines)
 
         func expect(_ allowed: String..., as command: Command) throws -> Command {
@@ -62,7 +64,9 @@ public enum Command: Equatable, Sendable {
             }
         case "sleep": return try expect("sleep", as: .sleep)
         case "shutdown": return try expect("shutdown", as: .shutdown)
-        case "lock": return try expect("lock", as: .lock)
+        case "lock":
+            guard lockAllowed else { throw Rejected(description: "\(name): locking the screen is turned off in the settings") }
+            return try expect("lock", as: .lock)
         case "displaysleep": return try expect("displaysleep", as: .display(on: false))
         case "displaywake": return try expect("displaywake", "wake", as: .display(on: true))
         case "display":
@@ -71,11 +75,11 @@ public enum Command: Equatable, Sendable {
             case "sleep": return .display(on: false)
             default: throw invalid("wake or sleep")
             }
-        case "media_playback":
+        case "media_playback", "play_pause":
+            guard mediaAllowed else { throw Rejected(description: "\(name): media is turned off in the settings") }
+            if name == "play_pause" { return .media(.toggle) }
             guard let media = MediaPlaybackCommand(rawValue: value) else { throw invalid("play, pause or toggle") }
             return .media(media)
-        case "play_pause":
-            return .media(.toggle)
         case "snapshot":
             guard camera else { throw Rejected(description: "\(name): camera snapshots are turned off in the settings") }
             return try expect("snapshot", as: .snapshot)

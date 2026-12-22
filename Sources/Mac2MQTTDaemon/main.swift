@@ -758,6 +758,7 @@ final class Daemon: NSObject, CocoaMQTTDelegate, @unchecked Sendable {
     private let networkWake = NetworkWakeListener()
     private var clearedWakePort = false
     private var clearedBrightness = false
+    private var clearedMedia = false
 
     /// Bei „Offline“ (Ruhezustand, Beenden) wartet der Dienst kurz auf die Bestätigung des Brokers.
     private static let offlineTimeout: TimeInterval = 2
@@ -825,8 +826,9 @@ final class Daemon: NSObject, CocoaMQTTDelegate, @unchecked Sendable {
                 self.publishMediaInfo()
             }
         }
-        nowPlaying.start()
-        currentMediaPlaying = { [weak self] in self?.combinedMediaPlaying() }
+        // Turned off: no helper, no timer, and Say does not pause playback either.
+        if config.mediaEnabled { nowPlaying.start() }
+        currentMediaPlaying = { [weak self] in self?.config.mediaEnabled == true ? self?.combinedMediaPlaying() : nil }
         currentNowPlayingPID = { [weak self] in self?.nowPlaying.nowPlayingPID }
         logMessage("Starting mac2mqtt-had \(appVersion) ...")
         logMessage(config.logSummary(hasPassword: !(mqtt.password ?? "").isEmpty))
@@ -1047,7 +1049,8 @@ final class Daemon: NSObject, CocoaMQTTDelegate, @unchecked Sendable {
             screenSavers: installedScreenSavers().map(\.name),
             hasCamera: config.snapshotsEnabled, hasCameraStream: config.streamEnabled,
             hasNetworkWake: config.networkWakeEnabled,
-            hasBrightness: config.brightnessEnabled && DisplayBrightness.shared.isSupported(isLaptop: batteryStatus() != nil), language: config.language)
+            hasBrightness: config.brightnessEnabled && DisplayBrightness.shared.isSupported(isLaptop: batteryStatus() != nil),
+            hasLock: config.lockEnabled, hasMedia: config.mediaEnabled, language: config.language)
         do {
             // Einmal pro Start: Entitäten entfernen lassen, die es nicht mehr gibt (z. B. App-Liste geleert).
             if !removedAbsentEntities, !discovery.absentComponents.isEmpty {
@@ -1118,8 +1121,13 @@ final class Daemon: NSObject, CocoaMQTTDelegate, @unchecked Sendable {
         publishDisplayStatus()
         publishBrightnessStatus()
         publishLockStatus()
-        publishMediaPlaybackStatus(force: forceMedia)
-        publishMediaInfo()
+        if config.mediaEnabled {
+            publishMediaPlaybackStatus(force: forceMedia)
+            publishMediaInfo()
+        } else if !clearedMedia {
+            for topic in ["media", "media_playing"] { clearRetainedStatusTopic(topic) }
+            clearedMedia = true
+        }
     }
 
     private func publishMediaInfo() {
@@ -1282,6 +1290,7 @@ final class Daemon: NSObject, CocoaMQTTDelegate, @unchecked Sendable {
         aliveTimer.resume()
         self.aliveTimer = aliveTimer
 
+        guard config.mediaEnabled else { return }
         let mediaTimer = DispatchSource.makeTimerSource(queue: workQueue)
         mediaTimer.schedule(deadline: .now() + Self.mediaInterval, repeating: Self.mediaInterval, leeway: .seconds(1))
         mediaTimer.setEventHandler { [weak self] in self?.publishMediaPlaybackStatus() }
@@ -1399,7 +1408,8 @@ final class Daemon: NSObject, CocoaMQTTDelegate, @unchecked Sendable {
         do {
             let command = try Command.parse(name: String(topic.dropFirst(prefix.count)), payload: payload,
                                             apps: config.allowedApps, screenSavers: savers.map(\.name),
-                                            camera: config.snapshotsEnabled, cameraStream: config.streamEnabled, brightness: config.brightnessEnabled)
+                                            camera: config.snapshotsEnabled, cameraStream: config.streamEnabled, brightness: config.brightnessEnabled,
+                                            lock: config.lockEnabled, media: config.mediaEnabled)
             do {
                 try execute(command, savers: savers)
                 logMessage("Command executed: \(command.logText)")

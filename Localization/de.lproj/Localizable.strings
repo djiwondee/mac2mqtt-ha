@@ -124,10 +124,10 @@
 "Unsupported features" = "Funktionen ohne Gewähr";
 "Display brightness" = "Display-Helligkeit";
 "Lets Home Assistant read and set the brightness of the built-in display, and restores it after Display wake." = "Home Assistant kann die Helligkeit des eingebauten Displays lesen und einstellen. Nach „Display einschalten“ wird sie wiederhergestellt.";
-"Always on" = "Immer aktiv";
 "Lock screen" = "Bildschirm sperren";
 "If macOS no longer offers the function, the service presses ⌃⌘Q instead. That needs Accessibility." = "Bietet macOS die Funktion nicht mehr an, drückt der Dienst stattdessen ⌃⌘Q. Dafür braucht er die Bedienungshilfen.";
-"Reads what is playing and controls playback." = "Liest, was gerade läuft, und steuert die Wiedergabe.";
+"Reads what is playing, controls playback, and pauses it for Say." = "Liest, was gerade läuft, steuert die Wiedergabe und pausiert sie für die Sprachausgabe.";
+"What you turn off here disappears from Home Assistant, and the service rejects its commands." = "Was du hier ausschaltest, verschwindet aus Home Assistant, und der Dienst lehnt die Befehle dafür ab.";
 "These features use ways that Apple does not officially support. After a macOS update they may stop working or behave differently. Use at your own risk." = "Diese Funktionen nutzen Wege, die Apple nicht offiziell unterstützt. Nach einem macOS-Update können sie ausfallen oder sich anders verhalten. Nutzung auf eigenes Risiko.";
 "macOS permissions" = "macOS-Berechtigungen";
 "Notifications" = "Mitteilungen";

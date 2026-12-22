@@ -30,6 +30,9 @@ public struct Discovery {
     public let hasBattery: Bool
     /// Whether there is a built-in display whose brightness can be set.
     public let hasBrightness: Bool
+    /// Whether locking the screen and media are turned on in the settings.
+    public let hasLock: Bool
+    public let hasMedia: Bool
     public let apps: [String]
     public let screenSavers: [String]
     public let hasCamera: Bool
@@ -41,13 +44,15 @@ public struct Discovery {
 
     public init(device: Device, baseTopic: String, prefix: String, version: String,
                 hasBattery: Bool, apps: [String], screenSavers: [String], hasCamera: Bool, hasCameraStream: Bool = false,
-                hasNetworkWake: Bool = false, hasBrightness: Bool = false, language: Language) {
+                hasNetworkWake: Bool = false, hasBrightness: Bool = false, hasLock: Bool = true, hasMedia: Bool = true, language: Language) {
         self.device = device
         self.baseTopic = baseTopic
         self.prefix = prefix
         self.version = version
         self.hasBattery = hasBattery
         self.hasBrightness = hasBrightness
+        self.hasLock = hasLock
+        self.hasMedia = hasMedia
         self.apps = apps
         self.screenSavers = screenSavers
         self.hasCamera = hasCamera
@@ -72,7 +77,9 @@ public struct Discovery {
         ["battery": "sensor", "plugged_in": "binary_sensor", "charging": "binary_sensor",
          "app": "select", "screensaver": "select", "snapshot": "image", "take_snapshot": "button",
          "camera_stream": "switch", "camera_stream_clients": "sensor", "camera_stream_url": "sensor",
-         "wake_port": "sensor", "brightness": "number",
+         "wake_port": "sensor", "brightness": "number", "lock_screen": "button",
+         "media_playing": "binary_sensor", "media_title": "sensor", "media_artist": "sensor", "media_app": "sensor",
+         "media_playback": "switch", "play_pause": "button",
          // bis 1.0b: Rohwerte wie „ac_power“, die Home Assistant nicht übersetzen kann
          "power_source": "sensor"]
     }
@@ -142,15 +149,20 @@ public struct Discovery {
         binarySensor("alive", "Alive", ["device_class": "connectivity", "entity_category": "diagnostic"])
         binarySensor("display", "Display", icon: "mdi:monitor")
         binarySensor("locked", "Locked", icon: "mdi:lock")   // device_class lock bedeutet bei „an“ das Gegenteil
-        binarySensor("media_playing", "Media playing", icon: "mdi:play-circle")
         add("display_changed_at", "sensor", "Display changed at", [
             "state_topic": status("display_changed_at"), "device_class": "timestamp", "entity_category": "diagnostic"
         ])
-        for (key, name, icon) in [("title", "Media title", "mdi:music-note"), ("artist", "Media artist", "mdi:account-music"),
-                                  ("app", "Media app", "mdi:application-outline")] {
-            add("media_\(key)", "sensor", name, icon: icon, [
-                "state_topic": status("media"), "value_template": "{{ value_json.\(key) }}"
-            ])
+        if hasMedia {
+            binarySensor("media_playing", "Media playing", icon: "mdi:play-circle")
+            for (key, name, icon) in [("title", "Media title", "mdi:music-note"), ("artist", "Media artist", "mdi:account-music"),
+                                      ("app", "Media app", "mdi:application-outline")] {
+                add("media_\(key)", "sensor", name, icon: icon, [
+                    "state_topic": status("media"), "value_template": "{{ value_json.\(key) }}"
+                ])
+            }
+            toggle("media_playback", "Media playback", icon: "mdi:play-pause", state: "media_playing",
+                   command: "media_playback", on: "play", off: "pause")
+            button("play_pause", "Play pause", icon: "mdi:play-pause", command: "media_playback", press: "toggle")
         }
         add("mac_address", "sensor", "MAC address", icon: "mdi:ethernet", [
             "state_topic": status("mac_address"), "entity_category": "diagnostic"
@@ -185,12 +197,9 @@ public struct Discovery {
             ])
         }
         toggle("display_power", "Display power", icon: "mdi:monitor", state: "display", command: "display", on: "wake", off: "sleep")
-        toggle("media_playback", "Media playback", icon: "mdi:play-pause", state: "media_playing",
-               command: "media_playback", on: "play", off: "pause")
 
-        button("play_pause", "Play pause", icon: "mdi:play-pause", command: "media_playback", press: "toggle")
         button("sleep", "Sleep", icon: "mdi:power-sleep", command: "sleep", press: "sleep")
-        button("lock_screen", "Lock screen", icon: "mdi:lock", command: "lock", press: "lock")
+        if hasLock { button("lock_screen", "Lock screen", icon: "mdi:lock", command: "lock", press: "lock") }
         button("display_sleep", "Display sleep", icon: "mdi:monitor-off", command: "display", press: "sleep")
         button("display_wake", "Display wake", icon: "mdi:monitor-shimmer", command: "display", press: "wake")
         button("start_screensaver", "Start screensaver", icon: "mdi:monitor-star", command: "screensaver", press: "start")

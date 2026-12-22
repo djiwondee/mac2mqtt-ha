@@ -58,3 +58,10 @@ display:
   # Lets Home Assistant read and set the brightness of the built-in display.
   # Uses a macOS function that Apple does not document, so it is off by default.
   brightness: false
+
+# Lock screen and media also use macOS functions that Apple does not document. They are on by default;
+# false removes their entities from Home Assistant and rejects their commands.
+lock:
+  enabled: true
+media:
+  enabled: true

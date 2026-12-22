@@ -61,6 +61,13 @@ private func parse(_ name: String, _ payload: String, camera: Bool = true) throw
         }
     }
 
+    @Test(arguments: [("lock", "lock"), ("media_playback", "play"), ("play_pause", "")])
+    func turnedOffFeaturesAreRejected(name: String, payload: String) {
+        #expect(throws: Command.Rejected.self) {
+            try Command.parse(name: name, payload: payload, apps: [], screenSavers: [], camera: false, lock: false, media: false)
+        }
+    }
+
     @Test func textLengthIsLimited() {
         #expect(throws: Never.self) { try parse("say", String(repeating: "a", count: Command.maxTextLength)) }
         #expect(throws: Command.Rejected.self) { try parse("say", String(repeating: "a", count: Command.maxTextLength + 1)) }

@@ -56,7 +56,8 @@ final class SettingsModel {
                   baseTopic: config.baseTopic, prefix: config.discoveryPrefix, version: appVersion,
                   hasBattery: hasBattery, apps: config.allowedApps, screenSavers: screenSavers,
                   hasCamera: config.snapshotsEnabled, hasCameraStream: config.streamEnabled,
-                  hasNetworkWake: config.networkWakeEnabled, hasBrightness: hasBrightness && config.brightnessEnabled, language: config.language)
+                  hasNetworkWake: config.networkWakeEnabled, hasBrightness: hasBrightness && config.brightnessEnabled,
+                  hasLock: config.lockEnabled, hasMedia: config.mediaEnabled, language: config.language)
     }
 
     /// Reads the service's last report and asks it to check again, then reads once more.
@@ -581,6 +582,15 @@ extension SettingsModel {
         get { config.brightnessEnabled }
         set { config.display = newValue ? AppConfig.Display(brightness: true) : nil }
     }
+    // On is the default and stays out of the file.
+    var lockScreen: Bool {
+        get { config.lockEnabled }
+        set { config.lock = newValue ? nil : AppConfig.Feature(enabled: false) }
+    }
+    var media: Bool {
+        get { config.mediaEnabled }
+        set { config.media = newValue ? nil : AppConfig.Feature(enabled: false) }
+    }
     var networkWake: Bool {
         get { config.networkWakeEnabled }
         set { config.wake = newValue ? AppConfig.Wake(enabled: true, port: config.wake?.port) : nil }
@@ -618,26 +628,26 @@ struct SecurityPane: View {
             Section {
                 Label("These features use ways that Apple does not officially support. After a macOS update they may stop working or behave differently. Use at your own risk.",
                       systemImage: "exclamationmark.triangle")
+            } header: {
+                Text("Unsupported features")
+            }
+            Section {
                 if model.hasBrightness {
                     Toggle(isOn: $model.brightness) {
                         Text("Display brightness")
                         Text("Lets Home Assistant read and set the brightness of the built-in display, and restores it after Display wake.")
                     }
                 }
-                LabeledContent {
-                    Text("Always on").foregroundStyle(.secondary)
-                } label: {
+                Toggle(isOn: $model.lockScreen) {
                     Text("Lock screen")
                     Text("If macOS no longer offers the function, the service presses ⌃⌘Q instead. That needs Accessibility.")
                 }
-                LabeledContent {
-                    Text("Always on").foregroundStyle(.secondary)
-                } label: {
+                Toggle(isOn: $model.media) {
                     Text("Media")
-                    Text("Reads what is playing and controls playback.")
+                    Text("Reads what is playing, controls playback, and pauses it for Say.")
                 }
-            } header: {
-                Text("Unsupported features")
+            } footer: {
+                Footnote("What you turn off here disappears from Home Assistant, and the service rejects its commands.")
             }
             Section {
                 PermissionRow(title: "Notifications", reason: "Shows notifications and asks once.",
@@ -654,9 +664,11 @@ struct SecurityPane: View {
                                   state: model.servicePermissions?.camera,
                                   url: "x-apple.systempreferences:com.apple.preference.security?Privacy_Camera")
                 }
-                PermissionRow(title: "Accessibility", reason: "Only if locking the screen has to fall back to the keyboard shortcut.",
-                              state: model.servicePermissions?.accessibility,
-                              url: "x-apple.systempreferences:com.apple.preference.security?Privacy_Accessibility")
+                if model.lockScreen {
+                    PermissionRow(title: "Accessibility", reason: "Only if locking the screen has to fall back to the keyboard shortcut.",
+                                  state: model.servicePermissions?.accessibility,
+                                  url: "x-apple.systempreferences:com.apple.preference.security?Privacy_Accessibility")
+                }
             } header: {
                 Text("macOS permissions")
             } footer: {
