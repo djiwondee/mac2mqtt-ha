@@ -21,7 +21,7 @@ public struct AppIdentity: Equatable, Sendable {
     /// The program files in the app bundle (the technical names, lowercase like Unix daemons).
     public static let appExecutable = "mac2mqtt-ha"
     public static let serviceExecutable = "mac2mqtt-had"
-    /// Names in the bundle up to 2.1. v2.1.1 keeps them as links, because the updater of 2.1 and
+    /// Names in the bundle up to 2.1. v2.2.0 keeps them as links, because the updater of 2.1 and
     /// earlier checks that they exist before it installs an update.
     public static let legacyAppExecutable = "mac2mqtt-ui"
     public static let legacyServiceExecutable = "mac2mqttd"
