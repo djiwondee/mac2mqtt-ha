@@ -62,7 +62,7 @@ The entity names are in English or German. The app takes the language of the Mac
 
 The app is in English and German and follows the system language.
 
-The service does not need the app. You can quit it, or turn off **Show in menu bar** under *About* in the settings. Without the symbol, open the app from *Applications* to reach the settings; it quits again when you close the window. Opening the app while it runs also opens the settings.
+The service does not need the app. You can quit it, or turn off **Show in menu bar** under *About* in the settings. Opening the app from *Applications*, Spotlight or the Dock always opens the settings: with *Overview* while the service runs, otherwise with *Connection*, which shows why and can start it. As a login item or after an update the app starts quietly in the menu bar. Without the symbol it quits again when you close the window.
 
 ## Quickstart
 
@@ -72,7 +72,7 @@ You need macOS 14 or later, an MQTT broker, and Home Assistant with the MQTT int
    - Apple silicon: `Mac2MQTT-HA-ARM.zip`
    - Intel: `Mac2MQTT-HA-Intel_x64.zip`
 2. Unpack it, move `Mac2MQTT-HA.app` to *Applications* and open it. The first time, macOS blocks it; see [Opening the app the first time](#opening-the-app-the-first-time).
-3. On the first start the settings open by themselves; later you find them in the menu bar under **Settings…**. Under *Connection*, enter the broker's host, user and password, and under *Home Assistant* a name for this Mac.
+3. On the first start the settings open by themselves; later they open whenever you open the app, and you also find them in the menu bar under **Settings…**. Under *Connection*, enter the broker's host, user and password, and under *Home Assistant* a name for this Mac.
 4. Close the window and let the app start the service.
 5. Allow what macOS asks for (see [Permissions](#permissions)).
 

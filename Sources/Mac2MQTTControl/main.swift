@@ -257,6 +257,8 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate, NSWind
     private var updateBusy = false
 
     func applicationDidFinishLaunching(_ notification: Notification) {
+        // Read before logUpdateResult clears it: the update script reopens the app by itself.
+        let reopenedAfterUpdate = UserDefaults.standard.string(forKey: "updateInstallingVersion") != nil
         ensureBaseFiles()
         let migrationError = Migration(installRuntime: installBundledRuntimeIfNeeded, writeLaunchAgent: writeLaunchAgentPlist).runIfNeeded()
         if migrationError == nil { syncRuntimeIfBundleChanged() }
@@ -273,11 +275,16 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate, NSWind
         } else if let error = movePasswordToKeychainIfNeeded() {
             showAlert(String(localized: "The password was not moved to the keychain"), error)
         }
-        // Erster Start: Wer die App öffnet, will sie einrichten, also gleich mit „Verbindung“ beginnen.
+        // Someone who opens the app wants to do something in it, so the window opens right away.
+        // Not at login and not after an update, which start the app without anyone asking for it.
         if !FileManager.default.fileExists(atPath: Paths.plistPath) {
+            // First start: begin with the connection to the broker.
             UserDefaults.standard.set(SettingsPane.connection.rawValue, forKey: "settingsPane")
             openSettings()
-        } else if !showInMenuBar {
+        } else if !showInMenuBar || !(launchedAsLoginItem || reopenedAfterUpdate) {
+            // A running service starts with the overview; otherwise Connection shows why and can start it.
+            let pane: SettingsPane = serviceState() == .running ? .overview : .connection
+            UserDefaults.standard.set(pane.rawValue, forKey: "settingsPane")
             openSettings()
         }
         // Automatisch nach Updates suchen: kurz nach dem Start, danach alle 24 Stunden
@@ -285,6 +292,15 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate, NSWind
         updateTimer = Timer.scheduledTimer(withTimeInterval: 24 * 3600, repeats: true) { [weak self] _ in
             Task { @MainActor in self?.checkForUpdates(interactive: false) }
         }
+    }
+
+    /// Whether macOS started the app as a login item (System Settings → General → Login Items).
+    /// The open event that says so is only current while the app finishes launching.
+    private var launchedAsLoginItem = false
+
+    func applicationWillFinishLaunching(_ notification: Notification) {
+        guard let event = NSAppleEventManager.shared().currentAppleEvent, event.eventID == kAEOpenApplication else { return }
+        launchedAsLoginItem = event.paramDescriptor(forKeyword: keyAEPropData)?.enumCodeValue == keyAELaunchedAsLogInItem
     }
 
     /// Nach einem Update: festhalten, ob die neue Version läuft oder das Skript die alte zurückgelegt hat.
