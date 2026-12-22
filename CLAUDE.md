@@ -66,6 +66,7 @@ swift build
 - Commits use the GitHub noreply address (set as `user.email` in the repository).
 - The release workflow only creates **drafts**; the user publishes releases by hand on GitHub.
 - Add tests (above all for discovery payloads, the command parser and core logic).
+- Release notes (`.github/release-footer.md`) do not mention the original (decided by the user, 2026-12-22); the credit stays in LICENSE and README.
 - Write `CHANGELOG.md` for people who use the app, not for developers; one section `## <VERSION>` per version.
 - The README is English only, without videos, and without a direct comparison with the original. Its screenshots (`<img>` tags with `github.com/user-attachments` URLs, added by the user on GitHub) stay exactly where they are on every README edit. Replace or move one only when the screen it shows changes or a new feature changes that part of the README, and ask the user for a new screenshot then.
 - Put open decisions to the user before implementing them.
