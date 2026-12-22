@@ -73,7 +73,7 @@ struct EncodedFrame {
 final class StreamEncoder: NSObject, AVCaptureVideoDataOutputSampleBufferDelegate, @unchecked Sendable {
     private let settings: StreamSettings
     private let device: String?
-    private let queue = DispatchQueue(label: "mac2mqttd.stream.camera")
+    private let queue = DispatchQueue(label: "mac2mqtt-had.stream.camera")
     /// The server's queue; frames and parameter sets are delivered there.
     private let target: DispatchQueue
     private let onFrame: (EncodedFrame) -> Void
@@ -258,7 +258,7 @@ final class StreamServer: @unchecked Sendable {
 
     let settings: StreamSettings
     private let password: String
-    private let queue = DispatchQueue(label: "mac2mqttd.stream.server")
+    private let queue = DispatchQueue(label: "mac2mqtt-had.stream.server")
     private var listener: NWListener?
     private var clients: [ObjectIdentifier: StreamClient] = [:]
     private lazy var encoder = StreamEncoder(settings: settings, device: device, target: queue) { [weak self] frame in self?.broadcast(frame) }

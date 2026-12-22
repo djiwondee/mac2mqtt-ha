@@ -90,7 +90,7 @@ private final class Recorder: NSObject, AVCaptureVideoDataOutputSampleBufferDele
     private static let settleTime = CMTime(value: 3, timescale: 2)
 
     private let session = AVCaptureSession()
-    private let queue = DispatchQueue(label: "mac2mqttd.camera")
+    private let queue = DispatchQueue(label: "mac2mqtt-had.camera")
     private let onPicture: (Data) -> Void
     private var firstFrame: CMTime?
 

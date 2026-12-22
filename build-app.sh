@@ -46,14 +46,17 @@ BIN_DIR="$(swift build -c release --arch "${ARCH}" --scratch-path "${BUILD_DIR}"
 
 echo "Creating app bundle (${ARCH})..."
 mkdir -p "${APP_DIR}/Contents/MacOS" "${APP_DIR}/Contents/Resources"
-cp "${BIN_DIR}/mac2mqtt-ui" "${APP_DIR}/Contents/MacOS/mac2mqtt-ui"
-cp "${BIN_DIR}/mac2mqttd" "${APP_DIR}/Contents/Resources/mac2mqttd"
+cp "${BIN_DIR}/mac2mqtt-ha" "${APP_DIR}/Contents/MacOS/mac2mqtt-ha"
+cp "${BIN_DIR}/mac2mqtt-had" "${APP_DIR}/Contents/Resources/mac2mqtt-had"
+# The updater of 2.1 and earlier checks for the old names before it installs an update.
+ln -sf mac2mqtt-ha "${APP_DIR}/Contents/MacOS/mac2mqtt-ui"
+ln -sf mac2mqtt-had "${APP_DIR}/Contents/Resources/mac2mqttd"
 cp "${BIN_DIR}/libMac2MQTTNowPlaying.dylib" "${APP_DIR}/Contents/Resources/libMac2MQTTNowPlaying.dylib"
 cp "./mac2mqtt.yaml.example" "${APP_DIR}/Contents/Resources/mac2mqtt.yaml.example"
 cp "${ICNS}" "${APP_DIR}/Contents/Resources/AppIcon.icns"
 cp -R ./Localization/*.lproj "${APP_DIR}/Contents/Resources/"
-chmod +x "${APP_DIR}/Contents/MacOS/mac2mqtt-ui"
-chmod +x "${APP_DIR}/Contents/Resources/mac2mqttd"
+chmod +x "${APP_DIR}/Contents/MacOS/mac2mqtt-ha"
+chmod +x "${APP_DIR}/Contents/Resources/mac2mqtt-had"
 
 cat > "${APP_DIR}/Contents/Info.plist" <<EOF
 <?xml version="1.0" encoding="UTF-8"?>
@@ -63,7 +66,7 @@ cat > "${APP_DIR}/Contents/Info.plist" <<EOF
   <key>CFBundleDevelopmentRegion</key>
   <string>en</string>
   <key>CFBundleExecutable</key>
-  <string>mac2mqtt-ui</string>
+  <string>mac2mqtt-ha</string>
   <key>CFBundleIdentifier</key>
   <string>${BUNDLE_ID}</string>
   <key>CFBundleInfoDictionaryVersion</key>
@@ -86,15 +89,15 @@ cat > "${APP_DIR}/Contents/Info.plist" <<EOF
 </plist>
 EOF
 
-for BINARY in MacOS/mac2mqtt-ui Resources/mac2mqttd Resources/libMac2MQTTNowPlaying.dylib; do
+for BINARY in MacOS/mac2mqtt-ha Resources/mac2mqtt-had Resources/libMac2MQTTNowPlaying.dylib; do
   FOUND="$(lipo -archs "${APP_DIR}/Contents/${BINARY}")"
   [[ "${FOUND}" == "${ARCH}" ]] || { echo "${APP_DIR}: ${BINARY} ist ${FOUND} statt ${ARCH}" >&2; exit 1; }
 done
 # Symboltabellen entfernen, das spart rund ein Drittel der Größe.
-strip -S -x "${APP_DIR}/Contents/MacOS/mac2mqtt-ui" "${APP_DIR}/Contents/Resources/mac2mqttd"
+strip -S -x "${APP_DIR}/Contents/MacOS/mac2mqtt-ha" "${APP_DIR}/Contents/Resources/mac2mqtt-had"
 
 # Ohne Signatur merkt sich macOS die Kamera-Erlaubnis für den Dienst nicht.
-codesign --force --sign - --identifier "${BUNDLE_ID}.daemon" "${APP_DIR}/Contents/Resources/mac2mqttd"
+codesign --force --sign - --identifier "${BUNDLE_ID}.daemon" "${APP_DIR}/Contents/Resources/mac2mqtt-had"
 # Ad-hoc-Signatur: Ohne sie lässt macOS die App keine Mitteilungen senden.
 codesign --force --sign - "${APP_DIR}"
 echo "Done: ${APP_DIR}"

@@ -21,6 +21,7 @@ Every change is measured against these, in this order of weight:
 
 ## Names
 
+- Names on the Mac (decided by the user, v2.1.1): what people see is `Mac2MQTT-HA` (app) and `Mac2MQTT-HA Service` (the installed service file, shown in Login Items and Activity Monitor, because without a Developer ID macOS shows the file name). Technical names are lowercase: `mac2mqtt-ha` (app program), `mac2mqtt-had` (service program, log tag, lock file). The bundle keeps links `mac2mqtt-ui` and `mac2mqttd` for the updater of 2.1 and earlier; they can go once nobody runs 2.1 any more. Deliberately unchanged: MQTT base topic `mac2mqtt`, `mac2mqtt.yaml`, Bonjour type `_mac2mqtt-wake._udp` (15-character limit), Swift module names.
 - File, bundle and service name: `Mac2MQTT-HA`, bundle ID `io.github.djiwondee.mac2mqtt-ha`, LaunchAgent `io.github.djiwondee.mac2mqtt-ha.daemon` (see `Sources/Mac2MQTTCore/AppIdentity.swift`; `build-app.sh` checks that they match).
 - Wherever people read the name (About, update notification and dialogs, release titles, README heading): **"Mac2MQTT for Home Assistant"** / German **"Mac2MQTT für Home Assistant"**. The Quit menu item keeps the short name.
 
@@ -28,8 +29,8 @@ Every change is measured against these, in this order of weight:
 
 | Part | Location | Job |
 |---|---|---|
-| Service `mac2mqttd` | `Sources/Mac2MQTTDaemon` | runs as a launchd LaunchAgent, keeps the MQTT connection (CocoaMQTT), publishes states, runs commands |
-| Menu bar app `mac2mqtt-ui` | `Sources/Mac2MQTTControl` | settings (SwiftUI, in the style of System Settings), connection status, start at login, installs and updates the service, updater |
+| Service `mac2mqtt-had` | `Sources/Mac2MQTTDaemon` | runs as a launchd LaunchAgent, keeps the MQTT connection (CocoaMQTT), publishes states, runs commands |
+| Menu bar app `mac2mqtt-ha` | `Sources/Mac2MQTTControl` | settings (SwiftUI, in the style of System Settings), connection status, start at login, installs and updates the service, updater |
 | Core | `Sources/Mac2MQTTCore` | testable logic without system access: configuration (YAML), discovery, command parser, versions, release selection, log rotation |
 | Keychain | `Sources/Mac2MQTTKeychain` | MQTT password in the login keychain, never in plain text |
 | Now Playing | `Sources/Mac2MQTTNowPlaying` | dynamic library for media information |
@@ -57,7 +58,7 @@ swift build
 ./build-app.sh      # both apps: dist/AppleSilicon, dist/Intel and the zips
 ```
 
-**Careful:** every `mac2mqtt-ui` build you start copies its service into the real installation and restarts it. For end-to-end tests, change `AppIdentity.current` in a copy without `.build`, and check with `strings` that the binaries carry the test name before you start them.
+**Careful:** every `mac2mqtt-ha` build you start copies its service into the real installation and restarts it. For end-to-end tests, change `AppIdentity.current` in a copy without `.build`, and check with `strings` that the binaries carry the test name before you start them.
 
 ## Rules
 
@@ -96,7 +97,7 @@ From the version after 2.1 on (decided by the user on 2026-12-22): [Semantic Ver
 ## Open items (as of 2026-12-22)
 
 - **2.1** (decided by the user, 2026-12-22) is on `main` as the stable release after the betas 2.1b and 2.1b2: readable name in the update dialogs, camera stream, Camera settings pane, the service's permission status, issue tracker link in About, waking over the network, the reworked wake blueprint, the beta switch under About and formatted release notes. The release draft waits for the user to publish it.
-- **Camera stream** (decided by the user): helper process `mac2mqttd --stream` with its own RTSP server (Network.framework, TCP interleaved only, Digest auth, at most 2 clients), H.264 from VideoToolbox, AVFoundation capture only while a client plays, stopped 10 s after the last one. Two steps: `camera.stream.enabled` in the settings and the `camera_stream` switch in HA, which is always off after restart and wake. Separate stream password in the keychain (account `camera-stream`), optional allowed clients, no sound. HA adds the video once by hand through Generic Camera (digest, TCP). Tested live on the Intel iMac and in HA by the user; ARM not measured yet. Ideas for later: RTSPS.
+- **Camera stream** (decided by the user): helper process `mac2mqtt-had --stream` with its own RTSP server (Network.framework, TCP interleaved only, Digest auth, at most 2 clients), H.264 from VideoToolbox, AVFoundation capture only while a client plays, stopped 10 s after the last one. Two steps: `camera.stream.enabled` in the settings and the `camera_stream` switch in HA, which is always off after restart and wake. Separate stream password in the keychain (account `camera-stream`), optional allowed clients, no sound. HA adds the video once by hand through Generic Camera (digest, TCP). Tested live on the Intel iMac and in HA by the user; ARM not measured yet. Ideas for later: RTSPS.
 - **Issue tracker:** enabled on GitHub with issue forms (`.github/ISSUE_TEMPLATE`), area and platform labels, and private vulnerability reporting.
 - **Siri:** postponed.
 - **Apple signing and notarization:** missing; after an update macOS may ask for permissions again (see "Updates" in the README).

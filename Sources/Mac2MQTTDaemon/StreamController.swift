@@ -12,7 +12,7 @@ final class StreamController: @unchecked Sendable {
     /// on, clients: called on the controller's queue whenever one of them changes.
     var onChange: (@Sendable (Bool, Int) -> Void)?
 
-    private let queue = DispatchQueue(label: "mac2mqttd.stream")
+    private let queue = DispatchQueue(label: "mac2mqtt-had.stream")
     private var process: Process?
     private var input: FileHandle?
     private var launch: StreamLaunch?

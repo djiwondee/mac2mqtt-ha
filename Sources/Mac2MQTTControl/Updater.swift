@@ -24,7 +24,7 @@ enum UpdateError: LocalizedError {
 /// Sucht auf GitHub nach neuen Versionen und tauscht die App aus.
 /// Ablauf: Release-Zip laden -> entpacken -> Bundle prüfen -> kleines Skript wartet, bis diese App
 /// beendet ist, ersetzt das Bundle und startet es neu. Die neue App bringt beim Start den Dienst
-/// (mac2mqttd + Now-Playing-Helfer) selbst auf ihren Stand (siehe syncRuntimeIfBundleChanged).
+/// (service and Now Playing helper) up to date itself (see syncRuntimeIfBundleChanged).
 enum Updater {
     static let repo = "djiwondee/mac2mqtt-ha"
 
@@ -125,7 +125,7 @@ enum Updater {
         guard isNewer(newVersion, than: currentVersion) else {
             throw UpdateError.invalidBundle(String(localized: "version \(newVersion) is not newer than \(currentVersion)"))
         }
-        for file in ["Contents/MacOS/mac2mqtt-ui", "Contents/Resources/mac2mqttd"] {
+        for file in ["Contents/MacOS/\(AppIdentity.appExecutable)", "Contents/Resources/\(AppIdentity.serviceExecutable)"] {
             guard fm.fileExists(atPath: newApp.appendingPathComponent(file).path) else {
                 throw UpdateError.invalidBundle(String(localized: "\(file) is missing"))
             }
@@ -177,7 +177,7 @@ enum Updater {
 func syncRuntimeIfBundleChanged() {
     let fm = FileManager.default
     guard fm.fileExists(atPath: Paths.plistPath),
-          let bundledDaemon = bundledResourcePath("mac2mqttd"), fm.fileExists(atPath: bundledDaemon) else { return }
+          let bundledDaemon = bundledResourcePath(AppIdentity.serviceExecutable), fm.fileExists(atPath: bundledDaemon) else { return }
     var changed = filesDiffer(bundledDaemon, Paths.daemonPath)
     if let lib = bundledResourcePath(Paths.nowPlayingLibName), fm.fileExists(atPath: lib) {
         changed = changed || filesDiffer(lib, "\(Paths.appDir)/\(Paths.nowPlayingLibName)")

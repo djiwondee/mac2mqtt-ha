@@ -1,7 +1,7 @@
 import Foundation
 
 /// Einträge der App im Protokoll des Dienstes, damit alles an einer Stelle steht. Gleiches Format,
-/// aber mit dem Namen der App statt mac2mqttd. Das Archivieren übernimmt der Dienst.
+/// aber mit dem Namen der App statt mac2mqtt-had. Das Archivieren übernimmt der Dienst.
 enum AppLog {
     enum Level: String { case notice = "Notice", warning = "Warning", error = "Error" }
 

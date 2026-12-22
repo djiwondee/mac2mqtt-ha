@@ -9,7 +9,7 @@ import Network
 /// announced with Bonjour, so that a sleep proxy (Apple TV, HomePod) can take it over while a Mac
 /// sleeps deeply and wake it when a packet arrives. Off by default.
 final class NetworkWakeListener: @unchecked Sendable {
-    private let queue = DispatchQueue(label: "mac2mqttd.wake")
+    private let queue = DispatchQueue(label: "mac2mqtt-had.wake")
     private var listener: NWListener?
     private var lastWake = Date.distantPast
     /// The MAC address a packet must carry. Called on the listener's queue.

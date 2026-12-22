@@ -8,11 +8,11 @@ let package = Package(
     ],
     products: [
         .executable(
-            name: "mac2mqttd",
+            name: "mac2mqtt-had",
             targets: ["Mac2MQTTDaemon"]
         ),
         .executable(
-            name: "mac2mqtt-ui",
+            name: "mac2mqtt-ha",
             targets: ["Mac2MQTTControl"]
         ),
         .library(

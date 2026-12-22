@@ -9,10 +9,10 @@ import Yams
 enum Paths {
     static let home = NSHomeDirectory()
     static let appDir = AppIdentity.current.supportDirectory()
-    /// Heißt wie die App, weil macOS in den Anmeldeobjekten den Dateinamen anzeigt.
-    static let daemonPath = "\(appDir)/\(AppIdentity.current.name)"
-    /// Bisheriger Dateiname.
-    static let oldDaemonPath = "\(appDir)/mac2mqttd"
+    /// macOS shows this file name in Login Items, see AppIdentity.serviceFileName.
+    static let daemonPath = "\(appDir)/\(AppIdentity.current.serviceFileName)"
+    /// Earlier names of the installed service and its lock file.
+    static let oldServiceFiles = AppIdentity.previousServiceFileNames.map { "\(appDir)/\($0)" } + ["\(appDir)/mac2mqttd.lock"]
     static let nowPlayingLibName = "libMac2MQTTNowPlaying.dylib"
     static let configPath = "\(appDir)/mac2mqtt.yaml"
     static let plistPath = AppIdentity.current.launchAgentPath()
@@ -68,7 +68,7 @@ func setDaemonIconIfNeeded() {
 func installBundledRuntimeIfNeeded() -> String? {
     let fm = FileManager.default
 
-    guard let bundledDaemon = bundledResourcePath("mac2mqttd") else {
+    guard let bundledDaemon = bundledResourcePath(AppIdentity.serviceExecutable) else {
         return String(localized: "Bundled daemon not found. Please rebuild the app.")
     }
 
@@ -83,7 +83,7 @@ func installBundledRuntimeIfNeeded() -> String? {
         }
         setDaemonIconIfNeeded()
 
-        // Now-Playing-Helfer (wird von mac2mqttd über /usr/bin/perl geladen)
+        // Now Playing helper (the service loads it through /usr/bin/perl)
         if let bundledLib = bundledResourcePath(Paths.nowPlayingLibName), fm.fileExists(atPath: bundledLib) {
             let target = "\(Paths.appDir)/\(Paths.nowPlayingLibName)"
             if !fm.fileExists(atPath: target) || filesDiffer(bundledLib, target) {
@@ -163,7 +163,7 @@ func saveSettings(_ config: AppConfig) -> String? {
 func movePasswordToKeychainIfNeeded() -> String? {
     let config = loadConfig()
     guard let password = config.mqtt.password, !password.isEmpty,
-          let bundledDaemon = bundledResourcePath("mac2mqttd"),
+          let bundledDaemon = bundledResourcePath(AppIdentity.serviceExecutable),
           !filesDiffer(bundledDaemon, Paths.daemonPath) else { return nil }
     return saveSettings(config)
 }
@@ -200,7 +200,7 @@ func launchAgentPlist() -> String {
 func writeLaunchAgentPlist() -> String? {
     do {
         try launchAgentPlist().write(toFile: Paths.plistPath, atomically: true, encoding: .utf8)
-        try? FileManager.default.removeItem(atPath: Paths.oldDaemonPath)   // verweist niemand mehr darauf
+        for old in Paths.oldServiceFiles { try? FileManager.default.removeItem(atPath: old) }   // nothing refers to them any more
         return nil
     } catch {
         return String(localized: "The LaunchAgent plist could not be written: \(error.localizedDescription)")

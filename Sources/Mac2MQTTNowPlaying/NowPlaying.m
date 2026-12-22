@@ -1,6 +1,6 @@
-// Now-Playing-Helfer für mac2mqttd.
+// Now Playing helper for the service (mac2mqtt-had).
 // Seit macOS 15.4 liefert MediaRemote nur noch Apple-Plattformprozessen echte Daten.
-// mac2mqttd startet daher /usr/bin/perl, lädt diese Bibliothek und ruft mac2mqtt_np_stream() auf.
+// The service therefore starts /usr/bin/perl, which loads this library and calls mac2mqtt_np_stream().
 // Ausgabe: eine JSON-Zeile pro Änderung (und alle 30 s als Lebenszeichen), z. B.
 //   {"playing":true,"pid":123,"bundle":"com.apple.Music","title":"…","artist":"…"}
 // macOS meldet Änderungen von sich aus; regelmäßig nachgefragt wird nur mit dem Lebenszeichen.
@@ -71,7 +71,7 @@ static NSString *currentState(void) {
 }
 
 void mac2mqtt_np_stream(void) {
-    signal(SIGPIPE, SIG_DFL);   // mac2mqttd beendet -> Pipe zu -> Helfer endet spätestens beim nächsten Schreiben
+    signal(SIGPIPE, SIG_DFL);   // service ends -> pipe closed -> the helper ends at its next write at the latest
     void *fw = dlopen("/System/Library/PrivateFrameworks/MediaRemote.framework/MediaRemote", RTLD_NOW);
     MRRegister registerNotifications = fw ? (MRRegister)dlsym(fw, "MRMediaRemoteRegisterForNowPlayingNotifications") : NULL;
     getInfo = fw ? (MRGetInfo)dlsym(fw, "MRMediaRemoteGetNowPlayingInfo") : NULL;

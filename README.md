@@ -478,13 +478,13 @@ swift build
 
 The version number is kept only in the file `VERSION`; the build passes it on to the app, the service and Home Assistant.
 
-After every push to `main`, a GitHub Actions workflow tests and builds both apps and keeps a release draft for the version in `VERSION` up to date. Its notes come from the matching section in `CHANGELOG.md`; a final release such as `1.1` also collects the sections of its betas (`1.1b`, `1.1b2`, ...), so its notes cover everything since the last final release. A version with a letter, such as `1.0b2`, becomes a pre-release. The workflow never publishes: that is done by hand on GitHub, and after that it leaves the release alone until `VERSION` changes.
+After every push to `main`, a GitHub Actions workflow tests and builds both apps and keeps a release draft for the version in `VERSION` up to date. Its notes come from the matching section in `CHANGELOG.md`; a final release such as `v2.2.0` also collects the sections of its betas (`v2.2.0-beta.1`, `v2.2.0-beta.2`, ...), so its notes cover everything since the last final release. A version with a pre-release part, such as `v2.2.0-beta.1`, becomes a pre-release. The workflow never publishes: that is done by hand on GitHub, and after that it leaves the release alone until `VERSION` changes.
 
 ### Where things are installed
 
 | What | Where |
 |---|---|
-| Service and settings | `~/Library/Application Support/Mac2MQTT-HA/` |
+| Service and settings | `~/Library/Application Support/Mac2MQTT-HA/`, the service is the file `Mac2MQTT-HA Service` |
 | LaunchAgent | `~/Library/LaunchAgents/io.github.djiwondee.mac2mqtt-ha.daemon.plist` |
 | Log | `~/Library/Logs/mac2mqtt-ha.log` |
 | Password | login keychain, item `Mac2MQTT-HA` |
@@ -493,7 +493,7 @@ To uninstall, choose **Stop Service**, quit the app, delete the device in Home A
 
 ## Troubleshooting
 
-Start with the status in the menu and with **Log**. Every connection, every command and every rejected command has its own line there. Each start of the service also writes one line with the settings it uses (never the password, only whether one is set). Since the service restarts after every change in the settings, you can see there what changed and when. The app adds its update checks and installs to the same log, marked `Mac2MQTT-HA` instead of `mac2mqttd`: a new version found, a failed check, and whether an update worked or the old version was kept. The log is archived at 1000 KB, and five archives are kept.
+Start with the status in the menu and with **Log**. Every connection, every command and every rejected command has its own line there. Each start of the service also writes one line with the settings it uses (never the password, only whether one is set). Since the service restarts after every change in the settings, you can see there what changed and when. The app adds its update checks and installs to the same log, marked `Mac2MQTT-HA` instead of `mac2mqtt-had`: a new version found, a failed check, and whether an update worked or the old version was kept. The log is archived at 1000 KB, and five archives are kept.
 
 ### macOS does not open the app
 

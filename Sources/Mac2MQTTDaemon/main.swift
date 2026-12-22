@@ -34,14 +34,14 @@ let logHost: String = {
 }()
 
 /// Eine Zeile pro Ereignis im Stil von syslog:
-/// 2026-01-31T12:00:00+01:00 rechner mac2mqttd[123] <Notice>: Text
+/// 2026-01-31T12:00:00+01:00 rechner mac2mqtt-had[123] <Notice>: Text
 func logMessage(_ message: String, _ level: LogLevel = .notice) {
     let time = Date().ISO8601Format(.init(timeZoneSeparator: .colon, timeZone: .current))
     let text = message.split(whereSeparator: \.isNewline).joined(separator: " ")
     logLock.lock()
     defer { logLock.unlock() }
     rotateLogIfNeeded()
-    print("\(time) \(logHost) mac2mqttd[\(getpid())] <\(level.rawValue)>: \(text)")
+    print("\(time) \(logHost) \(AppIdentity.serviceExecutable)[\(getpid())] <\(level.rawValue)>: \(text)")
     fflush(stdout)
 }
 
@@ -591,7 +591,7 @@ func showNotification(title: String, message: String) throws {
     let app = AppLocation.read(fromDirectory: supportDir)
     if let app {
         let request = try JSONEncoder().encode(NotificationRequest(title: title, message: message))
-        let answer = try? runProcess("\(app)/Contents/MacOS/mac2mqtt-ui", ["--notify"], input: String(decoding: request, as: UTF8.self))
+        let answer = try? runProcess("\(app)/Contents/MacOS/\(AppIdentity.appExecutable)", ["--notify"], input: String(decoding: request, as: UTF8.self))
         switch answer.flatMap(NotificationResult.init) {
         case .posted: return
         case .denied: throw ShellError.failed("notifications from \(AppIdentity.current.name) are turned off in System Settings")
@@ -728,8 +728,8 @@ func networkSignature(_ path: NWPath) -> [String] {
 final class Daemon: NSObject, CocoaMQTTDelegate, @unchecked Sendable {
     private let config: AppConfig
     private let mqtt: CocoaMQTT
-    private let workQueue = DispatchQueue(label: "mac2mqttd.status", qos: .utility)
-    private let commandQueue = DispatchQueue(label: "mac2mqttd.commands", qos: .userInitiated)
+    private let workQueue = DispatchQueue(label: "mac2mqtt-had.status", qos: .utility)
+    private let commandQueue = DispatchQueue(label: "mac2mqtt-had.commands", qos: .userInitiated)
     private let nowPlaying = NowPlayingMonitor()
     private var lockedState = isSessionLocked()
     private var systemEvents: SystemEvents?
@@ -787,7 +787,7 @@ final class Daemon: NSObject, CocoaMQTTDelegate, @unchecked Sendable {
     init(config: AppConfig, password: String?) {
         self.config = config
         self.deviceIdentifier = deviceID(fallback: config.computerName)
-        self.mqtt = CocoaMQTT(clientID: "mac2mqttd-\(config.computerName)-\(UUID().uuidString.prefix(8))",
+        self.mqtt = CocoaMQTT(clientID: "mac2mqtt-had-\(config.computerName)-\(UUID().uuidString.prefix(8))",
                               host: config.mqtt.host,
                               port: UInt16(config.mqtt.port))
         super.init()
@@ -827,7 +827,7 @@ final class Daemon: NSObject, CocoaMQTTDelegate, @unchecked Sendable {
         nowPlaying.start()
         currentMediaPlaying = { [weak self] in self?.combinedMediaPlaying() }
         currentNowPlayingPID = { [weak self] in self?.nowPlaying.nowPlayingPID }
-        logMessage("Starting mac2mqttd \(appVersion) ...")
+        logMessage("Starting mac2mqtt-had \(appVersion) ...")
         logMessage(config.logSummary(hasPassword: !(mqtt.password ?? "").isEmpty))
         reportConnection(.connecting)
         registerPowerNotifications()
@@ -852,7 +852,7 @@ final class Daemon: NSObject, CocoaMQTTDelegate, @unchecked Sendable {
             signal(number, SIG_IGN)
             let source = DispatchSource.makeSignalSource(signal: number, queue: .main)
             source.setEventHandler { [weak self] in
-                logMessage("Stopping mac2mqttd")
+                logMessage("Stopping mac2mqtt-had")
                 guard let self else { exit(0) }
                 self.stream.stop(reason: "service stopped")
                 self.goOffline { exit(0) }
@@ -1559,7 +1559,7 @@ func loadConfig() throws -> AppConfig {
 /// KeepAlive nur ständige Neustarts auslösen. Von Hand gestartet beendet sich der Dienst sofort.
 func acquireSingleInstanceLock() {
     try? FileManager.default.createDirectory(atPath: supportDir, withIntermediateDirectories: true)
-    let path = "\(supportDir)/mac2mqttd.lock"
+    let path = "\(supportDir)/mac2mqtt-had.lock"
     // O_CLOEXEC: Kindprozesse (perl-Helfer) dürfen die Sperre nicht erben.
     let fd = open(path, O_CREAT | O_RDWR | O_CLOEXEC, 0o600)
     guard fd >= 0 else {
@@ -1573,10 +1573,10 @@ func acquireSingleInstanceLock() {
         return
     }
     guard getppid() == 1 else {
-        logMessage("mac2mqttd is already running, exiting", .warning)
+        logMessage("mac2mqtt-had is already running, exiting", .warning)
         exit(0)
     }
-    logMessage("mac2mqttd is already running, waiting for the other instance to exit", .warning)
+    logMessage("mac2mqtt-had is already running, waiting for the other instance to exit", .warning)
     while flock(fd, LOCK_EX) != 0 && errno == EINTR {}
 }
 
