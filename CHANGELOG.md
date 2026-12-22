@@ -24,7 +24,7 @@ Headings use the version exactly as in `VERSION`, from v2.2.0 on with a leading 
 - The menu item *Log* is now called *Open Log* (German: *Protokoll öffnen*).
 - The app icon and the menu bar symbol show the laptop with its real proportions: a wider screen with a smaller house.
 - The service is called *Mac2MQTT-HA Service* in *Login Items* and Activity Monitor, so it is no longer mixed up with the app. The app switches the installed service over by itself after the update. macOS may ask again for permissions such as *Camera* or *Local network*.
-- Version numbers follow Semantic Versioning from now on, with a leading `v`: this release is v2.2.0-beta.1, the final one will be v2.2.0. Updates from earlier versions work as before.
+- Version numbers follow Semantic Versioning from now on, with a leading `v`, such as v2.2.0, and betas such as v2.2.0-beta.1. Updates from earlier versions work as before.
 
 ## 2.1
 

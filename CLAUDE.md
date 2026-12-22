@@ -97,7 +97,7 @@ From the version after 2.1 on (decided by the user on 2026-12-22): [Semantic Ver
 
 ## Open items (as of 2026-12-22)
 
-- **2.1** (decided by the user, 2026-12-22) is on `main` as the stable release after the betas 2.1b and 2.1b2: readable name in the update dialogs, camera stream, Camera settings pane, the service's permission status, issue tracker link in About, waking over the network, the reworked wake blueprint, the beta switch under About and formatted release notes. The release draft waits for the user to publish it.
+- **v2.2.0** (decided by the user, 2026-12-22) is on `main` as the stable release after v2.2.0-beta.1 to beta.3: settings open when the app is opened, update progress window, release notes link in About, Open Log, laptop icon, service renamed to Mac2MQTT-HA Service, SemVer. 2.1 is published. The v2.2.0 draft waits for the user to publish it.
 - **Camera stream** (decided by the user): helper process `mac2mqtt-had --stream` with its own RTSP server (Network.framework, TCP interleaved only, Digest auth, at most 2 clients), H.264 from VideoToolbox, AVFoundation capture only while a client plays, stopped 10 s after the last one. Two steps: `camera.stream.enabled` in the settings and the `camera_stream` switch in HA, which is always off after restart and wake. Separate stream password in the keychain (account `camera-stream`), optional allowed clients, no sound. HA adds the video once by hand through Generic Camera (digest, TCP). Tested live on the Intel iMac and in HA by the user; ARM not measured yet. Ideas for later: RTSPS.
 - **Issue tracker:** enabled on GitHub with issue forms (`.github/ISSUE_TEMPLATE`), area and platform labels, and private vulnerability reporting.
 - **Siri:** postponed.
