@@ -42,7 +42,7 @@ A few ideas for automations in Home Assistant, all with the standard entities:
 |---|---|
 | Binary sensor | Alive, Display, Locked, Media playing; on MacBooks also Power adapter (plugged in or unplugged) and Charging |
 | Sensor | Media title, Media artist, Media app, Display changed at, MAC address, IP address; with *Wake over the network* also Wake port; on MacBooks also Battery; with the camera stream allowed also Camera stream clients and Camera stream URL |
-| Number | Volume |
+| Number | Volume; on iMacs and MacBooks also Display brightness |
 | Switch | Mute, Display power, Media playback; with the camera stream allowed also Camera stream |
 | Button | Play pause, Sleep, Lock screen, Display sleep, Display wake, Start screensaver, Shutdown; with camera snapshots turned on also Take snapshot |
 | Image | Camera snapshot (only if turned on) |
@@ -220,6 +220,7 @@ Home Assistant takes care of these by itself. They are useful for other MQTT cli
 | `status/alive` | `true`, `false` |
 | `status/volume` | `0` to `100` |
 | `status/mute` | `true`, `false` |
+| `status/brightness` | `0` to `100`, brightness of the built-in display, only on iMacs and MacBooks |
 | `status/display` | `true` if at least one display is on |
 | `status/display_changed_at` | time of the last change, ISO 8601 |
 | `status/mac_address` | MAC address for Wake-on-LAN, Ethernet before Wi-Fi |
@@ -240,6 +241,7 @@ Home Assistant takes care of these by itself. They are useful for other MQTT cli
 |---|---|
 | `command/volume` | `0` to `100` |
 | `command/mute` | `true`, `false` |
+| `command/brightness` | `0` to `100`, built-in display only |
 | `command/display` | `wake`, `sleep` |
 | `command/displaywake`, `command/displaysleep` | the command's own name |
 | `command/sleep`, `command/shutdown`, `command/lock` | the command's own name |
@@ -540,6 +542,7 @@ Home Assistant forms entity IDs once, when it first sees an entity, and keeps th
 - `Command rejected` in the log names the value that was expected.
 - `Command ignored because it is retained` means the sender set the retain flag. The service ignores such commands because they would run again after every reconnect.
 - *Shutdown* works like the Apple menu. An app with unsaved changes can hold it up. It also needs the Automation permission for *System Events*.
+- *Display brightness* works for the built-in display only, not for external monitors, and not while a MacBook's lid is closed. At `0` the display is dark, as with the brightness keys. With *Automatically adjust brightness* turned on in System Settings, macOS keeps changing the value with the light in the room.
 - *Volume* has no effect on outputs without a software volume control, such as many HDMI and DisplayPort monitors.
 
 ### Camera snapshots do not arrive

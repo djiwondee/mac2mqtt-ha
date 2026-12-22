@@ -7,6 +7,7 @@ public enum MediaPlaybackCommand: String, Equatable, Sendable {
 /// Alles, was per MQTT ausgelöst werden kann. Andere Topics und Werte werden abgewiesen.
 public enum Command: Equatable, Sendable {
     case volume(Int)
+    case brightness(Int)
     case mute(Bool)
     case sleep
     case lock
@@ -48,6 +49,9 @@ public enum Command: Equatable, Sendable {
         case "volume":
             guard let volume = Int(value), (0...100).contains(volume) else { throw invalid("an integer from 0 to 100") }
             return .volume(volume)
+        case "brightness":
+            guard let brightness = Int(value), (0...100).contains(brightness) else { throw invalid("an integer from 0 to 100") }
+            return .brightness(brightness)
         case "mute":
             switch value {
             case "true": return .mute(true)
@@ -126,6 +130,7 @@ extension Command {
     public var logText: String {
         switch self {
         case .volume(let value): "volume \(value)"
+        case .brightness(let value): "brightness \(value)"
         case .mute(let value): "mute \(value)"
         case .sleep: "sleep"
         case .shutdown: "shutdown"

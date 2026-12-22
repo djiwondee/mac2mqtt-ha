@@ -4,6 +4,11 @@ Each section becomes the release notes of its version on GitHub. Write for peopl
 
 Headings use the version exactly as in `VERSION`, from v2.2.0 on with a leading `v` (`## v2.2.0-beta.1`). A final release such as v2.2.0 also collects the sections of its betas (v2.2.0-beta.1, v2.2.0-beta.2, ...), so its release notes list everything since the last final release. Its own section only needs what changed after the last beta, and can be left out if nothing did.
 
+## v2.3.0-beta.1
+
+**New**
+- *Display brightness* in Home Assistant: a slider from 0 to 100 % for the built-in display of iMacs and MacBooks. It also follows changes made on the Mac, by the brightness keys or by automatic brightness. External monitors are not included.
+
 ## v2.2.0-beta.3
 
 **New**

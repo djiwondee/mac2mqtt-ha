@@ -33,6 +33,7 @@ final class SettingsModel {
     }
     /// Hardware dieses Macs: ändert sich nicht, solange das Fenster offen ist.
     let hasBattery = batteryIsPresent()
+    let hasBrightness = batteryIsPresent() || hasBuiltInDisplay()
     let screenSavers = installedScreenSavers().map(\.name)
     var notificationsAllowed: Bool?
     /// What the service reports about its own permissions; macOS grants them per program.
@@ -55,7 +56,7 @@ final class SettingsModel {
                   baseTopic: config.baseTopic, prefix: config.discoveryPrefix, version: appVersion,
                   hasBattery: hasBattery, apps: config.allowedApps, screenSavers: screenSavers,
                   hasCamera: config.snapshotsEnabled, hasCameraStream: config.streamEnabled,
-                  hasNetworkWake: config.networkWakeEnabled, language: config.language)
+                  hasNetworkWake: config.networkWakeEnabled, hasBrightness: hasBrightness, language: config.language)
     }
 
     /// Reads the service's last report and asks it to check again, then reads once more.
@@ -149,6 +150,14 @@ private func batteryIsPresent() -> Bool {
         let source = IOPSGetPowerSourceDescription(info, $0)?.takeUnretainedValue() as? [String: Any]
         return source?[kIOPSTypeKey] as? String == kIOPSInternalBatteryType && source?[kIOPSIsPresentKey] as? Bool == true
     }
+}
+
+/// iMacs and MacBooks; their brightness can be set.
+private func hasBuiltInDisplay() -> Bool {
+    var displays = [CGDirectDisplayID](repeating: 0, count: 16)
+    var count: UInt32 = 0
+    guard CGGetOnlineDisplayList(UInt32(displays.count), &displays, &count) == .success else { return false }
+    return displays.prefix(Int(count)).contains { CGDisplayIsBuiltin($0) != 0 }
 }
 
 /// Für die Farbe des Punkts neben dem Status.
@@ -351,7 +360,7 @@ private struct EntityGroup: Identifiable {
         .init(title: "Sound and speech", symbol: "speaker.wave.2.fill", color: .pink,
               keys: ["volume", "mute", "say", "say_text"]),
         .init(title: "Display and screen", symbol: "display", color: .blue,
-              keys: ["display_power", "display_sleep", "display_wake", "lock_screen", "start_screensaver", "screensaver"]),
+              keys: ["brightness", "display_power", "display_sleep", "display_wake", "lock_screen", "start_screensaver", "screensaver"]),
         .init(title: "Media", symbol: "play.circle.fill", color: .purple,
               keys: ["media_playing", "media_title", "media_artist", "media_app", "media_playback", "play_pause"]),
         .init(title: "Power", symbol: "bolt.fill", color: .yellow,

@@ -1045,7 +1045,8 @@ final class Daemon: NSObject, CocoaMQTTDelegate, @unchecked Sendable {
             hasBattery: batteryStatus() != nil, apps: config.allowedApps,
             screenSavers: installedScreenSavers().map(\.name),
             hasCamera: config.snapshotsEnabled, hasCameraStream: config.streamEnabled,
-            hasNetworkWake: config.networkWakeEnabled, language: config.language)
+            hasNetworkWake: config.networkWakeEnabled,
+            hasBrightness: DisplayBrightness.shared.isSupported(isLaptop: batteryStatus() != nil), language: config.language)
         do {
             // Einmal pro Start: Entitäten entfernen lassen, die es nicht mehr gibt (z. B. App-Liste geleert).
             if !removedAbsentEntities, !discovery.absentComponents.isEmpty {
@@ -1114,6 +1115,7 @@ final class Daemon: NSObject, CocoaMQTTDelegate, @unchecked Sendable {
         publishVolumeStatus()
         publishBatteryStatus()
         publishDisplayStatus()
+        publishBrightnessStatus()
         publishLockStatus()
         publishMediaPlaybackStatus(force: forceMedia)
         publishMediaInfo()
@@ -1150,6 +1152,11 @@ final class Daemon: NSObject, CocoaMQTTDelegate, @unchecked Sendable {
     private func publishVolumeStatus() {
         publishStatusTopic("volume", String(currentVolume()))
         publishStatusTopic("mute", String(isMuted()))
+    }
+
+    private func publishBrightnessStatus() {
+        DisplayBrightness.shared.follow()
+        if let brightness = DisplayBrightness.shared.current() { publishStatusTopic("brightness", String(brightness)) }
     }
 
     /// Sendet nur Änderungen; die Werte sind retained. Nur auf der workQueue aufrufen.
@@ -1292,6 +1299,12 @@ final class Daemon: NSObject, CocoaMQTTDelegate, @unchecked Sendable {
             guard let self, self.reporting else { return }
             self.publishBatteryStatus()
         })
+        workQueue.async { [weak self, workQueue] in
+            DisplayBrightness.shared.observe(on: workQueue) { [weak self] in
+                guard let self, self.reporting else { return }
+                self.publishBrightnessStatus()
+            }
+        }
         for name in [NSWorkspace.screensDidSleepNotification, NSWorkspace.screensDidWakeNotification] {
             NSWorkspace.shared.notificationCenter.addObserver(self, selector: #selector(displayDidChange), name: name, object: nil)
         }
@@ -1303,6 +1316,7 @@ final class Daemon: NSObject, CocoaMQTTDelegate, @unchecked Sendable {
             workQueue.asyncAfter(deadline: .now() + delay) { [weak self] in
                 guard let self, self.reporting else { return }
                 self.publishDisplayStatus()
+                self.publishBrightnessStatus()
             }
         }
     }
@@ -1400,6 +1414,7 @@ final class Daemon: NSObject, CocoaMQTTDelegate, @unchecked Sendable {
         switch command {
         case .volume(let value): try setVolume(value)
         case .mute(let value): try setMuted(value)
+        case .brightness(let value): try workQueue.sync { try DisplayBrightness.shared.change(to: value) }
         case .sleep: try sleepMac()
         case .shutdown: try shutdownMac()
         case .display(let on): try on ? displayWake() : displaySleep()

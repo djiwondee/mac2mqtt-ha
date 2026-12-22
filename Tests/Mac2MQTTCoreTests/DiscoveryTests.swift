@@ -3,11 +3,11 @@ import Testing
 @testable import Mac2MQTTCore
 
 private func makeDiscovery(hasBattery: Bool = true, apps: [String] = ["Safari"], screenSavers: [String] = ["Fliqlo"], hasCamera: Bool = true,
-                           hasCameraStream: Bool = true, hasNetworkWake: Bool = true, id: String = "abc123", area: String? = "Büro", language: Language = .english) -> Discovery {
+                           hasCameraStream: Bool = true, hasNetworkWake: Bool = true, hasBrightness: Bool = true, id: String = "abc123", area: String? = "Büro", language: Language = .english) -> Discovery {
     Discovery(device: .init(id: id, name: "my-macbook", model: "Mac14,2", osVersion: "15.8", suggestedArea: area),
               baseTopic: "mac2mqtt/my-macbook", prefix: "homeassistant", version: "1.0",
               hasBattery: hasBattery, apps: apps, screenSavers: screenSavers, hasCamera: hasCamera,
-              hasCameraStream: hasCameraStream, hasNetworkWake: hasNetworkWake, language: language)
+              hasCameraStream: hasCameraStream, hasNetworkWake: hasNetworkWake, hasBrightness: hasBrightness, language: language)
 }
 
 private func decode(_ payload: String) throws -> [String: Any] {
@@ -55,7 +55,7 @@ private func components(_ payload: String) throws -> [String: [String: Any]] {
 
     @Test func everyComponentHasPlatformAndUniqueID() throws {
         let all = try components(makeDiscovery().payload())
-        #expect(all.count == 36)
+        #expect(all.count == 37)
         #expect(all.values.allSatisfy { $0["platform"] is String && $0["name"] is String })
         #expect(Set(all.values.compactMap { $0["unique_id"] as? String }).count == all.count)
     }
@@ -158,6 +158,16 @@ private func components(_ payload: String) throws -> [String: [String: Any]] {
                 }
             }
         }
+    }
+
+    @Test func brightnessNeedsABuiltInDisplay() throws {
+        let entity = try #require(try components(makeDiscovery().payload())["brightness"])
+        #expect(entity["platform"] as? String == "number")
+        #expect(entity["state_topic"] as? String == "mac2mqtt/my-macbook/status/brightness")
+        #expect(entity["command_topic"] as? String == "mac2mqtt/my-macbook/command/brightness")
+        let without = makeDiscovery(hasBrightness: false)
+        #expect(try components(without.payload())["brightness"] == nil)
+        #expect(without.absentComponents["brightness"] == "number")
     }
 
     @Test func wakePortIsAvailableWhileTheMacSleeps() throws {

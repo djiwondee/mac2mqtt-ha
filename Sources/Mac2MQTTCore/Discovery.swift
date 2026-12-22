@@ -28,6 +28,8 @@ public struct Discovery {
     public let prefix: String
     public let version: String
     public let hasBattery: Bool
+    /// Whether there is a built-in display whose brightness can be set.
+    public let hasBrightness: Bool
     public let apps: [String]
     public let screenSavers: [String]
     public let hasCamera: Bool
@@ -39,12 +41,13 @@ public struct Discovery {
 
     public init(device: Device, baseTopic: String, prefix: String, version: String,
                 hasBattery: Bool, apps: [String], screenSavers: [String], hasCamera: Bool, hasCameraStream: Bool = false,
-                hasNetworkWake: Bool = false, language: Language) {
+                hasNetworkWake: Bool = false, hasBrightness: Bool = false, language: Language) {
         self.device = device
         self.baseTopic = baseTopic
         self.prefix = prefix
         self.version = version
         self.hasBattery = hasBattery
+        self.hasBrightness = hasBrightness
         self.apps = apps
         self.screenSavers = screenSavers
         self.hasCamera = hasCamera
@@ -69,7 +72,7 @@ public struct Discovery {
         ["battery": "sensor", "plugged_in": "binary_sensor", "charging": "binary_sensor",
          "app": "select", "screensaver": "select", "snapshot": "image", "take_snapshot": "button",
          "camera_stream": "switch", "camera_stream_clients": "sensor", "camera_stream_url": "sensor",
-         "wake_port": "sensor",
+         "wake_port": "sensor", "brightness": "number",
          // bis 1.0b: Rohwerte wie „ac_power“, die Home Assistant nicht übersetzen kann
          "power_source": "sensor"]
     }
@@ -175,6 +178,12 @@ public struct Discovery {
             "min": 0, "max": 100, "step": 1, "mode": "slider", "unit_of_measurement": "%"
         ])
         toggle("mute", "Mute", icon: "mdi:volume-off", state: "mute", command: "mute", on: "true", off: "false")
+        if hasBrightness {
+            add("brightness", "number", "Display brightness", icon: "mdi:brightness-6", [
+                "state_topic": status("brightness"), "command_topic": command("brightness"),
+                "min": 0, "max": 100, "step": 1, "mode": "slider", "unit_of_measurement": "%"
+            ])
+        }
         toggle("display_power", "Display power", icon: "mdi:monitor", state: "display", command: "display", on: "wake", off: "sleep")
         toggle("media_playback", "Media playback", icon: "mdi:play-pause", state: "media_playing",
                command: "media_playback", on: "play", off: "pause")

@@ -36,6 +36,7 @@ extension Language {
         "charging": "Laden",
         "volume": "Lautstärke",
         "mute": "Stumm",
+        "brightness": "Display-Helligkeit",
         "display_power": "Display-Schalter",
         "media_playback": "Medienwiedergabe",
         "play_pause": "Wiedergabe/Pause",

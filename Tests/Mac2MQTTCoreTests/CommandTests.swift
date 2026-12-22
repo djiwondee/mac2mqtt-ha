@@ -8,6 +8,7 @@ private func parse(_ name: String, _ payload: String, camera: Bool = true) throw
 @Suite struct CommandTests {
     @Test(arguments: [
         ("volume", "0", Command.volume(0)), ("volume", " 100\n", .volume(100)),
+        ("brightness", "0", .brightness(0)), ("brightness", "100", .brightness(100)),
         ("mute", "true", .mute(true)), ("mute", "false", .mute(false)),
         ("sleep", "sleep", .sleep), ("shutdown", "shutdown", .shutdown), ("lock", "lock", .lock),
         ("display", "wake", .display(on: true)), ("display", "sleep", .display(on: false)),
@@ -23,6 +24,7 @@ private func parse(_ name: String, _ payload: String, camera: Bool = true) throw
 
     @Test(arguments: [
         ("volume", "101"), ("volume", "-1"), ("volume", "12.5"), ("volume", ""),
+        ("brightness", "101"), ("brightness", "-1"), ("brightness", "0.5"), ("brightness", ""),
         ("mute", "yes"), ("mute", ""), ("sleep", ""), ("sleep", "now"), ("shutdown", "true"), ("lock", ""), ("lock", "unlock"),
         ("display", "off"), ("media_playback", "stop"), ("screensaver", "Unbekannt"),
         ("app", "Terminal"), ("app", "/tmp/evil.command"), ("app", ""), ("say", "  "),
