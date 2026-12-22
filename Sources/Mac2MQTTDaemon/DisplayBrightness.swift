@@ -24,6 +24,7 @@ final class DisplayBrightness: @unchecked Sendable {
     private var reportPending = false
     private var seen = false
     private var lastWhileOn: Int?
+    private var restoreLogged = false
 
     private init() {
         let framework = dlopen("/System/Library/PrivateFrameworks/DisplayServices.framework/DisplayServices", RTLD_NOW)
@@ -68,15 +69,19 @@ final class DisplayBrightness: @unchecked Sendable {
     }
 
     /// After waking the display macOS may settle on a darker value than before. Looks again a few times
-    /// and raises it back, never lowers it. The values are logged to see what macOS does.
+    /// and raises it back, never lowers it. Logs one line, and only if it had to step in.
     func restore(_ percent: Int) {
-        logMessage("Brightness before the display went off: \(percent) %")
+        restoreLogged = false
         for delay in [0.0, 3, 8] {
             queue?.asyncAfter(deadline: .now() + delay) { [self] in
-                guard let now = current() else { return logMessage("Brightness after display wake: display is off") }
-                logMessage("Brightness after display wake: \(now) %" + (now < percent - 2 ? ", restoring \(percent) %" : ""))
-                guard now < percent - 2 else { return }
-                do { try change(to: percent) } catch { logMessage("Brightness could not be restored: \(error)", .warning) }
+                guard let now = current(), now < percent - 2 else { return }
+                do {
+                    try change(to: percent)
+                    if !restoreLogged { logMessage("Brightness after display wake was \(now) %, restored to \(percent) %") }
+                } catch {
+                    if !restoreLogged { logMessage("Brightness could not be restored: \(error)", .warning) }
+                }
+                restoreLogged = true
             }
         }
     }
