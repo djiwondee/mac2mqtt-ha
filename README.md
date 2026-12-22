@@ -116,7 +116,7 @@ You can change them later under *System Settings → Notifications* and *System 
 
 <img width="932" height="704" alt="Screenshot 2026-12-22 at 08 20 58" src="https://github.com/user-attachments/assets/239297cb-cd87-4902-8d8d-74d225b31cad" />
 
-The app looks for a new release once a day and tells you with a notification. Click it, or choose **Check for Updates…** in the menu or under *About*, to see what is new and install it. The app then replaces itself, restarts and updates the service.
+The app looks for a new release once a day and tells you with a notification. Click it, or choose **Check for Updates…** in the menu or under *About*, to see what is new and install it. A small window shows the download and the install, and you can cancel the download there. The app then replaces itself, restarts and updates the service. If something goes wrong, the window says why and can try again.
 
 Betas are offered only if **Include beta versions** under *About* is on. Betas bring new features earlier and may still have bugs. Until you change the switch, it is on while a beta is installed and off for a final release. Turning it off does not go back to an older version: a beta stays installed until the next final release.
 

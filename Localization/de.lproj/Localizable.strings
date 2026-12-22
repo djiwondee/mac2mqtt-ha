@@ -213,3 +213,12 @@
 
 "Include beta versions" = "Auch Betaversionen anbieten";
 "Betas bring new features earlier and may still have bugs." = "Betas bringen neue Funktionen früher und können noch Fehler haben.";
+
+/* Update progress window */
+"Software Update" = "Softwareupdate";
+"Downloading Mac2MQTT for Home Assistant %@…" = "Mac2MQTT für Home Assistant %@ wird geladen …";
+"%@ of %@" = "%1$@ von %2$@";
+"Checking the downloaded app…" = "Die geladene App wird geprüft …";
+"Installing. The app restarts in a moment." = "Wird installiert. Die App startet gleich neu.";
+"Close" = "Schließen";
+"Try Again" = "Erneut versuchen";

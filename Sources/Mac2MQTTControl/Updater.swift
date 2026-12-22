@@ -96,25 +96,36 @@ enum Updater {
             .appendingPathComponent(Bundle.main.bundleIdentifier ?? "Mac2MQTT-HA")
     }
 
-    /// Lädt, prüft und installiert die Version. Beendet bei Erfolg diese App (das Skript startet die neue).
+    /// Downloads, checks and installs the version. On success it quits this app (the script starts the new one).
+    /// `progress` reports each step for the progress window; cancelling the task stops the download.
     @MainActor
-    static func install(_ release: ReleaseInfo) async throws {
+    static func install(_ release: ReleaseInfo, progress: @escaping @MainActor (UpdateStage) -> Void) async throws {
         let fm = FileManager.default
         let work = fm.temporaryDirectory.appendingPathComponent("mac2mqtt-update-\(UUID().uuidString)")
         try fm.createDirectory(at: work, withIntermediateDirectories: true)
 
-        let (downloaded, response) = try await URLSession.shared.download(from: release.zipURL)
+        var handedOver = false   // after that the update script owns the folder
+        defer { if !handedOver { try? fm.removeItem(at: work) } }
+
+        progress(.downloading(received: 0, total: 0))
+        let reporter = DownloadProgressDelegate { received, total in
+            Task { @MainActor in progress(.downloading(received: received, total: total)) }
+        }
+        let (downloaded, response) = try await URLSession.shared.download(from: release.zipURL, delegate: reporter)
         let status = (response as? HTTPURLResponse)?.statusCode ?? 0
         guard status == 200 else { throw UpdateError.badResponse(status) }
         let zip = work.appendingPathComponent(release.zipURL.lastPathComponent)
         try fm.moveItem(at: downloaded, to: zip)
+        try Task.checkCancellation()
 
+        progress(.checking)
         let unpacked = work.appendingPathComponent("neu")
-        let (code, out) = run("/usr/bin/ditto", ["-x", "-k", zip.path, unpacked.path])
+        // Off the main thread, so the window keeps drawing while ditto unpacks.
+        let (code, out) = await Task.detached { run("/usr/bin/ditto", ["-x", "-k", zip.path, unpacked.path]) }.value
         guard code == 0 else { throw UpdateError.installFailed(String(localized: "Unpacking: \(out)")) }
         let newApp = unpacked.appendingPathComponent("\(AppIdentity.current.name).app")
 
-        // Prüfen: gleiche App, neuere Version, Dienst enthalten, passender Prozessor
+        // Check: same app, newer version, service included, matching processor
         guard let info = NSDictionary(contentsOf: newApp.appendingPathComponent("Contents/Info.plist")) else {
             throw UpdateError.invalidBundle(String(localized: "\("Info.plist") is missing"))
         }
@@ -141,9 +152,11 @@ enum Updater {
             throw UpdateError.installFailed(String(localized: "No write permission for \(target.deletingLastPathComponent().path)"))
         }
 
-        // Austausch erst, wenn diese App beendet ist; bei Fehler alte App zurücklegen.
-        // Läuft als eigener launchd-Job: Kindprozesse der App räumt macOS beim Beenden mit ab.
-        // Der Job läuft nur einmal (WORK als Marker) und entfernt sich danach selbst.
+        // Swap only once this app has quit; on failure put the old app back.
+        // Runs as its own launchd job, because macOS ends the app's child processes when it quits.
+        // The job runs only once (WORK is the marker) and then removes itself.
+        try Task.checkCancellation()
+        progress(.installing)
         let label = "\(AppIdentity.current.bundleID).update.\(UUID().uuidString.prefix(8))"
         let script = """
         APP="$1"; NEW="$2"; PID="$3"; WORK="$4"; LABEL="$5"
@@ -165,6 +178,7 @@ enum Updater {
                                                               target.path, newApp.path, String(ProcessInfo.processInfo.processIdentifier),
                                                               work.path, label])
         guard submitCode == 0 else { throw UpdateError.installFailed("launchctl submit: \(submitOut)") }
+        handedOver = true
         AppLog.write("Update: \(release.version) downloaded and checked, replacing the app")
         UserDefaults.standard.set(release.version, forKey: "updateInstallingVersion")
         NSApp.terminate(nil)

@@ -253,6 +253,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate, NSWind
     private var settingsModel: SettingsModel?
     private var updateTimer: Timer?
     private var updateMenuItem: NSMenuItem?
+    private var progressWindow: UpdateProgressWindow?
     private var availableRelease: ReleaseInfo?
     private var updateBusy = false
 
@@ -565,6 +566,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate, NSWind
     }
 
     @objc private func updateMenuClicked() {
+        if let progressWindow { progressWindow.show(); return }   // an update is already running
         if let release = availableRelease {
             offer(release)
         } else {
@@ -627,18 +629,42 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate, NSWind
         NSApp.activate(ignoringOtherApps: true)
         switch alert.runModal() {
         case .alertFirstButtonReturn:
-            updateMenuItem?.title = String(localized: "Installing Update…")
-            Task { @MainActor in
-                do { try await Updater.install(release) } catch {
-                    AppLog.write("Update to \(release.version) failed: \(error.localizedDescription)", .error)
-                    updateMenuItem?.title = String(localized: "Install Update \(release.version)…")
-                    showAlert(String(localized: "Update failed"), error.localizedDescription)
-                }
-            }
+            install(release)
         case .alertThirdButtonReturn:
             NSWorkspace.shared.open(release.pageURL)
         default:
             break
+        }
+    }
+
+    /// Installs with a progress window: a bar while downloading, then a spinner; errors stay in the window.
+    private func install(_ release: ReleaseInfo) {
+        let window = progressWindow ?? UpdateProgressWindow(version: release.version)
+        progressWindow = window
+        var task: Task<Void, Never>?
+        let finish = { [weak self] in
+            window.close()
+            self?.progressWindow = nil
+            self?.updateMenuItem?.title = String(localized: "Install Update \(release.version)…")
+        }
+        window.model.onCancel = {
+            task?.cancel()
+            AppLog.write("Update to \(release.version) cancelled")
+            finish()
+        }
+        window.model.onClose = finish
+        window.model.onRetry = { [weak self] in self?.install(release) }
+        updateMenuItem?.title = String(localized: "Installing Update…")
+        window.show()
+        task = Task { @MainActor in
+            do {
+                try await Updater.install(release) { window.model.stage = $0 }
+            } catch is CancellationError {
+            } catch let error as URLError where error.code == .cancelled {
+            } catch {
+                AppLog.write("Update to \(release.version) failed: \(error.localizedDescription)", .error)
+                window.model.stage = .failed(error.localizedDescription)
+            }
         }
     }
 
