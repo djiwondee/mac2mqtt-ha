@@ -477,10 +477,12 @@ cd mac2mqtt-ha
 
 The script builds both versions on any Mac:
 
-| Processor | App | Release file |
+| Processor | Folder | Release file |
 |---|---|---|
-| Apple silicon | `dist/AppleSilicon/Mac2MQTT-HA.app` | `dist/Mac2MQTT-HA-ARM.zip` |
-| Intel | `dist/Intel/Mac2MQTT-HA.app` | `dist/Mac2MQTT-HA-Intel_x64.zip` |
+| Apple silicon | `dist/AppleSilicon` | `Mac2MQTT-HA-ARM.zip` |
+| Intel | `dist/Intel` | `Mac2MQTT-HA-Intel_x64.zip` |
+
+The app is called `Mac2MQTT-HA.app`. A beta carries the version in its file name, for example `Mac2MQTT-HA-beta.1.app`. The release files are only built with `./build-app.sh --release`, which is what GitHub does.
 
 To update an installed app, quit it, replace it in *Applications* and open it again. It then updates the service.
 

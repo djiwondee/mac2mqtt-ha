@@ -52,7 +52,7 @@ jobs:
 
       - name: Build
         if: steps.version.outputs.state != 'published'
-        run: ./build-app.sh
+        run: ./build-app.sh --release
 
       - name: Create or update the draft
         if: steps.version.outputs.state != 'published'

@@ -1,6 +1,15 @@
 #!/usr/bin/env zsh
 set -euo pipefail
 
+# Without an option: test builds for this Mac, named after the version (Mac2MQTT-HA-beta.1.app), no zips.
+# --release: what the GitHub workflow publishes, Mac2MQTT-HA.app and the zips.
+RELEASE=0
+case "${1:-}" in
+  "") ;;
+  --release) RELEASE=1 ;;
+  *) echo "Usage: $0 [--release]" >&2; exit 2 ;;
+esac
+
 NAME="Mac2MQTT-HA"
 BUNDLE_ID="io.github.djiwondee.mac2mqtt-ha"
 VERSION="$(tr -d '[:space:]' < ./VERSION)"   # the app and the service get it through Plugins/VersionPlugin
@@ -11,7 +20,10 @@ BUNDLE_VERSION="${VERSION#v}"; BUNDLE_VERSION="${BUNDLE_VERSION%%-*}"
 grep -qF "name: \"${NAME}\", bundleID: \"${BUNDLE_ID}\"" ./Sources/Mac2MQTTCore/AppIdentity.swift \
   || { echo "NAME oder BUNDLE_ID passt nicht zu AppIdentity.swift" >&2; exit 1; }
 
-APP_NAME="${NAME}.app"
+SUFFIX=""
+# v2.3.0-beta.1 -> -beta.1; a final version has no suffix. Only the file name changes, not the identity.
+if (( ! RELEASE )) && [[ "${VERSION}" == *-* ]]; then SUFFIX="-${VERSION#*-}"; fi
+APP_NAME="${NAME}${SUFFIX}.app"
 # The icon is rendered into a temporary folder; only the finished apps and zips stay in dist.
 ICON_WORK="$(mktemp -d "${TMPDIR:-/tmp}/mac2mqtt-ha-icon.XXXXXX")"
 ICONSET_DIR="${ICON_WORK}/${NAME}.iconset"
@@ -103,7 +115,9 @@ codesign --force --sign - "${APP_DIR}"
 echo "Done: ${APP_DIR}"
 
 # Datei für das GitHub-Release; die Update-Suche erkennt sie am Namen (MacArchitecture.assetName).
-ditto -c -k --norsrc --keepParent "${APP_DIR}" "./dist/${ASSETS[$ARCH]}"
+if (( RELEASE )); then
+  ditto -c -k --norsrc --keepParent "${APP_DIR}" "./dist/${ASSETS[$ARCH]}"
+fi
 done
 rm -rf "${ICON_WORK}"
 # Left over by older versions of this script.

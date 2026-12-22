@@ -56,7 +56,8 @@ Installed files: `~/Library/Application Support/Mac2MQTT-HA/`, `~/Library/Launch
 ```bash
 swift build
 ./run-tests.sh      # swift test, also with the Command Line Tools only
-./build-app.sh      # both apps: dist/AppleSilicon, dist/Intel and the zips
+./build-app.sh      # both apps in dist/AppleSilicon and dist/Intel, named after VERSION (Mac2MQTT-HA-beta.1.app), no zips
+./build-app.sh --release   # as the GitHub workflow does: Mac2MQTT-HA.app and the zips
 ```
 
 **Careful:** every `mac2mqtt-ha` build you start copies its service into the real installation and restarts it. For end-to-end tests, change `AppIdentity.current` in a copy without `.build`, and check with `strings` that the binaries carry the test name before you start them.
