@@ -4,6 +4,16 @@ Each section becomes the release notes of its version on GitHub. Write for peopl
 
 Headings use the version exactly as in `VERSION`, from v2.2.0 on with a leading `v` (`## v2.2.0-beta.1`). A final release such as v2.2.0 also collects the sections of its betas (v2.2.0-beta.1, v2.2.0-beta.2, ...), so its release notes list everything since the last final release. Its own section only needs what changed after the last beta, and can be left out if nothing did.
 
+## v2.4.0-beta.1
+
+**New**
+- The app and its service are now signed with this project's own certificate. Before it installs an update, the app checks that the download carries this certificate and was not changed afterwards. Otherwise it does not install it and says why.
+
+**Please note**
+- The check works from the update after this one on, because an update always runs with the version already installed.
+- After this update, macOS may ask once more for permissions such as *Camera*, *Accessibility* or *Local network*, because the signature is new. Whether macOS keeps the permissions in later updates is being tested with this beta.
+- The certificate is not from Apple. macOS still warns when you open a downloaded app for the first time, see the README.
+
 ## v2.3.0
 
 **New**

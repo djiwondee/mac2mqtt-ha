@@ -45,7 +45,8 @@ Principles:
 - **Camera:** snapshots are taken in a short-lived second process (`--snapshot`), off by default, the picture is not retained, iPhone (Continuity) cameras are never used. The camera usage description is linked into the service binary (`Package.swift`). The live stream runs in a second helper process (`--stream`, see Open items); the service gets the settings and password to it through a pipe, never as arguments.
 - **Functions not documented by Apple** (decided by the user, 2026-12-22): called "Unsupported features" / "Funktionen ohne Gewähr" in the README and in the app under Security, with the note that using them is at your own risk. Brightness (`DisplayBrightness.swift`, DisplayServices) has a switch, `display.brightness`, off by default. Lock screen (`lock.enabled`) and media (`media.enabled`) are on by default. Every feature listed there needs a switch that really turns it off, including its entities and commands.
 - **Permissions:** the service checks its own macOS permissions without asking and writes them to `permissions.json`; the app shows them under Security.
-- **Updater:** checks the fork's GitHub releases (falls back to the release feed when GitHub's API limit returns 403), picks the ARM or Intel zip, installs after confirmation; the app restarts and updates the service.
+- **Updater:** checks the fork's GitHub releases (falls back to the release feed when GitHub's API limit returns 403), picks the ARM or Intel zip, installs after confirmation and only if the signature check passes (see Signing); the app restarts and updates the service.
+- **Signing** (decided by the user, 2026-12-23): app, service and Now Playing library are signed with the project's own self-signed certificate "Mac2MQTT-HA Code Signing", without trust settings and without an Apple account. The updater accepts only an app with bundle ID and a certificate pinned in `UpdateSignature.swift`, checked right after unpacking, also when the running app is signed ad hoc. The list can hold several fingerprints: to change the certificate, first release a version that lists both and is still signed with the old one. If the key is lost, installed copies cannot update themselves any more.
 - **Blueprints:** only where discovery entities are not enough (`blueprints/script/wake_mac.yaml` for Wake-on-LAN).
 - **Network wake:** optional UDP listener (`wake.enabled`, port 40009) for Macs whose Wi-Fi card ignores a magic packet; Apple silicon on AC keeps Wi-Fi and the service running in sleep. Strict packet check against the reported MAC, local network only, at most one wake per 10 s (not tied to the sleep flag: a DarkWake already counts as awake); wakes with IOPMAssertionDeclareUserActivity. Announced via Bonjour (`_mac2mqtt-wake._udp`) for sleep proxies (untested). Tested by hand on an M-series MacBook. A sleep proxy is not involved for Apple silicon.
 
@@ -57,8 +58,11 @@ Installed files: `~/Library/Application Support/Mac2MQTT-HA/`, `~/Library/Launch
 swift build
 ./run-tests.sh      # swift test, also with the Command Line Tools only
 ./build-app.sh      # both apps in dist/AppleSilicon and dist/Intel, named after VERSION (Mac2MQTT-HA-beta.1.app), no zips
-./build-app.sh --release   # as the GitHub workflow does: Mac2MQTT-HA.app and the zips
+./build-app.sh --release   # as the GitHub workflow does: Mac2MQTT-HA.app and the zips; needs the certificate
+./scripts/verify-signature.sh <app>   # checks an app against the pinned certificate
 ```
+
+`scripts/create-signing-certificate.sh` created the certificate once (2026-12-23) and refuses to replace it. Key, `.p12` backup and certificate are in `~/Library/Application Support/Mac2MQTT-HA-Signing/`, the two passwords in the login keychain under "Mac2MQTT-HA Code Signing". Never print, log or commit them. On a Mac without the certificate, test builds are signed ad hoc. `build-app.sh` gives `codesign` a `HOME` of its own, so the user's keychain search list never changes.
 
 **Careful:** every `mac2mqtt-ha` build you start copies its service into the real installation and restarts it. For end-to-end tests, change `AppIdentity.current` in a copy without `.build`, and check with `strings` that the binaries carry the test name before you start them.
 
@@ -95,7 +99,7 @@ From the version after 2.1 on (decided by the user on 2026-12-22): [Semantic Ver
 
 1. Set the version only in `VERSION`.
 2. Add a section `## <VERSION>` to `CHANGELOG.md`. A final release automatically collects the sections of its betas (`.github/scripts/release-notes.py`).
-3. After the go-ahead, merge into `main` and push. `release-draft-intel.yml` (`macos-15-intel`) and `release-draft-apple-silicon.yml` (`macos-15`) both ask for a runner once the tests have passed (decided by the user, 2026-12-22, because either kind can be scarce); the first one to get it runs the shared `release-draft.yml`, the other ends or is cancelled. It tests, builds both variants and keeps a release draft titled "Mac2MQTT for Home Assistant <VERSION>" up to date (betas as pre-releases, footer from `.github/release-footer.md`).
+3. After the go-ahead, merge into `main` and push. `release-draft-intel.yml` (`macos-15-intel`) and `release-draft-apple-silicon.yml` (`macos-15`) both ask for a runner once the tests have passed (decided by the user, 2026-12-22, because either kind can be scarce); the first one to get it runs the shared `release-draft.yml`, the other ends or is cancelled. It tests, compiles, imports the signing key into a temporary keychain (`.github/scripts/sign-and-package.sh`, secrets `MAC2MQTT_HA_SIGNING_P12` and `MAC2MQTT_HA_SIGNING_P12_PASSWORD` of the environment `release`; the build fails without them), signs and checks both variants and keeps a release draft titled "Mac2MQTT for Home Assistant <VERSION>" up to date (betas as pre-releases, footer from `.github/release-footer.md`).
 4. The user publishes the draft by hand. After that, the workflow leaves the release alone until `VERSION` changes.
 
 ## Open items (as of 2026-12-22)
@@ -106,5 +110,6 @@ From the version after 2.1 on (decided by the user on 2026-12-22): [Semantic Ver
 - **Camera stream** (decided by the user): helper process `mac2mqtt-had --stream` with its own RTSP server (Network.framework, TCP interleaved only, Digest auth, at most 2 clients), H.264 from VideoToolbox, AVFoundation capture only while a client plays, stopped 10 s after the last one. Two steps: `camera.stream.enabled` in the settings and the `camera_stream` switch in HA, which is always off after restart and wake. Separate stream password in the keychain (account `camera-stream`), optional allowed clients, no sound. HA adds the video once by hand through Generic Camera (digest, TCP). Tested live on the Intel iMac and in HA by the user; ARM not measured yet. Ideas for later: RTSPS.
 - **Issue tracker:** enabled on GitHub with issue forms (`.github/ISSUE_TEMPLATE`), area and platform labels, and private vulnerability reporting.
 - **Siri:** postponed.
-- **Apple signing and notarization:** missing; after an update macOS may ask for permissions again (see "Updates" in the README).
+- **v2.4.0-beta.1:** signing and the signature check for updates. To be tested: whether macOS keeps permissions between two versions signed with the certificate (needs a second beta). Do not promise it before. The README still describes the unsigned state.
+- **Apple signing and notarization:** missing; macOS still warns when a downloaded app is opened for the first time.
 - **German code comments:** to be translated to English as code is touched.
