@@ -9,3 +9,7 @@ dist/
 .vscode/
 .swiftpm/
 .DS_Store
+
+# Signing key, never in the repository
+*.p12
+*.keychain-db
