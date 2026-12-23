@@ -67,6 +67,7 @@ swift build
 - **Push only after the user's explicit go-ahead.** Remote `origin` = `djiwondee/mac2mqtt-ha`. **Never push to `upstream` (dr-apple).**
 - Commits use the GitHub noreply address (set as `user.email` in the repository).
 - The release workflow only creates **drafts**; the user publishes releases by hand on GitHub.
+- No draft without passed tests (decided by the user, 2026-12-23): `tests.yml` runs after every push to `main` on Intel and Apple silicon (one platform without a free runner is tolerated, a failed test is not). The two release draft workflows start when it has finished, and `tests-passed.sh` checks the result for the same commit, also for runs started by hand.
 - Add tests (above all for discovery payloads, the command parser and core logic).
 - Release notes (`.github/release-footer.md`) do not mention the original (decided by the user, 2026-12-22); the credit stays in LICENSE and README.
 - Write `CHANGELOG.md` for people who use the app, not for developers; one section `## <VERSION>` per version.

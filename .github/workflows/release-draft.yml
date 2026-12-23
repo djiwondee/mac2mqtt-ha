@@ -1,10 +1,11 @@
-# Builds both apps after every push to main and keeps a release draft for the version in VERSION
+# Builds both apps after every push to main, once the Tests workflow (tests.yml) has passed for the same
+# commit, and keeps a release draft for the version in VERSION
 # up to date: assets, release notes from CHANGELOG.md (for a final release including its betas),
 # and pre-release if the version has a pre-release part (v2.2.0-beta.1; older: 2.1b2). It never publishes. Once the release is published by hand, pushes with the same VERSION
 # leave it alone; the next draft starts when VERSION changes.
 #
 # GitHub cannot pick a platform by free runners. So release-draft-intel.yml and
-# release-draft-apple-silicon.yml both call this workflow on every push, and the one that gets a
+# release-draft-apple-silicon.yml both call this workflow after the tests, and the one that gets a
 # runner first builds both apps and the draft (.github/scripts/claim-build.sh).
 name: Release draft
 
@@ -29,7 +30,22 @@ permissions:
   actions: read   # to see whether the other run has started
 
 jobs:
+  # Also holds for runs started by hand: no draft without passed tests for exactly this commit.
+  tests:
+    runs-on: ubuntu-latest
+    outputs:
+      passed: ${{ steps.check.outputs.passed }}
+    env:
+      GH_TOKEN: ${{ github.token }}
+    steps:
+      - uses: actions/checkout@v7
+      - name: Check that the tests passed for this commit
+        id: check
+        run: .github/scripts/tests-passed.sh >> "$GITHUB_OUTPUT"
+
   draft:
+    needs: tests
+    if: needs.tests.outputs.passed == 'true'
     runs-on: ${{ inputs.runner }}
     outputs:
       won: ${{ steps.claim.outputs.won }}

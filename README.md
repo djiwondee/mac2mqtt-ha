@@ -1,5 +1,11 @@
 # Mac2MQTT for Home Assistant
 
+[![Version](https://img.shields.io/github/v/release/djiwondee/mac2mqtt-ha?label=version)](https://github.com/djiwondee/mac2mqtt-ha/releases/latest)
+[![License](https://img.shields.io/github/license/djiwondee/mac2mqtt-ha)](LICENSE)
+[![Downloads](https://img.shields.io/github/downloads/djiwondee/mac2mqtt-ha/total)](https://github.com/djiwondee/mac2mqtt-ha/releases)
+[![macOS 14+](https://img.shields.io/badge/macOS-14%2B-blue)](#quickstart)
+[![Tests](https://github.com/djiwondee/mac2mqtt-ha/actions/workflows/tests.yml/badge.svg?branch=main)](https://github.com/djiwondee/mac2mqtt-ha/actions/workflows/tests.yml)
+
 A lightweight macOS menu bar app with a background service that connects your Mac to Home Assistant over MQTT. In *Applications* it is called `Mac2MQTT-HA`. The Mac reports its state, and Home Assistant can control volume, display, media playback, notifications and more.
 
 Home Assistant needs nothing but its standard [MQTT integration](https://www.home-assistant.io/integrations/mqtt/). The Mac shows up there by itself as one device with all its entities.
@@ -526,7 +532,7 @@ swift build
 
 The version number is kept only in the file `VERSION`; the build passes it on to the app, the service and Home Assistant.
 
-After every push to `main`, a GitHub Actions workflow tests and builds both apps and keeps a release draft for the version in `VERSION` up to date. Its notes come from the matching section in `CHANGELOG.md`; a final release such as `v2.2.0` also collects the sections of its betas (`v2.2.0-beta.1`, `v2.2.0-beta.2`, ...), so its notes cover everything since the last final release. A version with a pre-release part, such as `v2.2.0-beta.1`, becomes a pre-release. The workflow never publishes: that is done by hand on GitHub, and after that it leaves the release alone until `VERSION` changes.
+After every push to `main`, the GitHub Actions workflow *Tests* runs the tests on Intel and Apple silicon. Only if it passes for that commit, a second workflow builds both apps and keeps a release draft for the version in `VERSION` up to date. The notes come from the matching section in `CHANGELOG.md`; a final release such as `v2.2.0` also collects the sections of its betas (`v2.2.0-beta.1`, `v2.2.0-beta.2`, ...), so its notes cover everything since the last final release. A version with a pre-release part, such as `v2.2.0-beta.1`, becomes a pre-release. The second workflow never publishes: that is done by hand on GitHub, and after that it leaves the release alone until `VERSION` changes.
 
 ### Where things are installed
 

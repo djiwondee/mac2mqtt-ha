@@ -2,7 +2,9 @@
 name: Release draft (Intel)
 
 on:
-  push:
+  workflow_run:   # after the tests, never next to them
+    workflows: [Tests]
+    types: [completed]
     branches: [main]
   workflow_dispatch:
 
@@ -16,6 +18,9 @@ concurrency:
 
 jobs:
   build:
+    if: >-
+      github.event_name == 'workflow_dispatch' ||
+      (github.event.workflow_run.conclusion == 'success' && github.event.workflow_run.event != 'pull_request')
     uses: ./.github/workflows/release-draft.yml
     with:
       runner: macos-15-intel

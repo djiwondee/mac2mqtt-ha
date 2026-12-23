@@ -1,0 +1,74 @@
+# Runs the tests after every push to main and for pull requests. The badge in the README shows the result.
+# The release draft workflows start when this one has finished and build only if it passed for the same
+# commit (release-draft.yml).
+#
+# Tests run on Intel and on Apple silicon. Either kind of runner can be scarce, and GitHub gives up on
+# a job that gets none. So "Result" needs at least one platform that passed and none whose tests failed;
+# a platform without a runner does not count.
+name: Tests
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: tests-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  intel:
+    name: Intel
+    runs-on: macos-15-intel
+    timeout-minutes: 30
+    continue-on-error: true   # no runner: "Result" decides
+    outputs:
+      tests: ${{ steps.test.outcome }}
+    steps:
+      - uses: actions/checkout@v7
+      - name: Test
+        id: test
+        continue-on-error: true   # the job has to end normally to pass the outcome on
+        timeout-minutes: 20   # on the step, so tests that hang count as failed
+        run: ./run-tests.sh
+
+  apple-silicon:
+    name: Apple silicon
+    runs-on: macos-15
+    timeout-minutes: 30
+    continue-on-error: true
+    outputs:
+      tests: ${{ steps.test.outcome }}
+    steps:
+      - uses: actions/checkout@v7
+      - name: Test
+        id: test
+        continue-on-error: true
+        timeout-minutes: 20   # on the step, so tests that hang count as failed
+        run: ./run-tests.sh
+
+  result:
+    name: Result
+    needs: [intel, apple-silicon]
+    if: ${{ !cancelled() }}
+    runs-on: ubuntu-latest
+    permissions: {}
+    steps:
+      - name: At least one platform passed, none failed
+        env:
+          INTEL: ${{ needs.intel.outputs.tests }}
+          APPLE_SILICON: ${{ needs.apple-silicon.outputs.tests }}
+        run: |
+          echo "Intel: ${INTEL:-did not run}, Apple silicon: ${APPLE_SILICON:-did not run}"
+          if [[ "$INTEL" == failure || "$APPLE_SILICON" == failure ]]; then
+            echo "::error::Tests failed."
+            exit 1
+          fi
+          if [[ "$INTEL" != success && "$APPLE_SILICON" != success ]]; then
+            echo "::error::The tests finished on neither platform, probably because no Mac runner was free. Run this workflow again."
+            exit 1
+          fi
