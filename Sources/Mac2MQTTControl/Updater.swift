@@ -21,9 +21,9 @@ enum UpdateError: LocalizedError {
     }
 }
 
-/// Sucht auf GitHub nach neuen Versionen und tauscht die App aus.
-/// Ablauf: Release-Zip laden -> entpacken -> Bundle prüfen -> kleines Skript wartet, bis diese App
-/// beendet ist, ersetzt das Bundle und startet es neu. Die neue App bringt beim Start den Dienst
+/// Looks for new versions on GitHub and replaces the app.
+/// Steps: download the release zip -> unpack -> check signature and bundle -> a small script waits until
+/// this app has quit, replaces the bundle and starts it again. The new app then brings the runtime
 /// (service and Now Playing helper) up to date itself (see syncRuntimeIfBundleChanged).
 enum Updater {
     static let repo = "djiwondee/mac2mqtt-ha"
@@ -124,6 +124,16 @@ enum Updater {
         let (code, out) = await Task.detached { run("/usr/bin/ditto", ["-x", "-k", zip.path, unpacked.path]) }.value
         guard code == 0 else { throw UpdateError.installFailed(String(localized: "Unpacking: \(out)")) }
         let newApp = unpacked.appendingPathComponent("\(AppIdentity.current.name).app")
+
+        // First the signature, before anything else reads the download or the quarantine is removed.
+        // It is required even if this app is a local build without a certificate.
+        do {
+            try await Task.detached { try UpdateSignature.check(app: newApp) }.value
+        } catch UpdateSignature.Failure.notFromThisProject {
+            throw UpdateError.invalidBundle(String(localized: "it is not signed with the certificate of this project"))
+        } catch UpdateSignature.Failure.damaged(let status) {
+            throw UpdateError.invalidBundle(String(localized: "its signature is damaged or it was changed after signing (code \(Int(status)))"))
+        }
 
         // Check: same app, newer version, service included, matching processor
         guard let info = NSDictionary(contentsOf: newApp.appendingPathComponent("Contents/Info.plist")) else {

@@ -72,6 +72,8 @@
 "%@ is missing" = "%@ fehlt";
 "different bundle ID" = "andere Bundle-ID";
 "built for a different processor" = "für einen anderen Prozessor gebaut";
+"it is not signed with the certificate of this project" = "sie ist nicht mit dem Zertifikat dieses Projekts signiert";
+"its signature is damaged or it was changed after signing (code %lld)" = "ihre Signatur ist beschädigt oder sie wurde nach dem Signieren verändert (Code %lld)";
 "version %@ is not newer than %@" = "Version %@ ist nicht neuer als %@";
 "No write permission for %@" = "Keine Schreibrechte für %@";
 
