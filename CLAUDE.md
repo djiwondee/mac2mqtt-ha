@@ -62,7 +62,7 @@ swift build
 ./scripts/verify-signature.sh <app>   # checks an app against the pinned certificate
 ```
 
-`scripts/create-signing-certificate.sh` created the certificate once (2026-12-23) and refuses to replace it. Key, `.p12` backup and certificate are in `~/Library/Application Support/Mac2MQTT-HA-Signing/`, the two passwords in the login keychain under "Mac2MQTT-HA Code Signing". Never print, log or commit them. On a Mac without the certificate, test builds are signed ad hoc. `build-app.sh` gives `codesign` a `HOME` of its own, so the user's keychain search list never changes.
+`scripts/create-signing-certificate.sh` created the certificate once (2026-12-23) and refuses to replace it. Key, `.p12` backup and certificate are in `~/Library/Application Support/Mac2MQTT-HA-Signing/`, the two passwords in the login keychain under "Mac2MQTT-HA Code Signing". Never print, log or commit them. `scripts/import-signing-certificate.sh <signing.p12>` sets all of this up again from the `.p12` (the user keeps it with its password in 1Password), on a new Mac or after the folder was lost; both scripts share `signing-setup.sh`. Test changes to them only in a copy with another `NAME` and `FOLDER`. On a Mac without the certificate, test builds are signed ad hoc. `build-app.sh` gives `codesign` a `HOME` of its own, so the user's keychain search list never changes.
 
 **Careful:** every `mac2mqtt-ha` build you start copies its service into the real installation and restarts it. For end-to-end tests, change `AppIdentity.current` in a copy without `.build`, and check with `strings` that the binaries carry the test name before you start them.
 
