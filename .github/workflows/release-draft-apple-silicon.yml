@@ -12,15 +12,25 @@ permissions:
   contents: write
   actions: read
 
+# A run that does not build (same condition as below) gets a group of its own, or it would cancel a build.
 concurrency:
-  group: release-draft-apple-silicon
+  group: >-
+    ${{ (github.event_name == 'workflow_dispatch' ||
+    (github.event.workflow_run.conclusion == 'success' &&
+    contains(fromJSON('["push", "workflow_dispatch"]'), github.event.workflow_run.event) &&
+    github.event.workflow_run.head_branch == 'main' &&
+    github.event.workflow_run.head_repository.full_name == github.repository))
+    && 'release-draft-apple-silicon' || format('release-draft-skipped-{0}', github.run_id) }}
   cancel-in-progress: true
 
 jobs:
   build:
     if: >-
       github.event_name == 'workflow_dispatch' ||
-      (github.event.workflow_run.conclusion == 'success' && github.event.workflow_run.event != 'pull_request')
+      (github.event.workflow_run.conclusion == 'success' &&
+      contains(fromJSON('["push", "workflow_dispatch"]'), github.event.workflow_run.event) &&
+      github.event.workflow_run.head_branch == 'main' &&
+      github.event.workflow_run.head_repository.full_name == github.repository)
     uses: ./.github/workflows/release-draft.yml
     with:
       runner: macos-15
