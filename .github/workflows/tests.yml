@@ -1,4 +1,4 @@
-# Runs the tests after every push to main and for pull requests. The badge in the README shows the result.
+# Runs the tests after every push to main and for pull requests.
 # The release draft workflows start when this one has finished and build only if "Result" passed for the
 # same commit (tests-passed.sh).
 #

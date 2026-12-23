@@ -4,7 +4,6 @@
 [![License](https://img.shields.io/github/license/djiwondee/mac2mqtt-ha)](LICENSE)
 [![Downloads](https://img.shields.io/github/downloads/djiwondee/mac2mqtt-ha/total)](https://github.com/djiwondee/mac2mqtt-ha/releases)
 [![macOS 14+](https://img.shields.io/badge/macOS-14%2B-blue)](#quickstart)
-[![Tests](https://github.com/djiwondee/mac2mqtt-ha/actions/workflows/tests.yml/badge.svg?branch=main)](https://github.com/djiwondee/mac2mqtt-ha/actions/workflows/tests.yml)
 
 A lightweight macOS menu bar app with a background service that connects your Mac to Home Assistant over MQTT. In *Applications* it is called `Mac2MQTT-HA`. The Mac reports its state, and Home Assistant can control volume, display, media playback, notifications and more.
 
