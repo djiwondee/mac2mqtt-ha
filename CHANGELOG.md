@@ -12,7 +12,7 @@ Headings use the version exactly as in `VERSION`, from v2.2.0 on with a leading 
 **Please note**
 - The check works from the update after this one on, because an update always runs with the version already installed.
 - After this update, macOS may ask once more for permissions such as *Camera*, *Accessibility* or *Local network*, because the signature is new. Whether macOS keeps the permissions in later updates is being tested with this beta.
-- The certificate is not from Apple. macOS still warns when you open a downloaded app for the first time, see the README.
+- The certificate is the project's own, not one from Apple. macOS still warns when you open a downloaded app for the first time, and tools such as Little Snitch may report a formally invalid code signature. Both are expected. *Opening the app the first time* in the README shows how to check that your copy is genuine.
 
 ## v2.3.0
 

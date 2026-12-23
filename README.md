@@ -88,7 +88,7 @@ The menu now shows *connected to …*, and the Mac appears in Home Assistant und
 
 ### Opening the app the first time
 
-The app is not signed with an Apple developer certificate and not notarized by Apple. macOS therefore blocks a copy downloaded from *Releases* the first time you open it, with a message that it cannot check the app for malicious software. Download it only from this repository's [Releases](https://github.com/djiwondee/mac2mqtt-ha/releases) page. To open it:
+The app is signed with this project's own certificate, not with one from Apple, and it is not notarized by Apple. macOS therefore blocks a copy downloaded from *Releases* the first time you open it, with a message that it cannot check the app for malicious software. Download it only from this repository's [Releases](https://github.com/djiwondee/mac2mqtt-ha/releases) page. To open it:
 
 1. Open `Mac2MQTT-HA.app` in *Applications* once and close the message with **Done**.
 2. Open *System Settings → Privacy & Security* and scroll down to *Security*. There is a line saying that Mac2MQTT-HA was blocked. Click **Open Anyway** and confirm with your password.
@@ -103,6 +103,14 @@ xattr -dr com.apple.quarantine /Applications/Mac2MQTT-HA.app
 ```
 
 This is only needed once. Updates that the app installs itself and an app you built yourself are not blocked.
+
+**Little Snitch and similar tools** may warn about a suspicious process or a formally invalid code signature. That is expected, because the certificate is self-signed. To check that your copy comes from this project and was not changed, compare it with the project's certificate:
+
+```bash
+codesign --verify --strict -R='identifier "io.github.djiwondee.mac2mqtt-ha" and certificate leaf = H"3E0AA45EFCD7F11F30D228823B26DFD27881CEF5"' /Applications/Mac2MQTT-HA.app && echo "Signature OK"
+```
+
+If it does not print `Signature OK`, download the app again from *Releases*. Versions before v2.4.0-beta.1 and apps you built yourself do not carry this certificate. Its SHA-1 fingerprint is `3E0AA45EFCD7F11F30D228823B26DFD27881CEF5`.
 
 ### Permissions
 
@@ -158,7 +166,9 @@ The app looks for a new release once a day and tells you with a notification. Cl
 
 Betas are offered only if **Include beta versions** under *About* is on. Betas bring new features earlier and may still have bugs. Until you change the switch, it is on while a beta is installed and off for a final release. Turning it off does not go back to an older version: a beta stays installed until the next final release.
 
-After an update, macOS may ask again for some permissions, mostly *Local network*, *Camera* and *Accessibility*. The app is not signed with an Apple developer certificate, so macOS sees each new version as a new program. Allow it again, or turn the entry off and on in *System Settings → Privacy & Security* if the service still has no access. Notifications are kept.
+Before it installs an update, the app checks that the download is signed with this project's certificate and was not changed. Otherwise it does not install it.
+
+After an update, macOS may ask again for some permissions, mostly *Local network*, *Camera* and *Accessibility*. Up to v2.3.0 macOS saw each version as a new program. From v2.4.0-beta.1 on all versions are signed with the same certificate; whether macOS then keeps the permissions is still being tested. If it asks, allow it again, or turn the entry off and on in *System Settings → Privacy & Security* if the service still has no access. Notifications are kept.
 
 ## Configuration
 
@@ -555,7 +565,7 @@ The app is not notarized by Apple, so macOS blocks a downloaded copy the first t
 
 ### "No connection", although the broker is running
 
-On macOS 15 and later the service needs permission for the local network. Without it, the log shows `No route to host` even though other programs reach the broker. Check *System Settings → Privacy & Security → Local Network*. macOS can ask again after an update, because the app is not signed with a developer certificate.
+On macOS 15 and later the service needs permission for the local network. Without it, the log shows `No route to host` even though other programs reach the broker. Check *System Settings → Privacy & Security → Local Network*. macOS can ask again after an update, see [Updates](#updates).
 
 With TLS, the usual cause is the certificate: entering the broker's IP address fails if the certificate is issued for its host name.
 
@@ -599,7 +609,7 @@ Home Assistant forms entity IDs once, when it first sees an entity, and keeps th
 
 ### Camera snapshots do not arrive
 
-The log names the reason, for example missing permission or no camera. Check *System Settings → Privacy & Security → Camera*. The camera of a closed MacBook cannot take pictures. After an update macOS may ask for the permission again, because the app is not signed with a developer certificate.
+The log names the reason, for example missing permission or no camera. Check *System Settings → Privacy & Security → Camera*. The camera of a closed MacBook cannot take pictures. After an update macOS may ask for the permission again, see [Updates](#updates).
 
 ### The camera stream shows no picture
 
