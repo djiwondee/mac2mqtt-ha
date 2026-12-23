@@ -7,6 +7,10 @@
 # GitHub cannot pick a platform by free runners. So release-draft-intel.yml and
 # release-draft-apple-silicon.yml both call this workflow after the tests, and the one that gets a
 # runner first builds both apps and the draft (.github/scripts/claim-build.sh).
+#
+# The apps are signed with the project's own certificate. Its .p12 (base64) and password are the secrets
+# MAC2MQTT_HA_SIGNING_P12 and MAC2MQTT_HA_SIGNING_P12_PASSWORD of the environment "release". The key is
+# imported only after the tests and compiling, into a temporary keychain.
 name: Release draft
 
 on:
@@ -47,6 +51,7 @@ jobs:
     needs: tests
     if: needs.tests.outputs.passed == 'true'
     runs-on: ${{ inputs.runner }}
+    environment: release
     outputs:
       won: ${{ steps.claim.outputs.won }}
     env:
@@ -73,6 +78,16 @@ jobs:
           WINS_TIES: ${{ inputs.wins-ties }}
         run: .github/scripts/claim-build.sh >> "$GITHUB_OUTPUT"
 
+      - name: Check that the signing secrets are there
+        if: steps.claim.outputs.won == 'true'
+        env:
+          COMPLETE: ${{ secrets.MAC2MQTT_HA_SIGNING_P12 != '' && secrets.MAC2MQTT_HA_SIGNING_P12_PASSWORD != '' }}
+        run: |
+          if [[ "$COMPLETE" != true ]]; then
+            echo "::error::MAC2MQTT_HA_SIGNING_P12 or MAC2MQTT_HA_SIGNING_P12_PASSWORD is missing in the environment 'release'."
+            exit 1
+          fi
+
       - name: Release notes from CHANGELOG.md
         if: steps.claim.outputs.won == 'true'
         env:
@@ -89,9 +104,29 @@ jobs:
         if: steps.claim.outputs.won == 'true'
         run: ./run-tests.sh
 
-      - name: Build
+      - name: Compile
         if: steps.claim.outputs.won == 'true'
-        run: ./build-app.sh --release
+        run: ./build-app.sh --release --compile
+
+      - name: Sign and package
+        if: steps.claim.outputs.won == 'true'
+        env:
+          P12: ${{ secrets.MAC2MQTT_HA_SIGNING_P12 }}
+          P12_PASSWORD: ${{ secrets.MAC2MQTT_HA_SIGNING_P12_PASSWORD }}
+        run: .github/scripts/sign-and-package.sh
+
+      - name: Delete the signing keychain
+        if: always()
+        run: rm -rf "$RUNNER_TEMP/signing"
+
+      - name: Verify the signatures in both zips
+        if: steps.claim.outputs.won == 'true'
+        run: |
+          for zip in dist/Mac2MQTT-HA-ARM.zip dist/Mac2MQTT-HA-Intel_x64.zip; do
+            folder="$(mktemp -d)"
+            ditto -x -k "$zip" "$folder"
+            ./scripts/verify-signature.sh "$folder/Mac2MQTT-HA.app"
+          done
 
       - name: Create or update the draft
         if: steps.claim.outputs.won == 'true'

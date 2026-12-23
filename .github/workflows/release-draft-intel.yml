@@ -32,6 +32,7 @@ jobs:
       github.event.workflow_run.head_branch == 'main' &&
       github.event.workflow_run.head_repository.full_name == github.repository)
     uses: ./.github/workflows/release-draft.yml
+    secrets: inherit   # needed for the secrets of the environment "release"
     with:
       runner: macos-15-intel
       other-workflow: release-draft-apple-silicon.yml
