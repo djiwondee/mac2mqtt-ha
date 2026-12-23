@@ -19,6 +19,9 @@ on:
       runner:
         type: string
         required: true
+      group:   # concurrency group of the draft job, one per calling workflow
+        type: string
+        required: true
       other-workflow:   # file name of the workflow this one races against
         type: string
         required: true
@@ -52,6 +55,11 @@ jobs:
     if: needs.tests.outputs.passed == 'true'
     runs-on: ${{ inputs.runner }}
     environment: release
+    # On this job, not on the workflow: only a run that really builds may cancel an older build. A refused
+    # one gets a group of its own.
+    concurrency:
+      group: ${{ needs.tests.outputs.passed == 'true' && inputs.group || format('release-draft-refused-{0}-{1}', inputs.group, github.run_id) }}
+      cancel-in-progress: true
     outputs:
       won: ${{ steps.claim.outputs.won }}
     env:

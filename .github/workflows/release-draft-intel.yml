@@ -12,33 +12,24 @@ permissions:
   contents: write
   actions: read
 
-# A run that does not build (same condition as below) gets a group of its own, or it would cancel a build.
-concurrency:
-  group: >-
-    ${{ (github.event_name == 'workflow_dispatch' ||
-    (github.event.workflow_run.conclusion == 'success' &&
-    contains(fromJSON('["push", "workflow_dispatch"]'), github.event.workflow_run.event) &&
-    github.event.workflow_run.head_branch == 'main' &&
-    github.event.workflow_run.head_repository.full_name == github.repository))
-    && 'release-draft-intel' || format('release-draft-skipped-{0}', github.run_id) }}
-  cancel-in-progress: true
-
 jobs:
+  # "failure" can mean that only one platform got a runner: tests-passed.sh looks closer.
   build:
     if: >-
       github.event_name == 'workflow_dispatch' ||
-      (github.event.workflow_run.conclusion == 'success' &&
+      (contains(fromJSON('["success", "failure"]'), github.event.workflow_run.conclusion) &&
       contains(fromJSON('["push", "workflow_dispatch"]'), github.event.workflow_run.event) &&
       github.event.workflow_run.head_branch == 'main' &&
       github.event.workflow_run.head_repository.full_name == github.repository)
     uses: ./.github/workflows/release-draft.yml
     secrets: inherit   # needed for the secrets of the environment "release"
     with:
+      group: release-draft-intel
       runner: macos-15-intel
       other-workflow: release-draft-apple-silicon.yml
       wins-ties: true
 
-  # Joining the other workflow's concurrency group cancels its run if it still waits for a runner.
+  # Joining the concurrency group of the other workflow's draft job cancels it if it still waits for a runner.
   stop-other:
     needs: build
     if: needs.build.outputs.won == 'true'

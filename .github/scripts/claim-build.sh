@@ -19,11 +19,14 @@ started() {
 }
 
 sleep "${SETTLE_SECONDS:-10}"   # two runners assigned at the same moment have to see each other
-# Only runs in progress: a skipped newer run must not hide the one that builds.
-other_run="$(gh api "repos/$GITHUB_REPOSITORY/actions/workflows/$OTHER_WORKFLOW/runs?head_sha=$GITHUB_SHA&status=in_progress&per_page=1" \
-  --jq '.workflow_runs[0].id // ""')"
+# All runs in progress: a newer one that only checks the tests must not hide the one that builds.
+other_runs="$(gh api "repos/$GITHUB_REPOSITORY/actions/workflows/$OTHER_WORKFLOW/runs?head_sha=$GITHUB_SHA&status=in_progress&per_page=50" \
+  --jq '.workflow_runs[].id')"
 other=""
-if [[ -n "$other_run" ]]; then other="$(started "$other_run")"; fi
+for run in $other_runs; do
+  other="$(started "$run")"
+  if [[ -n "$other" ]]; then break; fi
+done
 mine="$(started "$GITHUB_RUN_ID")"
 
 if [[ -n "$other" ]]; then

@@ -1,10 +1,10 @@
 # Runs the tests after every push to main and for pull requests. The badge in the README shows the result.
-# The release draft workflows start when this one has finished and build only if it passed for the same
-# commit (release-draft.yml).
+# The release draft workflows start when this one has finished and build only if "Result" passed for the
+# same commit (tests-passed.sh).
 #
 # Tests run on Intel and on Apple silicon. Either kind of runner can be scarce, and GitHub gives up on
 # a job that gets none. So "Result" needs at least one platform that passed and none whose tests failed;
-# a platform without a runner does not count.
+# a platform without a runner does not count. GitHub still shows the whole run as failed then.
 name: Tests
 
 on:
