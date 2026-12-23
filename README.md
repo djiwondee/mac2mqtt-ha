@@ -100,7 +100,7 @@ This is only needed once. Updates that the app installs itself and an app you bu
 
 ### Permissions
 
-<img width="932" height="1090" alt="Screenshot 2026-12-22 at 08 20 30" src="https://github.com/user-attachments/assets/d4f8c589-1184-4b6f-a95a-49b8383f65d4" />
+<img width="932" height="1130" alt="Screenshot 2026-12-23 at 14 20 14" src="https://github.com/user-attachments/assets/a7574bc9-406c-403f-9f58-d7a2066d14dc" />
 
 | Permission | Needed for |
 |---|---|
@@ -146,7 +146,7 @@ With *Display brightness* turned on, the service remembers the brightness before
 
 ### Updates
 
-<img width="932" height="704" alt="Screenshot 2026-12-22 at 08 20 58" src="https://github.com/user-attachments/assets/239297cb-cd87-4902-8d8d-74d225b31cad" />
+<img width="932" height="712" alt="Screenshot 2026-12-23 at 14 19 17" src="https://github.com/user-attachments/assets/9652cafd-a256-4f7d-b45a-e15f0bee2483" />
 
 The app looks for a new release once a day and tells you with a notification. Click it, or choose **Check for Updates…** in the menu or under *About*, to see what is new and install it. A small window shows the download and the install, and you can cancel the download there. The app then replaces itself, restarts and updates the service. If something goes wrong, the window says why and can try again.
 
