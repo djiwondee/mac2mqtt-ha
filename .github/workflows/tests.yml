@@ -3,7 +3,7 @@
 # commit (release-draft.yml).
 #
 # Intel only: GitHub hardly ever has a free Apple silicon runner for this repository. If no Intel runner
-# is free either, GitHub gives up after 15 minutes and the run fails without a test having run: re-run it.
+# is free either, GitHub gives up after 15 minutes and the run fails without a test having run; tests-retry.yml starts it again.
 name: Tests
 
 on:
