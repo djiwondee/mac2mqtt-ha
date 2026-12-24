@@ -110,7 +110,7 @@ This is only needed once. Updates that the app installs itself and an app you bu
 codesign --verify --strict -R='identifier "io.github.djiwondee.mac2mqtt-ha" and certificate leaf = H"3E0AA45EFCD7F11F30D228823B26DFD27881CEF5"' /Applications/Mac2MQTT-HA.app && echo "Signature OK"
 ```
 
-If it does not print `Signature OK`, download the app again from *Releases*. Versions before v2.4.0-beta.1 and apps you built yourself do not carry this certificate. Its SHA-1 fingerprint is `3E0AA45EFCD7F11F30D228823B26DFD27881CEF5`.
+If it does not print `Signature OK`, download the app again from *Releases*. Versions up to v2.3.0 and apps you built yourself do not carry this certificate. Its SHA-1 fingerprint is `3E0AA45EFCD7F11F30D228823B26DFD27881CEF5`.
 
 ### Permissions
 
@@ -168,7 +168,7 @@ Betas are offered only if **Include beta versions** under *About* is on. Betas b
 
 Before it installs an update, the app checks that the download is signed with this project's certificate and was not changed. Otherwise it does not install it.
 
-After an update, macOS may ask again for some permissions, mostly *Local network*, *Camera* and *Accessibility*. Up to v2.3.0 macOS saw each version as a new program. From v2.4.0-beta.1 on all versions are signed with the same certificate; whether macOS then keeps the permissions is still being tested. If it asks, allow it again, or turn the entry off and on in *System Settings → Privacy & Security* if the service still has no access. Notifications are kept.
+The first update from v2.3.0 or earlier makes macOS ask once more for some permissions, mostly *Local network*, *Camera* and *Accessibility*, because it saw each of those versions as a new program. From v2.4.0 on all versions are signed with the same certificate. In our tests on an Intel and an Apple silicon Mac, macOS then kept the *Camera* permission and did not ask again. It may still ask in some cases, for example for the local network. If it asks, allow it again, or turn the entry off and on in *System Settings → Privacy & Security* if the service still has no access. Notifications are kept.
 
 ## Configuration
 

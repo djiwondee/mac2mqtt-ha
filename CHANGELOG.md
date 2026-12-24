@@ -4,6 +4,11 @@ Each section becomes the release notes of its version on GitHub. Write for peopl
 
 Headings use the version exactly as in `VERSION`, from v2.2.0 on with a leading `v` (`## v2.2.0-beta.1`). A final release such as v2.2.0 also collects the sections of its betas (v2.2.0-beta.1, v2.2.0-beta.2, ...), so its release notes list everything since the last final release. Its own section only needs what changed after the last beta, and can be left out if nothing did.
 
+## v2.4.0
+
+**Please note**
+- Later updates carry the same signature. In our tests with the betas, macOS then kept the permissions and did not ask again. It may still ask in some cases, for example after a macOS update.
+
 ## v2.4.0-beta.2
 
 **Fixed**
@@ -17,7 +22,7 @@ Headings use the version exactly as in `VERSION`, from v2.2.0 on with a leading 
 
 **Please note**
 - The check works from the update after this one on, because an update always runs with the version already installed.
-- After this update, macOS may ask once more for permissions such as *Camera*, *Accessibility* or *Local network*, because the signature is new. Whether macOS keeps the permissions in later updates is being tested with this beta.
+- After this update, macOS may ask once more for permissions such as *Camera*, *Accessibility* or *Local network*, because the signature is new.
 - The certificate is the project's own, not one from Apple. macOS still warns when you open a downloaded app for the first time, and tools such as Little Snitch may report a formally invalid code signature. Both are expected. *Opening the app the first time* in the README shows how to check that your copy is genuine.
 
 ## v2.3.0
