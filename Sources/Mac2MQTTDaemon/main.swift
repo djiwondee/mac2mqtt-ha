@@ -775,6 +775,8 @@ final class Daemon: NSObject, CocoaMQTTDelegate, @unchecked Sendable {
     private var lastStatus: ConnectionStatus?
     private var loginRejected = false
     private var localNetworkHintLogged = false
+    /// Only on the main queue, like the MQTT callbacks.
+    private var localNetworkCheck = LocalNetworkCheck()
 
     // Verbindungsüberwachung. Alles hier läuft auf der Main-Queue, wie auch die MQTT-Rückrufe.
     private static let connectTimeout: TimeInterval = 15
@@ -1369,12 +1371,11 @@ final class Daemon: NSObject, CocoaMQTTDelegate, @unchecked Sendable {
     }
 
     /// Only on the workQueue. Writes the file only when something changed.
-    private func checkPermissions(localNetwork: PermissionStatus.State? = nil, camera: PermissionStatus.State? = nil) {
+    private func checkPermissions(_ change: (inout PermissionStatus) -> Void = { _ in }) {
         var new = permissions
-        if let camera { new.camera = camera }
+        change(&new)
         new.accessibility = Permissions.accessibility()
         if let automation = Permissions.automation() { new.automation = automation }
-        if let localNetwork { new.localNetwork = localNetwork }
         guard new != permissions else { return }
         permissions = new
         do { try new.write(toDirectory: supportDir) } catch {
@@ -1394,7 +1395,20 @@ final class Daemon: NSObject, CocoaMQTTDelegate, @unchecked Sendable {
                 state = CameraSnapshot.permissionState()
             }
             guard let self, let state else { return }
-            self.workQueue.async { self.checkPermissions(camera: state) }
+            self.workQueue.async { self.checkPermissions { $0.camera = state } }
+        }
+    }
+
+    /// Only on the main queue. Finds the state in the background, because it can wait for a name or the network,
+    /// and drops it if the service has connected in the meantime.
+    private func updateLocalNetworkPermission(_ find: @escaping @Sendable (String, UInt16) -> PermissionStatus.State?) {
+        let host = config.mqtt.host, port = UInt16(config.mqtt.port), connections = localNetworkCheck.connections
+        DispatchQueue.global(qos: .utility).async { [weak self] in
+            let state = find(host, port)
+            DispatchQueue.main.async {
+                guard let self, self.localNetworkCheck.connections == connections else { return }
+                self.workQueue.async { self.checkPermissions { $0.localNetwork = state } }
+            }
         }
     }
 
@@ -1560,11 +1574,8 @@ final class Daemon: NSObject, CocoaMQTTDelegate, @unchecked Sendable {
         logMessage("Connected to MQTT")
         reportConnection(.connected)
         // A broker in the local network can only be reached with that permission.
-        let host = config.mqtt.host
-        DispatchQueue.global(qos: .utility).async { [weak self] in
-            guard let self, Permissions.isLocalNetwork(host: host) else { return }
-            self.workQueue.async { self.checkPermissions(localNetwork: .allowed) }
-        }
+        localNetworkCheck.connected()
+        updateLocalNetworkPermission { host, _ in Permissions.isLocalNetwork(host: host) ? .allowed : nil }
         stopResponseTimer()
         reconnectDelay = 1
         // Beim Beenden oder Einschlafen nichts Neues mehr anstoßen.
@@ -1596,6 +1607,15 @@ final class Daemon: NSObject, CocoaMQTTDelegate, @unchecked Sendable {
         if !localNetworkHintLogged, reason.localizedCaseInsensitiveContains("no route to host") {
             localNetworkHintLogged = true
             logMessage("If other programs reach the broker, allow \(AppIdentity.current.name) in System Settings > Privacy & Security > Local Network", .warning)
+        }
+        switch localNetworkCheck.lost(intended: asleep || offlineCompletion != nil,
+                                      networkAvailable: pathMonitor.currentPath.status == .satisfied) {
+        case .keep: break
+        case .forget: updateLocalNetworkPermission { _, _ in nil }
+        case .probe:
+            updateLocalNetworkPermission { host, port in
+                LocalNetworkCheck.state(denied: LocalNetworkProbe.isDenied(host: host, port: port))
+            }
         }
         connectionActive = false
         reportConnection(loginRejected ? .rejected : .disconnected)

@@ -81,6 +81,42 @@ public enum CameraPermissionCheck: Equatable, Sendable {
     }
 }
 
+/// Decides when the service checks whether macOS still lets it into the local network. A connection to a local
+/// broker proves the permission. When it is lost, one check looks for the reason; it is not repeated with every
+/// attempt to reconnect.
+public struct LocalNetworkCheck: Equatable, Sendable {
+    public enum Action: Equatable, Sendable {
+        /// Leave the last known state as it is.
+        case keep
+        /// Nothing can be said, for example without a network.
+        case forget
+        case probe
+    }
+
+    private var checked = false
+    /// Counts connections, so that an answer from before the latest one is not used.
+    public private(set) var connections = 0
+
+    public init() {}
+
+    public mutating func connected() {
+        checked = false
+        connections += 1
+    }
+
+    /// - Parameter intended: the service disconnected on purpose, to sleep or to quit.
+    public mutating func lost(intended: Bool, networkAvailable: Bool) -> Action {
+        guard !intended, !checked else { return .keep }
+        // Without a network the check would say nothing. It stays due for when the network is back.
+        guard networkAvailable else { return .forget }
+        checked = true
+        return .probe
+    }
+
+    /// A broker that does not answer looks the same whether it is off or gone, so only macOS's own "no" counts.
+    public static func state(denied: Bool) -> PermissionStatus.State? { denied ? .denied : nil }
+}
+
 extension IPAddress {
     /// True for addresses that macOS counts as the local network: private IPv4 ranges, link-local and
     /// unique-local IPv6. Loopback is not included; it needs no permission.

@@ -37,22 +37,27 @@ enum Permissions {
 
     /// True if one of the broker's addresses is in the local network. Resolves the name, so not on a busy queue.
     static func isLocalNetwork(host: String) -> Bool {
-        if IPAddress.normalized(host) != nil { return IPAddress.isLocalNetwork(host) }
+        addresses(of: host).contains(where: IPAddress.isLocalNetwork)
+    }
+
+    /// The numeric addresses of a host, in the order macOS prefers. Resolves names, so not on a busy queue.
+    static func addresses(of host: String) -> [String] {
+        if IPAddress.normalized(host) != nil { return [host] }
         var hints = addrinfo(ai_flags: 0, ai_family: AF_UNSPEC, ai_socktype: SOCK_STREAM, ai_protocol: 0, ai_addrlen: 0,
                              ai_canonname: nil, ai_addr: nil, ai_next: nil)
         var result: UnsafeMutablePointer<addrinfo>?
-        guard getaddrinfo(host, nil, &hints, &result) == 0 else { return false }
+        guard getaddrinfo(host, nil, &hints, &result) == 0 else { return [] }
         defer { freeaddrinfo(result) }
+        var found: [String] = []
         var entry = result
         while let current = entry {
             var buffer = [CChar](repeating: 0, count: Int(NI_MAXHOST))
             if let address = current.pointee.ai_addr,
-               getnameinfo(address, current.pointee.ai_addrlen, &buffer, socklen_t(buffer.count), nil, 0, NI_NUMERICHOST) == 0,
-               IPAddress.isLocalNetwork(String(decoding: buffer.prefix { $0 != 0 }.map(UInt8.init(bitPattern:)), as: UTF8.self)) {
-                return true
+               getnameinfo(address, current.pointee.ai_addrlen, &buffer, socklen_t(buffer.count), nil, 0, NI_NUMERICHOST) == 0 {
+                found.append(String(decoding: buffer.prefix { $0 != 0 }.map(UInt8.init(bitPattern:)), as: UTF8.self))
             }
             entry = current.pointee.ai_next
         }
-        return false
+        return found
     }
 }

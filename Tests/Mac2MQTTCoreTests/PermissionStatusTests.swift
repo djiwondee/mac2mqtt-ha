@@ -44,6 +44,46 @@ import Testing
         }
     }
 
+    @Test func localNetworkIsCheckedOncePerLoss() {
+        var check = LocalNetworkCheck()
+        check.connected()
+        #expect(check.lost(intended: false, networkAvailable: true) == .probe)
+        for _ in 1...3 { #expect(check.lost(intended: false, networkAvailable: true) == .keep) }
+        check.connected()
+        #expect(check.lost(intended: false, networkAvailable: true) == .probe)
+    }
+
+    @Test func localNetworkIsCheckedWhenTheFirstConnectionFails() {
+        var check = LocalNetworkCheck()
+        #expect(check.lost(intended: false, networkAvailable: true) == .probe)
+    }
+
+    @Test func localNetworkCheckWaitsForTheNetwork() {
+        var check = LocalNetworkCheck()
+        check.connected()
+        #expect(check.lost(intended: false, networkAvailable: false) == .forget)
+        #expect(check.lost(intended: false, networkAvailable: true) == .probe)
+    }
+
+    @Test func noLocalNetworkCheckForSleepOrQuit() {
+        var check = LocalNetworkCheck()
+        check.connected()
+        #expect(check.lost(intended: true, networkAvailable: true) == .keep)
+        #expect(check.lost(intended: false, networkAvailable: true) == .probe)
+    }
+
+    @Test func onlyMacOSDecidesThatTheLocalNetworkIsDenied() {
+        #expect(LocalNetworkCheck.state(denied: true) == .denied)
+        #expect(LocalNetworkCheck.state(denied: false) == nil)
+    }
+
+    @Test func eachConnectionOutdatesEarlierAnswers() {
+        var check = LocalNetworkCheck()
+        let before = check.connections
+        check.connected()
+        #expect(check.connections != before)
+    }
+
     @Test func localNetworkAddresses() {
         for local in ["192.168.1.20", "10.0.0.5", "172.16.0.1", "172.31.255.1", "169.254.3.4", "fe80::1%en0", "fd12::4", "::ffff:192.168.0.2"] {
             #expect(IPAddress.isLocalNetwork(local), "\(local)")
