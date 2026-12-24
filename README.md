@@ -124,7 +124,7 @@ If it does not print `Signature OK`, download the app again from *Releases*. Ver
 | Automation | shutting down, and resuming playback in some players after *Say* |
 | Accessibility | only if *Lock screen* has to fall back to the keyboard shortcut, see below |
 
-You can change them later under *System Settings → Notifications* and *System Settings → Privacy & Security*. *Security* in the settings shows which of them the service has: a tick for allowed, an orange mark for not allowed, a dashed circle for not allowed yet, and nothing where macOS gives no answer (for *Automation* while System Events is not running).
+You can change them later under *System Settings → Notifications* and *System Settings → Privacy & Security*. *Security* in the settings shows which of them the service has: a tick for allowed, an orange mark for not allowed, a dashed circle for not allowed yet, and nothing where macOS gives no answer (for *Automation* while System Events is not running). For *Local network* the tick means that the service has reached a broker in your network. After a lost connection the mark is orange only if macOS reports the local network as blocked; otherwise there is none until the service is connected again.
 
 ### Unsupported features
 
@@ -566,6 +566,8 @@ The app is not notarized by Apple, so macOS blocks a downloaded copy the first t
 ### "No connection", although the broker is running
 
 On macOS 15 and later the service needs permission for the local network. Without it, the log shows `No route to host` even though other programs reach the broker. Check *System Settings → Privacy & Security → Local Network*. macOS can ask again after an update, see [Updates](#updates).
+
+On a Mac that ran version 2.1 or earlier, the *Local Network* switch for the service may turn itself on again after you turn it off. We saw this on one Mac. The service stayed connected there, so macOS did not block it. The likely reason is that macOS still keeps an entry for the service under its old file name.
 
 With TLS, the usual cause is the certificate: entering the broker's IP address fails if the certificate is issued for its host name.
 

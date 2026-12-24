@@ -13,7 +13,7 @@ Headings use the version exactly as in `VERSION`, from v2.2.0 on with a leading 
 
 **Fixed**
 - *Security* in the settings could keep showing the camera as not allowed yet, although you had allowed it and snapshots worked. The mark now follows the permission, also when you turn it off in System Settings.
-- *Local network* under *Security* stayed marked as allowed after you had turned it off. When the connection to the broker is lost, the service now checks once whether macOS blocks it.
+- *Local network* under *Security* no longer stays marked as allowed just because a connection worked before. When the connection to the broker is lost, the service checks once whether macOS reports the local network as blocked. If macOS does not say so, there is no mark until the next connection.
 
 ## v2.4.0-beta.1
 
