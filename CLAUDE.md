@@ -71,7 +71,8 @@ swift build
 - **Push only after the user's explicit go-ahead.** Remote `origin` = `djiwondee/mac2mqtt-ha`. **Never push to `upstream` (dr-apple).**
 - Commits use the GitHub noreply address (set as `user.email` in the repository).
 - The release workflow only creates **drafts**; the user publishes releases by hand on GitHub.
-- No draft without passed tests (decided by the user, 2026-12-23): `tests.yml` runs after every push to `main` on Intel and Apple silicon (one platform without a free runner is tolerated, a failed test is not). The two release draft workflows start when it has finished, and `tests-passed.sh` checks the job `Result` for the same commit, also for runs started by hand. The conclusion of the whole run does not count: GitHub shows it as failed when one platform got no runner.
+- No draft without passed tests (decided by the user, 2026-12-23): `tests.yml` runs after every push to `main`, `release-draft.yml` starts when it has finished, and `tests-passed.sh` checks the result for the same commit, also for runs started by hand.
+- GitHub Actions use only the Intel runner `macos-15-intel` (decided by the user, 2026-12-24, because Apple silicon runners are hardly ever free); the app for Apple silicon is built there too. When no Intel runner is free for 15 minutes, GitHub fails the run without running a test, and it has to be re-run.
 - Add tests (above all for discovery payloads, the command parser and core logic).
 - Release notes (`.github/release-footer.md`) do not mention the original (decided by the user, 2026-12-22); the credit stays in LICENSE and README.
 - Write `CHANGELOG.md` for people who use the app, not for developers; one section `## <VERSION>` per version.
@@ -99,7 +100,7 @@ From the version after 2.1 on (decided by the user on 2026-12-22): [Semantic Ver
 
 1. Set the version only in `VERSION`.
 2. Add a section `## <VERSION>` to `CHANGELOG.md`. A final release automatically collects the sections of its betas (`.github/scripts/release-notes.py`).
-3. After the go-ahead, merge into `main` and push. `release-draft-intel.yml` (`macos-15-intel`) and `release-draft-apple-silicon.yml` (`macos-15`) both ask for a runner once the tests have passed (decided by the user, 2026-12-22, because either kind can be scarce); the first one to get it runs the shared `release-draft.yml`, the other ends or is cancelled. It tests, compiles, imports the signing key into a temporary keychain (`.github/scripts/sign-and-package.sh`, secrets `MAC2MQTT_HA_SIGNING_P12` and `MAC2MQTT_HA_SIGNING_P12_PASSWORD` of the environment `release`; the build fails without them), signs and checks both variants and keeps a release draft titled "Mac2MQTT for Home Assistant <VERSION>" up to date (betas as pre-releases, footer from `.github/release-footer.md`).
+3. After the go-ahead, merge into `main` and push. Once the tests have passed, `release-draft.yml` first checks on Linux whether a draft is needed (not if `VERSION` is already published). It tests, compiles, imports the signing key into a temporary keychain (`.github/scripts/sign-and-package.sh`, secrets `MAC2MQTT_HA_SIGNING_P12` and `MAC2MQTT_HA_SIGNING_P12_PASSWORD` of the environment `release`; the build fails without them), signs and checks both variants and keeps a release draft titled "Mac2MQTT for Home Assistant <VERSION>" up to date (betas as pre-releases, footer from `.github/release-footer.md`).
 4. The user publishes the draft by hand. After that, the workflow leaves the release alone until `VERSION` changes.
 
 ## Open items (as of 2026-12-22)

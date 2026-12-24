@@ -4,9 +4,8 @@
 # and pre-release if the version has a pre-release part (v2.2.0-beta.1; older: 2.1b2). It never publishes. Once the release is published by hand, pushes with the same VERSION
 # leave it alone; the next draft starts when VERSION changes.
 #
-# GitHub cannot pick a platform by free runners. So release-draft-intel.yml and
-# release-draft-apple-silicon.yml both call this workflow after the tests, and the one that gets a
-# runner first builds both apps and the draft (.github/scripts/claim-build.sh).
+# Everything is built on an Intel runner, also the app for Apple silicon: GitHub hardly ever has a free
+# Apple silicon runner for this repository.
 #
 # The apps are signed with the project's own certificate. Its .p12 (base64) and password are the secrets
 # MAC2MQTT_HA_SIGNING_P12 and MAC2MQTT_HA_SIGNING_P12_PASSWORD of the environment "release". The key is
@@ -14,58 +13,39 @@
 name: Release draft
 
 on:
-  workflow_call:
-    inputs:
-      runner:
-        type: string
-        required: true
-      group:   # concurrency group of the draft job, one per calling workflow
-        type: string
-        required: true
-      other-workflow:   # file name of the workflow this one races against
-        type: string
-        required: true
-      wins-ties:
-        type: boolean
-        required: true
-    outputs:
-      won:
-        value: ${{ jobs.draft.outputs.won }}
+  workflow_run:   # after the tests, never next to them
+    workflows: [Tests]
+    types: [completed]
+    branches: [main]
+  workflow_dispatch:
 
 permissions:
   contents: write
-  actions: read   # to see whether the other run has started
+  actions: read   # to see the result of the tests
 
 jobs:
-  # Also holds for runs started by hand: no draft without passed tests for exactly this commit.
-  tests:
+  # No draft without passed tests for exactly this commit, also for runs started by hand. Runs on Linux, so
+  # a push that needs no draft does not have to wait for a Mac runner.
+  check:
+    if: >-
+      github.event_name == 'workflow_dispatch' ||
+      (github.event.workflow_run.conclusion == 'success' &&
+      contains(fromJSON('["push", "workflow_dispatch"]'), github.event.workflow_run.event) &&
+      github.event.workflow_run.head_branch == 'main' &&
+      github.event.workflow_run.head_repository.full_name == github.repository)
     runs-on: ubuntu-latest
     outputs:
-      passed: ${{ steps.check.outputs.passed }}
+      build: ${{ steps.tests.outputs.passed == 'true' && steps.version.outputs.state != 'published' }}
+      version: ${{ steps.version.outputs.version }}
+      prerelease: ${{ steps.version.outputs.prerelease }}
     env:
       GH_TOKEN: ${{ github.token }}
     steps:
       - uses: actions/checkout@v7
-      - name: Check that the tests passed for this commit
-        id: check
-        run: .github/scripts/tests-passed.sh >> "$GITHUB_OUTPUT"
 
-  draft:
-    needs: tests
-    if: needs.tests.outputs.passed == 'true'
-    runs-on: ${{ inputs.runner }}
-    environment: release
-    # On this job, not on the workflow: only a run that really builds may cancel an older build. A refused
-    # one gets a group of its own.
-    concurrency:
-      group: ${{ needs.tests.outputs.passed == 'true' && inputs.group || format('release-draft-refused-{0}-{1}', inputs.group, github.run_id) }}
-      cancel-in-progress: true
-    outputs:
-      won: ${{ steps.claim.outputs.won }}
-    env:
-      GH_TOKEN: ${{ github.token }}
-    steps:
-      - uses: actions/checkout@v7
+      - name: Check that the tests passed for this commit
+        id: tests
+        run: .github/scripts/tests-passed.sh >> "$GITHUB_OUTPUT"
 
       - name: Read version
         id: version
@@ -77,17 +57,23 @@ jobs:
           echo "state=$state" >> "$GITHUB_OUTPUT"
           echo "Version $version, release: $state"
 
-      - name: Build here or leave it to the other runner
-        id: claim
-        if: steps.version.outputs.state != 'published'
-        env:
-          VERSION: ${{ steps.version.outputs.version }}
-          OTHER_WORKFLOW: ${{ inputs.other-workflow }}
-          WINS_TIES: ${{ inputs.wins-ties }}
-        run: .github/scripts/claim-build.sh >> "$GITHUB_OUTPUT"
+  draft:
+    needs: check
+    if: needs.check.outputs.build == 'true'
+    runs-on: macos-15-intel
+    environment: release
+    # On this job, not on the workflow: only a run that really builds may cancel an older build. Another one
+    # gets a group of its own.
+    concurrency:
+      group: ${{ needs.check.outputs.build == 'true' && 'release-draft' || format('release-draft-skipped-{0}', github.run_id) }}
+      cancel-in-progress: true
+    env:
+      GH_TOKEN: ${{ github.token }}
+      VERSION: ${{ needs.check.outputs.version }}
+    steps:
+      - uses: actions/checkout@v7
 
       - name: Check that the signing secrets are there
-        if: steps.claim.outputs.won == 'true'
         env:
           COMPLETE: ${{ secrets.MAC2MQTT_HA_SIGNING_P12 != '' && secrets.MAC2MQTT_HA_SIGNING_P12_PASSWORD != '' }}
         run: |
@@ -97,9 +83,6 @@ jobs:
           fi
 
       - name: Release notes from CHANGELOG.md
-        if: steps.claim.outputs.won == 'true'
-        env:
-          VERSION: ${{ steps.version.outputs.version }}
         run: |
           # A final release (1.1) also collects its betas (1.1b, 1.1b2, ...), see the script.
           if ! python3 .github/scripts/release-notes.py "$VERSION" CHANGELOG.md > notes.md; then
@@ -109,15 +92,12 @@ jobs:
           cat .github/release-footer.md >> notes.md
 
       - name: Test
-        if: steps.claim.outputs.won == 'true'
         run: ./run-tests.sh
 
       - name: Compile
-        if: steps.claim.outputs.won == 'true'
         run: ./build-app.sh --release --compile
 
       - name: Sign and package
-        if: steps.claim.outputs.won == 'true'
         env:
           P12: ${{ secrets.MAC2MQTT_HA_SIGNING_P12 }}
           P12_PASSWORD: ${{ secrets.MAC2MQTT_HA_SIGNING_P12_PASSWORD }}
@@ -128,7 +108,6 @@ jobs:
         run: rm -rf "$RUNNER_TEMP/signing"
 
       - name: Verify the signatures in both zips
-        if: steps.claim.outputs.won == 'true'
         run: |
           for zip in dist/Mac2MQTT-HA-ARM.zip dist/Mac2MQTT-HA-Intel_x64.zip; do
             folder="$(mktemp -d)"
@@ -137,18 +116,18 @@ jobs:
           done
 
       - name: Create or update the draft
-        if: steps.claim.outputs.won == 'true'
         env:
-          VERSION: ${{ steps.version.outputs.version }}
-          PRERELEASE: ${{ steps.version.outputs.prerelease }}
-          STATE: ${{ steps.version.outputs.state }}
+          PRERELEASE: ${{ needs.check.outputs.prerelease }}
         run: |
           assets=(dist/Mac2MQTT-HA-ARM.zip dist/Mac2MQTT-HA-Intel_x64.zip)
-          if [[ "$STATE" == none ]]; then
+          # Asked again here: the release can have been published while this run waited for a runner.
+          state="$(gh release view "$VERSION" --json isDraft --jq 'if .isDraft then "draft" else "published" end' 2>/dev/null || echo none)"
+          if [[ "$state" == published ]]; then
+            echo "::warning::$VERSION was published in the meantime and stays as it is."
+          elif [[ "$state" == none ]]; then
             gh release create "$VERSION" "${assets[@]}" --draft --prerelease="$PRERELEASE" \
               --title "Mac2MQTT for Home Assistant $VERSION" --notes-file notes.md --target "$GITHUB_SHA"
           else
-            # Assets first: the target commit then marks the draft as complete (claim-build.sh).
             gh release upload "$VERSION" "${assets[@]}" --clobber
             gh release edit "$VERSION" --draft --prerelease="$PRERELEASE" \
               --title "Mac2MQTT for Home Assistant $VERSION" --notes-file notes.md --target "$GITHUB_SHA"
