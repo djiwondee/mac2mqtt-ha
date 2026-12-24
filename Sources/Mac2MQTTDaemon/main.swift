@@ -730,6 +730,8 @@ final class Daemon: NSObject, CocoaMQTTDelegate, @unchecked Sendable {
     private let mqtt: CocoaMQTT
     private let workQueue = DispatchQueue(label: "mac2mqtt-had.status", qos: .utility)
     private let commandQueue = DispatchQueue(label: "mac2mqtt-had.commands", qos: .userInitiated)
+    /// Waits for the camera status helper, one after the other, so that the newest answer is the last one.
+    private let cameraPermissionQueue = DispatchQueue(label: "mac2mqtt-had.camera-permission", qos: .utility)
     private let nowPlaying = NowPlayingMonitor()
     private var lockedState = isSessionLocked()
     private var systemEvents: SystemEvents?
@@ -754,6 +756,8 @@ final class Daemon: NSObject, CocoaMQTTDelegate, @unchecked Sendable {
     private let stream = StreamController()
     /// Only on the workQueue.
     private var permissions = PermissionStatus()
+    /// Only on the workQueue: a check is waiting to start, another one would find the same.
+    private var cameraCheckWaiting = false
     private var clearedStreamTopics = false
     private let networkWake = NetworkWakeListener()
     private var clearedWakePort = false
@@ -1344,23 +1348,30 @@ final class Daemon: NSObject, CocoaMQTTDelegate, @unchecked Sendable {
 
     private func registerPermissionNotifications() {
         let center = DistributedNotificationCenter.default()
-        center.addObserver(self, selector: #selector(permissionsMayHaveChanged),
+        center.addObserver(self, selector: #selector(permissionRefreshRequested),
                            name: Notification.Name(PermissionStatus.refreshNotification), object: nil)
         // Posted by macOS when Accessibility access changes.
-        center.addObserver(self, selector: #selector(permissionsMayHaveChanged),
+        center.addObserver(self, selector: #selector(accessibilityMayHaveChanged),
                            name: Notification.Name("com.apple.accessibility.api"), object: nil)
         workQueue.async { [weak self] in self?.checkPermissions() }
     }
 
-    @objc private func permissionsMayHaveChanged() {
+    @objc private func permissionRefreshRequested() {
+        workQueue.async { [weak self] in
+            self?.checkPermissions()
+            self?.checkCameraPermission(after: .refresh)
+        }
+    }
+
+    @objc private func accessibilityMayHaveChanged() {
         // The accessibility notification comes before the change is in effect.
         workQueue.asyncAfter(deadline: .now() + 0.5) { [weak self] in self?.checkPermissions() }
     }
 
     /// Only on the workQueue. Writes the file only when something changed.
-    private func checkPermissions(localNetwork: PermissionStatus.State? = nil) {
+    private func checkPermissions(localNetwork: PermissionStatus.State? = nil, camera: PermissionStatus.State? = nil) {
         var new = permissions
-        new.camera = Permissions.camera()
+        if let camera { new.camera = camera }
         new.accessibility = Permissions.accessibility()
         if let automation = Permissions.automation() { new.automation = automation }
         if let localNetwork { new.localNetwork = localNetwork }
@@ -1368,6 +1379,22 @@ final class Daemon: NSObject, CocoaMQTTDelegate, @unchecked Sendable {
         permissions = new
         do { try new.write(toDirectory: supportDir) } catch {
             logMessage("Permission status could not be saved: \(error.localizedDescription)", .warning)
+        }
+    }
+
+    /// Only on the workQueue. The helper runs on a queue of its own, MQTT and the states never wait for it.
+    private func checkCameraPermission(after event: CameraPermissionCheck.Event) {
+        let check = CameraPermissionCheck(after: event, cameraEnabled: config.snapshotsEnabled || config.streamEnabled)
+        guard check != .keep, !(check == .askHelper && cameraCheckWaiting) else { return }
+        if check == .askHelper { cameraCheckWaiting = true }
+        cameraPermissionQueue.async { [weak self] in
+            var state: PermissionStatus.State?
+            if case .known(let known) = check { state = known } else {
+                self?.workQueue.sync { self?.cameraCheckWaiting = false }
+                state = CameraSnapshot.permissionState()
+            }
+            guard let self, let state else { return }
+            self.workQueue.async { self.checkPermissions(camera: state) }
         }
     }
 
@@ -1410,14 +1437,19 @@ final class Daemon: NSObject, CocoaMQTTDelegate, @unchecked Sendable {
                                             apps: config.allowedApps, screenSavers: savers.map(\.name),
                                             camera: config.snapshotsEnabled, cameraStream: config.streamEnabled, brightness: config.brightnessEnabled,
                                             lock: config.lockEnabled, media: config.mediaEnabled)
+            let succeeded: Bool
             do {
                 try execute(command, savers: savers)
+                succeeded = true
                 logMessage("Command executed: \(command.logText)")
             } catch {
+                succeeded = false
                 logMessage("Command failed: \(command.logText): \(error)", .error)
             }
             switch command {
-            case .shutdown, .lock, .snapshot, .cameraStream, .media: workQueue.async { [weak self] in self?.checkPermissions() }
+            case .shutdown, .lock, .media: workQueue.async { [weak self] in self?.checkPermissions() }
+            case .snapshot, .cameraStream(true):
+                workQueue.async { [weak self] in self?.checkCameraPermission(after: .used(succeeded: succeeded)) }
             default: break
             }
         } catch {
@@ -1470,13 +1502,22 @@ final class Daemon: NSObject, CocoaMQTTDelegate, @unchecked Sendable {
         mqtt.publish(CocoaMQTTMessage(topic: "\(baseTopic)/status/snapshot", payload: [UInt8](jpeg), qos: .qos1, retained: false))
     }
 
-    /// Schon beim Start fragen, dann sitzt nach dem Einschalten in den Einstellungen noch jemand am Mac.
+    /// Asks at start, while somebody is still at the Mac after turning the camera on in the settings.
     private func requestCameraPermission() {
         guard config.snapshotsEnabled || config.streamEnabled else { return }
+        // The state until the user answers, which can take a while.
+        workQueue.async { [weak self] in self?.checkCameraPermission(after: .started) }
         DispatchQueue.global(qos: .utility).async { [weak self] in
-            do { try CameraSnapshot.requestPermission() } catch { logMessage("The camera cannot be used: \(error)", .warning) }
+            let granted: Bool
+            do {
+                try CameraSnapshot.requestPermission()
+                granted = true
+            } catch {
+                granted = false
+                logMessage("The camera cannot be used: \(error)", .warning)
+            }
             guard let self else { return }
-            self.workQueue.async { self.checkPermissions() }
+            self.workQueue.async { self.checkCameraPermission(after: .used(succeeded: granted)) }
         }
     }
 

@@ -1,6 +1,7 @@
 import AVFoundation
 import CoreImage
 import Foundation
+import Mac2MQTTCore
 
 /// Nimmt ein Einzelbild der Mac-Kamera auf. Das geschieht in einem kurzlebigen zweiten Prozess
 /// (dieselbe Programmdatei mit „--snapshot“): So belegt die Kameratechnik im Dienst keinen Speicher,
@@ -11,6 +12,7 @@ import Foundation
 enum CameraSnapshot {
     static let snapshotArgument = "--snapshot"
     static let permissionArgument = "--camera-permission"
+    static let statusArgument = "--camera-status"
 
     private static let timeout: TimeInterval = 15
 
@@ -27,6 +29,11 @@ enum CameraSnapshot {
     /// Kehrt erst nach der Antwort zurück.
     static func requestPermission() throws {
         _ = try runSelf([permissionArgument])
+    }
+
+    /// The current camera permission, without making macOS ask. nil if the helper gave no answer.
+    static func permissionState() -> PermissionStatus.State? {
+        (try? runSelf([statusArgument])).flatMap(CameraPermissionCheck.state(helperOutput:))
     }
 
     private static func runSelf(_ arguments: [String]) throws -> Data {
@@ -53,6 +60,11 @@ enum CameraSnapshot {
 
     /// Kehrt nur zurück, wenn das Programm als normaler Dienst laufen soll.
     static func runIfRequested(_ arguments: [String]) {
+        if arguments.contains(statusArgument) {
+            DispatchQueue.global().asyncAfter(deadline: .now() + 5) { fail("macOS did not answer in time") }
+            try? FileHandle.standardOutput.write(contentsOf: Data(Permissions.camera().rawValue.utf8))
+            exit(0)
+        }
         if arguments.contains(permissionArgument) {
             AVCaptureDevice.requestAccess(for: .video) { granted in
                 granted ? exit(0) : fail("camera access is turned off in System Settings > Privacy & Security > Camera")

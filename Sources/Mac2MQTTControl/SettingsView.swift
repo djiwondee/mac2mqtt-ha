@@ -60,13 +60,15 @@ final class SettingsModel {
                   hasLock: config.lockEnabled, hasMedia: config.mediaEnabled, language: config.language)
     }
 
-    /// Reads the service's last report and asks it to check again, then reads once more.
+    /// Reads the service's last report and asks it to check again, then reads twice more: the camera takes longer.
     func refreshServicePermissions() async {
         servicePermissions = PermissionStatus.read(fromDirectory: Paths.appDir)
         DistributedNotificationCenter.default().postNotificationName(.init(PermissionStatus.refreshNotification), object: nil,
                                                                      userInfo: nil, deliverImmediately: true)
-        try? await Task.sleep(for: .seconds(1.5))
-        servicePermissions = PermissionStatus.read(fromDirectory: Paths.appDir)
+        for _ in 1...2 {
+            try? await Task.sleep(for: .seconds(1.5))
+            servicePermissions = PermissionStatus.read(fromDirectory: Paths.appDir)
+        }
     }
 
     func refreshNotificationPermission() async {

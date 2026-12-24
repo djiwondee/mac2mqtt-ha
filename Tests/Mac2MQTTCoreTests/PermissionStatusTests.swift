@@ -21,6 +21,29 @@ import Testing
         #expect(PermissionStatus.automation(osStatus: -600) == nil)   // the app is not running
     }
 
+    @Test func cameraIsAskedInAHelper() {
+        for event in [CameraPermissionCheck.Event.started, .refresh, .used(succeeded: false)] {
+            #expect(CameraPermissionCheck(after: event, cameraEnabled: true) == .askHelper, "\(event)")
+        }
+        #expect(CameraPermissionCheck(after: .used(succeeded: true), cameraEnabled: true) == .known(.allowed))
+    }
+
+    @Test func noCameraCheckWhileTheCameraIsOff() {
+        for event in [CameraPermissionCheck.Event.started, .refresh, .used(succeeded: true), .used(succeeded: false)] {
+            #expect(CameraPermissionCheck(after: event, cameraEnabled: false) == .keep, "\(event)")
+        }
+    }
+
+    @Test func cameraHelperAnswers() {
+        for state in [PermissionStatus.State.allowed, .denied, .notAsked] {
+            #expect(CameraPermissionCheck.state(helperOutput: Data(state.rawValue.utf8)) == state)
+            #expect(CameraPermissionCheck.state(helperOutput: Data("\(state.rawValue)\n".utf8)) == state)
+        }
+        for other in ["", "yes", "allowed denied"] {
+            #expect(CameraPermissionCheck.state(helperOutput: Data(other.utf8)) == nil, "\(other)")
+        }
+    }
+
     @Test func localNetworkAddresses() {
         for local in ["192.168.1.20", "10.0.0.5", "172.16.0.1", "172.31.255.1", "169.254.3.4", "fe80::1%en0", "fd12::4", "::ffff:192.168.0.2"] {
             #expect(IPAddress.isLocalNetwork(local), "\(local)")

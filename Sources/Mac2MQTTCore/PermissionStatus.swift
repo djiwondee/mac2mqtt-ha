@@ -47,6 +47,40 @@ public struct PermissionStatus: Codable, Equatable, Sendable {
     }
 }
 
+/// Decides how the service learns the camera permission. Its own process is never asked: macOS keeps giving a
+/// running process the answer from before the user decided. A new helper process gets the current one.
+public enum CameraPermissionCheck: Equatable, Sendable {
+    public enum Event: Equatable, Sendable {
+        case started
+        /// The app shows the permissions and wants to know them again.
+        case refresh
+        /// The question to the user was answered, or a camera command ran.
+        case used(succeeded: Bool)
+    }
+
+    /// Leave the last known state as it is.
+    case keep
+    /// Start the helper process, which only reads the state and never makes macOS ask.
+    case askHelper
+    case known(PermissionStatus.State)
+
+    public init(after event: Event, cameraEnabled: Bool) {
+        guard cameraEnabled else { self = .keep; return }
+        switch event {
+        case .started, .refresh: self = .askHelper
+        case .used(succeeded: true): self = .known(.allowed)
+        // The reason can be something else, for example no camera.
+        case .used(succeeded: false): self = .askHelper
+        }
+    }
+
+    /// The helper's answer; nil if it is not one, and the last known state stays.
+    public static func state(helperOutput: Data) -> PermissionStatus.State? {
+        PermissionStatus.State(rawValue: String(decoding: helperOutput, as: UTF8.self)
+            .trimmingCharacters(in: .whitespacesAndNewlines))
+    }
+}
+
 extension IPAddress {
     /// True for addresses that macOS counts as the local network: private IPv4 ranges, link-local and
     /// unique-local IPv6. Loopback is not included; it needs no permission.

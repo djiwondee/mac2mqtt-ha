@@ -6,6 +6,7 @@ import Mac2MQTTCore
 
 /// Checks the service's own macOS permissions without ever making macOS ask.
 enum Permissions {
+    /// Only in a new helper process: a running process does not notice when the user decides (CameraPermissionCheck).
     static func camera() -> PermissionStatus.State {
         switch AVCaptureDevice.authorizationStatus(for: .video) {
         case .authorized: .allowed
