@@ -47,15 +47,15 @@ A few ideas for automations in Home Assistant, all with the standard entities:
 | Type | Entities |
 |---|---|
 | Binary sensor | Alive, Display, Locked, Media playing; on MacBooks also Power adapter (plugged in or unplugged) and Charging; one for each app you monitor; with Time Machine turned on also Backup running |
-| Sensor | Media title, Media artist, Media app, Display changed at, MAC address, IP address; with *Wake over the network* also Wake port; on MacBooks also Battery; with the camera stream allowed also Camera stream clients and Camera stream URL; with monitored apps also Active app; with macOS updates turned on also Pending updates; with Time Machine turned on also Backup phase, Backup progress, Backup time remaining and Last backup run ended |
+| Sensor | Media title, Media artist, Media app, Display changed at, MAC address, IP address; with *Wake over the network* also Wake port; on MacBooks also Battery; with the camera stream allowed also Camera stream clients and Camera stream URL; with monitored apps also Active app; with macOS updates turned on also Pending updates; with Time Machine turned on also Backup phase, Backup progress, Backup time remaining and Last backup run ended; with allowed shortcuts also Last shortcut |
 | Number | Volume; on iMacs and MacBooks also Display brightness, if turned on |
 | Switch | Mute, Display power, Media playback; with the camera stream allowed also Camera stream |
-| Button | Play pause, Sleep, Lock screen, Display sleep, Display wake, Start screensaver, Shutdown; with camera snapshots turned on also Take snapshot; with macOS updates turned on also Check for updates |
+| Button | Play pause, Sleep, Lock screen, Display sleep, Display wake, Start screensaver, Shutdown; with camera snapshots turned on also Take snapshot; with macOS updates turned on also Check for updates; one for each shortcut you allow |
 | Update | macOS update (only if turned on) |
 | Image | Camera snapshot (only if turned on) |
 | Select | App (from your list), Screensaver (installed `.saver` files) |
 | Text | Notification text, Say text: type and press Enter, up to 255 characters |
-| Notify | Notification, Say: for automations, up to 2000 characters |
+| Notify | Notification, Say: for automations, up to 2000 characters; one for each allowed shortcut with text input |
 
 The entity names are in English or German. The app takes the language of the Mac when you first set it up and keeps it from then on, so the entities in Home Assistant stay the same when someone changes the system language. You can change it under *Home Assistant* in the settings.
 
@@ -69,6 +69,22 @@ Home Assistant can show whether certain apps are running, for example to switch 
 The states are ordinary MQTT messages: whoever can read your broker sees when you use the monitored apps. macOS tells the service about every start, end and switch, so it does not poll, and no permission is needed.
 
 When you stop monitoring an app, its entity disappears from Home Assistant.
+
+### Shortcuts
+
+Home Assistant can run shortcuts from Apple's Shortcuts app. Nothing can be run until you tick *Allow* for a shortcut under *Apps* in the settings.
+
+- Each allowed shortcut gets a button with its name.
+- With *Text input* it gets a notify entity instead. The shortcut receives the message as its input, up to 2000 characters.
+- *Last shortcut* is *Ready*, *Running*, *Succeeded*, *Failed* or *Cancelled*. Its attributes are the name of the shortcut, when it started and how many seconds it took. After a restart of the service it is *Ready* again.
+
+**Before you allow a shortcut:** it can run scripts, change files and send data, and the service cannot check what it does. Anyone who may write to your MQTT broker can run the shortcuts you allow, and send any text to those with text input. Do not let a shortcut pass that text on to a script unchecked. Run each shortcut once on the Mac first, so that macOS can ask for the permissions it needs. A shortcut that asks a question waits until somebody answers it at the Mac.
+
+One shortcut runs at a time, and up to five wait. The same one, with the same text, is not lined up twice. After ten minutes the service ends the run, as it does when the Mac goes to sleep; shortcuts that are waiting then are dropped. What a shortcut has already started in another app may go on.
+
+The service publishes neither the output of a shortcut nor the text you send, and the log only has the length of the text. *Failed* means that macOS reported an error. To see which one, run the shortcut in the Shortcuts app.
+
+The service tells shortcuts apart by their identifier, not by their name. A new name shows up in Home Assistant after the service has restarted. When you no longer allow a shortcut, its entity disappears from Home Assistant.
 
 ### macOS updates
 
@@ -234,6 +250,8 @@ Whether the Mac is announced, its name, the area and the language of the entity 
 ### Apps
 One list of apps with two ticks. *Start* lets Home Assistant open the app; its *App* selection has the order of this list. *Monitor* shows Home Assistant whether the app is running, see [Monitored apps](#monitored-apps). An app without a tick is not saved. An app that is not found on this Mac stays on the list, but cannot be monitored.
 
+Below it is the list of your shortcuts, see [Shortcuts](#shortcuts). It is read each time you open this section. An allowed shortcut that is no longer in the Shortcuts app is marked *Not found*.
+
 ### System
 The switches for [macOS updates](#macos-updates) and [Time Machine](#time-machine).
 
@@ -276,6 +294,13 @@ apps:
 appMonitor:
   - "com.apple.Safari"
 
+shortcuts:
+  - id: "01234567-89AB-4CDE-8F01-23456789ABCD"
+    name: "Desk lamp"
+  - id: "01234567-89AB-4CDE-8F01-23456789ABCE"
+    name: "Add to list"
+    input: true
+
 camera:
   snapshots: false
   # device: "<camera uniqueID>"   # optional, the settings offer a list
@@ -317,6 +342,7 @@ timeMachine:
 | `homeAssistant.language` | Optional; `en` or `de` for the entity names, otherwise the language of the Mac |
 | `apps` | Apps that may be started, by name, bundle ID or path; empty means none |
 | `appMonitor` | Bundle IDs of the apps whose state Home Assistant may see; empty means none, the default. See [Monitored apps](#monitored-apps) |
+| `shortcuts` | Shortcuts that may be run; empty means none, the default. `id` is the identifier from `shortcuts list --show-identifiers`, `name` is shown if macOS does not name the shortcut, and `input: true` lets Home Assistant send a text. See [Shortcuts](#shortcuts) |
 | `display.brightness` | `true` lets Home Assistant read and set the brightness of the built-in display; off by default. See [Unsupported features](#unsupported-features) |
 | `lock.enabled` | `false` turns off *Lock screen*; on by default. See [Unsupported features](#unsupported-features) |
 | `media.enabled` | `false` turns off media information and playback control; on by default. See [Unsupported features](#unsupported-features) |
@@ -353,6 +379,7 @@ Home Assistant takes care of these by itself. They are useful for other MQTT cli
 | `status/media` | JSON: `{"app":"Music","artist":"…","title":"…"}`, unknown values are `null` |
 | `status/active_app` | name of the monitored app in front, otherwise `Other` or `Andere`; only with monitored apps |
 | `status/app_running_<bundle ID>` | `true` while that monitored app is running; the bundle ID in lowercase with `_` instead of dots |
+| `status/last_shortcut` | JSON with `state`, `shortcut`, `started_at` and `duration` in seconds; only with allowed shortcuts |
 | `status/macos_update` | JSON with `installed_version` and `latest_version`; needs `softwareUpdates.enabled` |
 | `status/pending_updates` | JSON: `{"count":1,"updates":["Safari 26.4"]}`, `count` is `null` while unknown |
 | `status/updates_known` | `false` if macOS's last answer about updates was not understood |
@@ -381,6 +408,7 @@ Home Assistant takes care of these by itself. They are useful for other MQTT cli
 | `command/play_pause` | any |
 | `command/screensaver` | `start` or the name of an installed screen saver |
 | `command/app` | an entry from `apps` |
+| `command/shortcut/<id>` | `run`, or the text for a shortcut with text input; the ID in lowercase or uppercase, only from `shortcuts` |
 | `command/macos_update` | `install`, opens Software Update on the Mac; needs `softwareUpdates.enabled` |
 | `command/check_updates` | `check`; needs `softwareUpdates.enabled` |
 | `command/snapshot` | the command's own name; needs `camera.snapshots` |
@@ -555,6 +583,30 @@ data:
 
 The text is read aloud at the volume the Mac is set to. Raise the volume first with `number.set_value` on the *Volume* entity if it should be heard across the room.
 
+Run a shortcut, here one that turns off a lamp and one that adds a line to a list:
+
+```yaml
+- action: button.press
+  target:
+    entity_id: button.my_macbook_desk_lamp
+- action: notify.send_message
+  target:
+    entity_id: notify.my_macbook_add_to_list
+  data:
+    message: "Milk"
+```
+
+Act when a shortcut has failed:
+
+```yaml
+triggers:
+  - trigger: state
+    entity_id: sensor.my_macbook_last_shortcut
+    to: "Failed"
+```
+
+With German entity names the state is `Fehlgeschlagen`.
+
 A small dashboard section with [Mushroom](https://github.com/piitaya/lovelace-mushroom) cards:
 
 ```yaml
@@ -700,6 +752,7 @@ Home Assistant forms entity IDs once, when it first sees an entity, and keeps th
 - *Shutdown* works like the Apple menu. An app with unsaved changes can hold it up. It also needs the Automation permission for *System Events*.
 - *Display brightness* has to be turned on under *Security* in the settings. It works for the built-in display only, not for external monitors, and not while a MacBook's lid is closed. At `0` the display is dark, as with the brightness keys. With *Automatically adjust brightness* turned on in System Settings, macOS keeps changing the value with the light in the room.
 - *App* shows the app only after you unlock the Mac. See [Opening an app on a locked Mac](#opening-an-app-on-a-locked-mac).
+- A shortcut runs in your user account. If *Last shortcut* says *Failed*, run it once in the Shortcuts app: it may miss a permission or wait for an unlocked Mac.
 - *Volume* has no effect on outputs without a software volume control, such as many HDMI and DisplayPort monitors.
 
 ### Camera snapshots do not arrive

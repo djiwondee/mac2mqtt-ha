@@ -4,6 +4,15 @@ Each section becomes the release notes of its version on GitHub. Write for peopl
 
 Headings use the version exactly as in `VERSION`, from v2.2.0 on with a leading `v` (`## v2.2.0-beta.1`). A final release such as v2.2.0 also collects the sections of its betas (v2.2.0-beta.1, v2.2.0-beta.2, ...), so its release notes list everything since the last final release. Its own section only needs what changed after the last beta, and can be left out if nothing did.
 
+## v2.7.0-beta.1
+
+**New**
+- Home Assistant can run shortcuts from the Shortcuts app. Each shortcut you allow gets a button, or with *Text input* a notify entity whose message the shortcut receives. *Last shortcut* shows whether the last run succeeded. Nothing can be run until you allow it under *Apps*.
+
+**Please note**
+- A shortcut can run scripts and send data itself. Anyone who may write to your MQTT broker can run the shortcuts you allow.
+- Run each shortcut once on the Mac first, so that macOS can ask for the permissions it needs.
+
 ## v2.6.0
 
 This version also contains everything planned for v2.5.0, which was not published.

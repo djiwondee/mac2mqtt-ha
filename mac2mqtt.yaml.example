@@ -33,6 +33,14 @@ apps: []
 appMonitor: []
 #  - "com.apple.Safari"
 
+# Home Assistant can run these shortcuts of the Shortcuts app. A shortcut can run scripts itself, so
+# allow only those that anyone with access to the broker may run. Empty by default.
+# The identifiers come from: shortcuts list --show-identifiers
+shortcuts: []
+#  - id: "01234567-89AB-4CDE-8F01-23456789ABCD"
+#    name: "Desk lamp"
+#    input: false              # true: Home Assistant can send a text as input
+
 camera:
   # Allows taking a single picture with this Mac's camera via MQTT.
   snapshots: false
