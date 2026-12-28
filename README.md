@@ -22,7 +22,7 @@ Mac2MQTT-HA started as a fork and became a project of its own. These are the ide
 - **macOS does what macOS is good at.** `launchd` starts the service at login and restarts it after a crash, the keychain holds the password, Notification Center shows the messages, and the log opens in your default log viewer. The app does not bring its own version of any of these.
 - **The service does not need the app.** The menu bar app sets things up and shows the status. You can quit it, and the Mac stays connected.
 - **One native build per processor.** Each Mac gets only the code it can run, which keeps the app small. On Apple silicon the app runs natively and does not depend on Rosetta, which Apple supports for Intel apps [only up to macOS 27](https://developer.apple.com/news/?id=w5ngl9k2).
-- **A fixed set of commands.** MQTT can trigger only the actions listed below, with strictly checked values. There is no command that runs a shell script, and apps can be started only if you put them on a list.
+- **A fixed set of commands.** MQTT can trigger only the actions listed below, with strictly checked values. There is no command that runs a shell script, and apps and shortcuts can be started only if you put them on a list.
 - **Honest availability.** The service signs off before the Mac sleeps or shuts down, and the broker does it if the connection breaks. Entities then become unavailable instead of showing old values.
 
 ## What you can do with it
@@ -36,6 +36,14 @@ A few ideas for automations in Home Assistant, all with the standard entities:
 - **Spoken messages.** Let the Mac announce that the washing machine is done or someone is at the door. Music that is playing pauses for it and continues afterwards.
 - **Messages on the screen.** Show Home Assistant alerts, such as an open window, in the Mac's Notification Center.
 - **Start the day.** Wake the Mac on workday mornings with Wake-on-LAN and open the apps you need from your list.
+- **Do not disturb.** Switch on a light outside the office while your video call app is running, and off again when it has quit.
+- **The right light for the job.** Change the desk light when a certain app is in front, such as your photo editor.
+- **Continue where you want to be.** Choose an app from Home Assistant while the Mac is locked, and it is in front as soon as you have unlocked it.
+- **Your own shortcuts.** Press a button in Home Assistant to run a shortcut on the Mac, for example to set a Focus or arrange your windows.
+- **Text for a shortcut.** Send a line from Home Assistant to a shortcut that adds it to your notes or reminders.
+- **Know when it worked.** Get a message on your phone when a shortcut has failed.
+- **Updates at a glance.** See macOS updates for every Mac next to those of Home Assistant, and get a reminder when one is waiting.
+- **Let the backup finish.** Do not send the Mac to sleep while Time Machine is running, and get told when no backup has run for a few days.
 - **Keep an eye on it.** Get told when a Mac stops answering, and see all Macs in the household on one dashboard.
 
 ## Features
@@ -596,7 +604,7 @@ Run a shortcut, here one that turns off a lamp and one that adds a line to a lis
     message: "Milk"
 ```
 
-Act when a shortcut has failed:
+The next section shows how to build a shortcut for the second one. Act when a shortcut has failed:
 
 ```yaml
 triggers:
@@ -606,6 +614,15 @@ triggers:
 ```
 
 With German entity names the state is `Fehlgeschlagen`.
+
+Keep the Mac awake for its backup: this condition in the automation that sends it to sleep only lets it through while no backup is running.
+
+```yaml
+conditions:
+  - condition: state
+    entity_id: binary_sensor.my_macbook_backup_running
+    state: "off"
+```
 
 A small dashboard section with [Mushroom](https://github.com/piitaya/lovelace-mushroom) cards:
 
@@ -634,6 +651,44 @@ cards:
       - text.my_macbook_notification_text
       - text.my_macbook_say_text
 ```
+
+#### Sending a text to a shortcut
+
+A shortcut with *Text input* is a `notify` entity, so the standard action `notify.send_message` runs it and passes the message on. This example shows the text as a notification on the Mac. Once it works, replace the notification with whatever you want to do with the text, such as *Add New Reminder*.
+
+1. In the Shortcuts app, create a shortcut and call it *Show text*.
+2. Add the action *Show Notification* and delete the text it suggests.
+3. Control-click the empty text field and choose *Insert Variable > Shortcut Input*. A block that receives the input appears at the top. Let it accept *Text*, and choose *Continue* for the case that there is no input.
+4. Run the shortcut once in the Shortcuts app and allow notifications if macOS asks. The notification is empty this time.
+5. In the settings of Mac2MQTT-HA, open *Apps*, search for the shortcut and tick *Allow* and *Text input*.
+6. In Home Assistant, open the developer tools, choose *Actions*, switch to YAML mode and run the action below. `notify.my_macbook_show_text` is a placeholder: the real ID is made of the name of your Mac and of the shortcut, and starts with the area if Home Assistant adds it. The entity picker shows it.
+
+```yaml
+action: notify.send_message
+target:
+  entity_id: notify.my_macbook_show_text
+data:
+  message: "Hello from Home Assistant"
+```
+
+The text appears on the Mac, and *Last shortcut* changes to *Succeeded*. In an automation the message can be a template. This one sends the name of a door that has been opened:
+
+```yaml
+triggers:
+  - trigger: state
+    entity_id:
+      - binary_sensor.front_door
+      - binary_sensor.garden_door
+    to: "on"
+actions:
+  - action: notify.send_message
+    target:
+      entity_id: notify.my_macbook_show_text
+    data:
+      message: "{{ trigger.to_state.name }} has been opened"
+```
+
+Shortcuts like this one also run while the Mac is locked. Whether the lock screen shows the text of a notification or only that there is one is up to macOS: see *Show previews* under *Notifications* in System Settings.
 
 #### Opening an app on a locked Mac
 
