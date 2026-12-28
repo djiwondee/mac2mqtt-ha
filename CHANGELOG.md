@@ -4,11 +4,13 @@ Each section becomes the release notes of its version on GitHub. Write for peopl
 
 Headings use the version exactly as in `VERSION`, from v2.2.0 on with a leading `v` (`## v2.2.0-beta.1`). A final release such as v2.2.0 also collects the sections of its betas (v2.2.0-beta.1, v2.2.0-beta.2, ...), so its release notes list everything since the last final release. Its own section only needs what changed after the last beta, and can be left out if nothing did.
 
-## v2.7.0-beta.3
+## v2.7.0-beta.4
 
 **Changed**
 - The section *Apps* in the settings is now called *Apps & Shortcuts*.
-- New app icon and menu bar symbol: a branch with three nodes on the laptop instead of the house.
+- New app icon and menu bar symbol: a white branch with three nodes on the laptop instead of the yellow house.
+
+## v2.7.0-beta.3
 
 **Fixed**
 - The service no longer leaves an empty file in `~/Library/Preferences` at every start, and removes the ones it left there since v2.2.0.

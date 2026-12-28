@@ -34,7 +34,6 @@ func drawIcon(pixels: Int) {
     let motif = IconMotif(rect: rect, lineWidth: (small ? 0.095 : 0.075) * rect.width)
     NSColor.white.set()
     motif.drawMacBook()
-    hex(0xFFD45C).set()
     motif.drawBranch(small: small)
 }
 

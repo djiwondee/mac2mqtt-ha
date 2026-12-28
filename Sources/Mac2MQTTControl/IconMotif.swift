@@ -29,19 +29,21 @@ struct IconMotif {
     }
 
     /// A stem with three nodes: devices connected to one another.
-    /// - Parameter small: Thicker lines and larger nodes, so that the shape stays readable in small sizes.
-    func drawBranch(small: Bool) {
+    /// - Parameters:
+    ///   - small: Thicker lines and larger nodes, so that the shape stays readable in small sizes.
+    ///   - shift: Moves the branch to the right, to put the stem on whole pixels.
+    func drawBranch(small: Bool, shift: CGFloat = 0) {
         // Drawn in a box of 92 units, y pointing down, around the middle of the screen.
         let unit: CGFloat = 0.45 / 92
-        func at(_ x: CGFloat, _ y: CGFloat) -> CGPoint { point(0.5 + (x - 44.5) * unit, 0.49 + (50 - y) * unit) }
-        let top = at(44.5, 14), left = at(14.5, 62), right = at(74.5, 43)
+        func at(_ x: CGFloat, _ y: CGFloat) -> CGPoint { point(0.5 + (x - 44.5) * unit + shift / rect.width, 0.49 + (50 - y) * unit) }
+        let top = at(44.5, 14), left = at(14.5, 43), right = at(74.5, 62)
         let lines = NSBezierPath()
-        for (start, end) in [(top, at(44.5, 92)), (left, at(44.5, 92)), (right, at(44.5, 73))] {
+        for (start, end) in [(top, at(44.5, 92)), (left, at(44.5, 73)), (right, at(44.5, 92))] {
             lines.move(to: start)
             lines.line(to: end)
         }
-        stroke(lines, width: (small ? 12 : 9.5) * unit * rect.width)
-        let radius = (small ? 12.5 : 10.8) * unit * rect.width
+        stroke(lines, width: (small ? 14.6 : 9.5) * unit * rect.width)
+        let radius = (small ? 14.6 : 10.8) * unit * rect.width
         for node in [top, left, right] {
             NSBezierPath(ovalIn: CGRect(x: node.x - radius, y: node.y - radius, width: 2 * radius, height: 2 * radius)).fill()
         }
@@ -53,7 +55,8 @@ struct IconMotif {
             NSColor.black.set()
             let motif = IconMotif(rect: bounds.insetBy(dx: 2.0, dy: 1.7), lineWidth: 1.35)
             motif.drawMacBook()
-            motif.drawBranch(small: true)
+            // The stem is one point wide; half a point to the right puts it on whole pixels without Retina.
+            motif.drawBranch(small: true, shift: 0.5)
             return true
         }
         image.isTemplate = true
