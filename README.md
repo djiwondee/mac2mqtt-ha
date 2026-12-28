@@ -86,7 +86,7 @@ macOS searches for updates by itself, usually once a day. The service only asks 
 Home Assistant can show what Time Machine is doing. Turn it on under *System* in the settings; it is off by default and one of the [unsupported features](#unsupported-features). The entities appear only on a Mac with a backup disk set up in Time Machine.
 
 - *Backup running* is on during a backup, and *Backup phase* says *Ready*, *Preparing*, *Copying*, *Finishing* or *Other*.
-- *Backup progress* has a value only while files are copied. It often jumps from below 100 % to the end.
+- *Backup progress* counts like System Settings. It has a value only while macOS looks for changes and copies files, and often jumps from below 100 % to the end.
 - *Backup time remaining* is macOS's own estimate and often far off. Home Assistant therefore creates it disabled; you can enable it on the device page.
 - *Last backup run ended* is the end of the last run the service has seen itself. It does **not** say that the backup was successful, because macOS does not tell the service.
 
@@ -351,7 +351,7 @@ Home Assistant takes care of these by itself. They are useful for other MQTT cli
 | `status/updates_known` | `false` if macOS's last answer about updates was not understood |
 | `status/backup_running` | `true`, `false`; this and the next four need `timeMachine.enabled` and a backup disk |
 | `status/backup_phase` | `Ready`, `Preparing`, `Copying`, `Finishing`, `Other`, or their German names |
-| `status/backup_progress` | `0` to `100` while copying, otherwise `None` |
+| `status/backup_progress` | `0` to `100` for the whole backup while looking for changes and copying, otherwise `None` |
 | `status/backup_remaining` | minutes, estimated by macOS while copying, otherwise `None` |
 | `status/backup_finished_at` | end of the last run the service has seen, ISO 8601, or `None` |
 | `status/snapshot` | the last camera picture as binary JPEG, not retained |

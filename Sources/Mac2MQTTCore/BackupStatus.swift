@@ -9,7 +9,8 @@ public struct BackupStatus: Equatable, Sendable {
 
     public var running: Bool
     public var phase: Phase
-    /// Only while copying. It does not reach 100: macOS goes on to finishing before that.
+    /// Of the whole backup, as System Settings shows it. Only while looking for changes and copying.
+    /// It does not reach 100: macOS goes on to finishing before that.
     public var percent: Int?
     /// macOS's own estimate, only while copying, and often far off.
     public var remainingMinutes: Int?
@@ -25,12 +26,24 @@ public struct BackupStatus: Equatable, Sendable {
     public init?(plist: String) {
         guard let root = Self.dictionary(plist), let running = root["Running"] as? Bool else { return nil }
         self.init(running: running, phase: running ? Self.phase(root["BackupPhase"] as? String) : .ready)
+        // Each phase fills its share of the progress bar: looking for changes 0.1, then copying 0.9.
+        let share = (root["FractionOfProgressBar"] as? Double).flatMap { $0 > 0 && $0 <= 1 ? $0 : nil }
+        if root["BackupPhase"] as? String == "FindingChanges", let share, let done = root["FractionDone"] as? Double {
+            percent = Self.percent(share * done)
+        }
         guard phase == .copying, let progress = root["Progress"] as? [String: Any] else { return }
-        if let fraction = progress["Percent"] as? Double, (0...1).contains(fraction) { percent = Int(fraction * 100) }
+        if let done = progress["Percent"] as? Double {
+            percent = Self.percent(done < 0 ? done : 1 - (share ?? 1) * (1 - done))
+        }
         // More than a month is no estimate, and Int() must not get infinity.
         if let seconds = progress["TimeRemaining"] as? Double, (0...2_678_400).contains(seconds) {
             remainingMinutes = Int((seconds / 60).rounded(.up))
         }
+    }
+
+    /// nil for macOS's -1, which stands for unknown.
+    private static func percent(_ fraction: Double) -> Int? {
+        (0...1).contains(fraction) ? Int((fraction * 100).rounded()) : nil
     }
 
     private static func phase(_ name: String?) -> Phase {

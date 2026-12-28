@@ -18,15 +18,31 @@ import Testing
 
     @Test func recordedPhases() throws {
         #expect(try status("Idle") == BackupStatus(running: false, phase: .ready))
-        for name in ["MountingDiskImage", "PreparingSourceVolumes", "FindingChanges"] {
+        for name in ["MountingDiskImage", "PreparingSourceVolumes"] {
             #expect(try status(name) == BackupStatus(running: true, phase: .preparing), "\(name)")
         }
+        #expect(try status("FindingChanges") == BackupStatus(running: true, phase: .preparing, percent: 7))
         for name in ["Finishing", "ThinningPostBackup"] {
             #expect(try status(name) == BackupStatus(running: true, phase: .finishing), "\(name)")
         }
-        #expect(try status("Copying") == BackupStatus(running: true, phase: .copying, percent: 56, remainingMinutes: 8))
+        #expect(try status("Copying") == BackupStatus(running: true, phase: .copying, percent: 61, remainingMinutes: 8))
         // The estimate is missing in the first minutes.
-        #expect(try status("Copying-no-estimate") == BackupStatus(running: true, phase: .copying, percent: 1))
+        #expect(try status("Copying-no-estimate") == BackupStatus(running: true, phase: .copying, percent: 12))
+    }
+
+    /// Seen by the user: System Settings said 35.8 % while Percent was between 0.28 and 0.29.
+    @Test func progressMatchesSystemSettings() {
+        func percent(_ done: String, share: String?) -> Int? {
+            let bar = share.map { "<key>FractionOfProgressBar</key><real>\($0)</real>" } ?? ""
+            return BackupStatus(plist: "<plist version=\"1.0\"><dict><key>Running</key><true/><key>BackupPhase</key><string>Copying</string>\(bar)<key>Progress</key><dict><key>Percent</key><real>\(done)</real></dict></dict></plist>")?.percent
+        }
+        #expect(percent("0.2867", share: "0.9") == 36)
+        #expect(percent("0", share: "0.9") == 10)
+        #expect(percent("1", share: "0.9") == 100)
+        #expect(percent("0.2867", share: nil) == 29)
+        #expect(percent("0.2867", share: "7") == 29)
+        #expect(percent("-1", share: "0.9") == nil)
+        #expect(percent("1.5", share: "0.9") == nil)
     }
 
     @Test func unknownThingsDoNotBreakIt() {
