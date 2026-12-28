@@ -43,15 +43,21 @@ private func parse(_ name: String, _ payload: String, _ list: [Shortcut] = [lamp
         #expect(lamp.key == Shortcut(id: idA.lowercased(), name: "Desk lamp").key)
     }
 
-    @Test func theSettingsShowMissingOnesFirst() {
-        let available = [Shortcut(id: UUID().uuidString, name: "Zoo"), Shortcut(id: idA.lowercased(), name: "Desk lamp")]
-        let rows = ShortcutChoice.all(allowed: [lamp, note], available: available)
-        #expect(rows.map(\.shortcut.title) == ["Note", "Desk lamp", "Zoo"])
-        #expect(rows.map(\.allowed) == [true, true, false])
-        #expect(rows.map(\.missing) == [true, false, false])
-        #expect(rows[0].shortcut.takesText)
-        // Not read yet: nothing is called missing.
+    @Test func theSettingsShowAllowedOnesFirst() {
+        let zoo = Shortcut(id: UUID().uuidString, name: "Zoo"), attic = Shortcut(id: UUID().uuidString, name: "attic")
+        let rows = ShortcutChoice.all(allowed: [note, lamp], available: [zoo, Shortcut(id: idA.lowercased(), name: "Desk lamp"), attic])
+        #expect(rows.map(\.shortcut.title) == ["Desk lamp", "Note", "attic", "Zoo"])
+        #expect(rows.map(\.allowed) == [true, true, false, false])
+        #expect(rows.map(\.missing) == [false, true, false, false])
+        #expect(rows.allowed == [Shortcut(id: idA, name: "Desk lamp"), note])
+        // Not readable: nothing is called missing.
         #expect(ShortcutChoice.all(allowed: [lamp], available: nil) == [.init(shortcut: lamp, allowed: true, missing: false)])
+    }
+
+    @Test func theSearchIgnoresCaseAndAccents() {
+        let row = ShortcutChoice(shortcut: .init(id: idA, name: "mac2MQTT Büro (Licht)"), allowed: true, missing: false)
+        for search in ["", "  ", "MAC2mqtt", "buro", "BÜRO", "(licht", " Licht "] { #expect(row.matches(search), "\(search)") }
+        for search in ["Lampe", "mac2MQTT Licht", ".*"] { #expect(!row.matches(search), "\(search)") }
     }
 
     @Test func settingIsOffByDefaultAndSurvivesSaving() throws {

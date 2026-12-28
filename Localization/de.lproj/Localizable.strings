@@ -262,6 +262,8 @@
 "Allow %@" = "%@ erlauben";
 "Text input" = "Texteingabe";
 "Text input for %@" = "Texteingabe für %@";
+"Search shortcuts" = "Kurzbefehle suchen";
+"No shortcut with this name" = "Kein Kurzbefehl mit diesem Namen";
 "Not found" = "Nicht gefunden";
 "This shortcut is no longer in the Shortcuts app." = "Diesen Kurzbefehl gibt es in der App „Kurzbefehle“ nicht mehr.";
 "There are no shortcuts on this Mac yet. Create them in the Shortcuts app." = "Auf diesem Mac gibt es noch keine Kurzbefehle. Du legst sie in der App „Kurzbefehle“ an.";

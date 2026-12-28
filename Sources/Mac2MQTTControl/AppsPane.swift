@@ -18,7 +18,7 @@ struct AppsPane: View {
                 }
             }
             Section {
-                ShortcutList(model: model)
+                ShortcutSection(model: model)
             } header: {
                 Text("Shortcuts")
             } footer: {
@@ -34,85 +34,56 @@ struct AppsPane: View {
     }
 }
 
-private struct ShortcutList: View {
+private struct ShortcutSection: View {
     @Bindable var model: SettingsModel
 
     var body: some View {
-        let rows = model.shortcutChoices
-        // Not before the list is there: a table that grows while it appears makes AppKit warn about reentrant changes.
-        if rows.isEmpty || model.shortcutsLoaded == nil {
-            switch model.shortcutsLoaded {
-            case nil: ProgressView().controlSize(.small)
-            case true?: Text("There are no shortcuts on this Mac yet. Create them in the Shortcuts app.").foregroundStyle(.secondary)
-            case false?: unreadable
+        if let rows = model.shortcutRows {
+            if model.shortcutsUnreadable {
+                Label("The list of shortcuts could not be read. Open these settings again to retry.", systemImage: "exclamationmark.triangle")
+            } else if rows.isEmpty {
+                Text("There are no shortcuts on this Mac yet. Create them in the Shortcuts app.").foregroundStyle(.secondary)
+            }
+            if !rows.isEmpty {
+                ShortcutList(rows: rows, onChange: model.choose)
+                    .frame(height: 300)
             }
         } else {
-            if model.shortcutsLoaded == false { unreadable }
-            Table(rows) {
-                TableColumn("Shortcut") { row in
-                    HStack(spacing: 6) {
-                        Text(verbatim: row.shortcut.title).lineLimit(1).truncationMode(.middle)
-                        if row.missing {
-                            Label("Not found", systemImage: "exclamationmark.triangle.fill")
-                                .font(.footnote)
-                                .foregroundStyle(.orange)
-                                .help("This shortcut is no longer in the Shortcuts app.")
-                        }
-                    }
-                }
-                TableColumn("Allow") { row in
-                    Toggle(isOn: Binding(get: { row.allowed }, set: { model.allow(row.shortcut, $0) })) { Text("Allow \(row.shortcut.title)") }
-                        .labelsHidden()
-                }
-                .width(80)
-                TableColumn("Text input") { row in
-                    Toggle(isOn: Binding(get: { row.shortcut.takesText }, set: { model.setTextInput(row.shortcut, $0) })) {
-                        Text("Text input for \(row.shortcut.title)")
-                    }
-                    .labelsHidden()
-                    .disabled(!row.allowed)
-                }
-                .width(90)
-            }
-            .toggleStyle(.checkbox)
-            .frame(height: 260)
+            ProgressView().controlSize(.small)
         }
     }
+}
 
-    private var unreadable: some View {
-        Label("The list of shortcuts could not be read. Open these settings again to retry.", systemImage: "exclamationmark.triangle")
+private struct ShortcutList: NSViewRepresentable {
+    let rows: [ShortcutChoice]
+    let onChange: ([ShortcutChoice]) -> Void
+
+    func makeNSView(context: Context) -> ShortcutListView {
+        let view = ShortcutListView()
+        view.rows = rows
+        view.onChange = onChange
+        return view
+    }
+
+    func updateNSView(_ view: ShortcutListView, context: Context) {
+        if view.rows != rows { view.rows = rows }
     }
 }
 
 extension SettingsModel {
-    var shortcutChoices: [ShortcutChoice] { ShortcutChoice.all(allowed: config.allowedShortcuts, available: availableShortcuts) }
-    /// nil while loading, false if it failed.
-    var shortcutsLoaded: Bool? { shortcutsAsked ? availableShortcuts != nil : nil }
-
     /// Only while the list is on screen; the names go nowhere else.
     func loadShortcuts() async {
-        let list = await Task.detached { () -> [Shortcut]? in
+        let available = await Task.detached { () -> [Shortcut]? in
             guard let answer = try? ToolRunner.run("/usr/bin/shortcuts", ["list", "--show-identifiers"], timeout: 10), answer.status == 0 else { return nil }
             return [Shortcut](listing: answer.output)
         }.value
-        availableShortcuts = list
-        shortcutsAsked = true
+        shortcutsUnreadable = available == nil
+        shortcutRows = ShortcutChoice.all(allowed: config.allowedShortcuts, available: available)
     }
 
-    func allow(_ shortcut: Shortcut, _ allowed: Bool) {
-        var list = config.allowedShortcuts.filter { $0.id.caseInsensitiveCompare(shortcut.id) != .orderedSame }
-        if allowed { list.append(Shortcut(id: shortcut.id, name: shortcut.name)) }
-        save(list)
-    }
-
-    func setTextInput(_ shortcut: Shortcut, _ on: Bool) {
-        save(config.allowedShortcuts.map { entry in
-            entry.id.caseInsensitiveCompare(shortcut.id) == .orderedSame ? Shortcut(id: entry.id, name: entry.name, input: on ? true : nil) : entry
-        })
-    }
-
-    private func save(_ list: [Shortcut]) {
-        config.shortcuts = list.isEmpty ? nil : list.renamed(after: availableShortcuts ?? [])
+    func choose(_ rows: [ShortcutChoice]) {
+        shortcutRows = rows
+        config.shortcuts = rows.allowed.isEmpty ? nil : rows.allowed
     }
 }
 

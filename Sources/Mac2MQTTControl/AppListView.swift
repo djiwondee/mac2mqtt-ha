@@ -203,16 +203,7 @@ final class AppListView: NSView, NSTableViewDataSource, NSTableViewDelegate {
     }
 
     private func tick(_ on: Bool, _ label: String, enabled: Bool = true) -> NSView {
-        let box = NSButton(checkboxWithTitle: "", target: self, action: #selector(tickChanged))
-        box.state = on ? .on : .off
-        box.isEnabled = enabled
-        box.setAccessibilityLabel(label)
-        box.translatesAutoresizingMaskIntoConstraints = false
-        let cell = NSTableCellView()
-        cell.addSubview(box)
-        NSLayoutConstraint.activate([box.centerXAnchor.constraint(equalTo: cell.centerXAnchor),
-                                     box.centerYAnchor.constraint(equalTo: cell.centerYAnchor)])
-        return cell
+        tickCell(on, label, enabled: enabled, target: self, action: #selector(tickChanged))
     }
 
     private func nameCell(_ entry: AppEntry) -> NSView {
@@ -262,6 +253,20 @@ final class AppListView: NSView, NSTableViewDataSource, NSTableViewDelegate {
         move(IndexSet(rows), before: row)
         return true
     }
+}
+
+/// A centred checkbox without a title; the label is for VoiceOver.
+@MainActor func tickCell(_ on: Bool, _ label: String, enabled: Bool, target: AnyObject, action: Selector) -> NSView {
+    let box = NSButton(checkboxWithTitle: "", target: target, action: action)
+    box.state = on ? .on : .off
+    box.isEnabled = enabled
+    box.setAccessibilityLabel(label)
+    box.translatesAutoresizingMaskIntoConstraints = false
+    let cell = NSTableCellView()
+    cell.addSubview(box)
+    NSLayoutConstraint.activate([box.centerXAnchor.constraint(equalTo: cell.centerXAnchor),
+                                 box.centerYAnchor.constraint(equalTo: cell.centerYAnchor)])
+    return cell
 }
 
 /// Löscht die Auswahl auch mit der Rückschritt- oder Entfernen-Taste.

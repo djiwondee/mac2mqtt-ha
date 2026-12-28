@@ -250,7 +250,7 @@ Whether the Mac is announced, its name, the area and the language of the entity 
 ### Apps
 One list of apps with two ticks. *Start* lets Home Assistant open the app; its *App* selection has the order of this list. *Monitor* shows Home Assistant whether the app is running, see [Monitored apps](#monitored-apps). An app without a tick is not saved. An app that is not found on this Mac stays on the list, but cannot be monitored.
 
-Below it is the list of your shortcuts, see [Shortcuts](#shortcuts). It is read each time you open this section. An allowed shortcut that is no longer in the Shortcuts app is marked *Not found*.
+Below it is the list of your shortcuts, see [Shortcuts](#shortcuts). It is read each time you open this section and starts with the shortcuts you have allowed. The search field only filters what you see; hidden shortcuts keep their ticks. An allowed shortcut that is no longer in the Shortcuts app is marked *Not found*.
 
 ### System
 The switches for [macOS updates](#macos-updates) and [Time Machine](#time-machine).

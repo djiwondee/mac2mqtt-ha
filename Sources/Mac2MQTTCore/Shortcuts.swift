@@ -56,25 +56,33 @@ extension [Shortcut] {
 }
 
 /// A row of the list in the settings.
-public struct ShortcutChoice: Equatable, Identifiable, Sendable {
-    public let shortcut: Shortcut
-    public let allowed: Bool
+public struct ShortcutChoice: Equatable, Sendable {
+    public var shortcut: Shortcut
+    public var allowed: Bool
     /// Allowed, but no longer in the Shortcuts app.
     public let missing: Bool
-    public var id: String { shortcut.id.lowercased() }
 
-    /// All shortcuts of this Mac by name, after the missing ones.
-    /// - Parameter available: nil if the list could not be read (yet); then only the allowed ones are known.
+    /// The allowed ones by name, then all others of this Mac by name. Made once when the list is
+    /// opened, so that a row does not jump when it is ticked.
+    /// - Parameter available: nil if the list could not be read; then only the allowed ones are known.
     public static func all(allowed: [Shortcut], available: [Shortcut]?) -> [ShortcutChoice] {
-        let allowedNow = allowed.renamed(after: available ?? [])
-        let gone = allowedNow.filter { available?.first(id: $0.id) == nil }
-            .map { ShortcutChoice(shortcut: $0, allowed: true, missing: available != nil) }
-        let present = (available ?? []).sorted { $0.title.localizedStandardCompare($1.title) == .orderedAscending }.map {
-            let chosen = allowedNow.first(id: $0.id)
-            return ShortcutChoice(shortcut: chosen ?? $0, allowed: chosen != nil, missing: false)
+        func sorted(_ list: [Shortcut]) -> [Shortcut] { list.sorted { $0.title.localizedStandardCompare($1.title) == .orderedAscending } }
+        return sorted(allowed.renamed(after: available ?? [])).map {
+            ShortcutChoice(shortcut: $0, allowed: true, missing: available != nil && available?.first(id: $0.id) == nil)
+        } + sorted((available ?? []).filter { allowed.first(id: $0.id) == nil }).map {
+            ShortcutChoice(shortcut: $0, allowed: false, missing: false)
         }
-        return gone + present
     }
+
+    /// For the search field: any part of the name, without regard to case and accents.
+    public func matches(_ search: String) -> Bool {
+        let search = search.trimmingCharacters(in: .whitespacesAndNewlines)
+        return search.isEmpty || shortcut.title.range(of: search, options: [.caseInsensitive, .diacriticInsensitive]) != nil
+    }
+}
+
+extension [ShortcutChoice] {
+    public var allowed: [Shortcut] { filter(\.allowed).map(\.shortcut) }
 }
 
 public struct ShortcutRequest: Equatable, Sendable {

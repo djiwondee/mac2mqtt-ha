@@ -43,9 +43,9 @@ final class SettingsModel {
             config.appMonitor = appEntries.monitored.isEmpty ? nil : appEntries.monitored
         }
     }
-    /// The shortcuts of this Mac; nil if they were not read.
-    var availableShortcuts: [Shortcut]?
-    var shortcutsAsked = false
+    /// The rows under Shortcuts; nil until macOS has named the shortcuts.
+    var shortcutRows: [ShortcutChoice]?
+    var shortcutsUnreadable = false
     var notificationsAllowed: Bool?
     /// Whether Time Machine has a backup disk; nil while unknown.
     var hasBackupDisk: Bool?
