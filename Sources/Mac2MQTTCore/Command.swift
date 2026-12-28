@@ -21,6 +21,9 @@ public enum Command: Equatable, Sendable {
     case media(MediaPlaybackCommand)
     case snapshot
     case cameraStream(Bool)
+    /// Opens Software Update on the Mac. Installing stays with the person in front of it.
+    case openSoftwareUpdate
+    case checkUpdates
 
     public static let maxTextLength = 2000
 
@@ -84,6 +87,9 @@ public enum Command: Equatable, Sendable {
             case "off": return .cameraStream(false)
             default: throw invalid("on or off")
             }
+        case "macos_update", "check_updates":
+            guard features.softwareUpdates else { throw Rejected(description: "\(name): macOS updates are turned off in the settings") }
+            return try name == "check_updates" ? expect("check", as: .checkUpdates) : expect("install", as: .openSoftwareUpdate)
         case "say":
             return .say(try text(value, name))
         case "notification":
@@ -143,6 +149,8 @@ extension Command {
         case .media(let command): "media_playback \(command.rawValue)"
         case .snapshot: "snapshot"
         case .cameraStream(let on): "camera_stream \(on ? "on" : "off")"
+        case .openSoftwareUpdate: "open Software Update"
+        case .checkUpdates: "check for macOS updates"
         }
     }
 }

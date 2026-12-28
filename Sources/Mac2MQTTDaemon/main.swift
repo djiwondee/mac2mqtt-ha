@@ -652,6 +652,11 @@ func deviceID(fallback: String) -> String {
     return SHA256.hash(data: Data((uuid ?? fallback).utf8)).prefix(6).map { String(format: "%02x", $0) }.joined()
 }
 
+func macOSVersion() -> String {
+    let version = ProcessInfo.processInfo.operatingSystemVersion
+    return "\(version.majorVersion).\(version.minorVersion)" + (version.patchVersion > 0 ? ".\(version.patchVersion)" : "")
+}
+
 func hardwareModel() -> String {
     var size = 0
     guard sysctlbyname("hw.model", nil, &size, nil, 0) == 0, size > 0 else { return "Mac" }
@@ -745,6 +750,10 @@ final class Daemon: NSObject, CocoaMQTTDelegate, @unchecked Sendable {
     private var clearedWakePort = false
     private var clearedBrightness = false
     private var clearedMedia = false
+    private var softwareUpdates: SoftwareUpdates?
+    /// Only on the workQueue: the last answer about updates. The outer nil means there was none yet.
+    private var updateList: SoftwareUpdateList??
+    private var clearedUpdates = false
     /// Only on the commandQueue.
     private var pendingApp = PendingApp()
 
@@ -831,6 +840,7 @@ final class Daemon: NSObject, CocoaMQTTDelegate, @unchecked Sendable {
         registerSignals()
         startNetworkWake()
         startAppMonitor()
+        startSystemStatus()
         requestCameraPermission()
         stream.onChange = { [weak self] on, clients in
             guard let self else { return }
@@ -1034,14 +1044,13 @@ final class Daemon: NSObject, CocoaMQTTDelegate, @unchecked Sendable {
     private func publishDiscovery() {
         networkIdentity = primaryNetworkIdentity(pathMonitor.currentPath)
         guard config.discoveryEnabled else { return }
-        let version = ProcessInfo.processInfo.operatingSystemVersion
         let hasBattery = batteryStatus() != nil
         let features = Features(config: config, hasBattery: hasBattery,
                                 hasBrightness: config.brightnessEnabled && DisplayBrightness.shared.isSupported(isLaptop: hasBattery),
                                 screenSavers: installedScreenSavers().map(\.name), monitoredApps: monitoredApps)
         var discovery = Discovery(
             device: .init(id: deviceIdentifier, name: config.computerName, model: hardwareModel(),
-                          osVersion: "\(version.majorVersion).\(version.minorVersion)" + (version.patchVersion > 0 ? ".\(version.patchVersion)" : ""),
+                          osVersion: macOSVersion(),
                           suggestedArea: config.homeAssistant?.suggestedArea, mac: networkIdentity?.mac),
             baseTopic: baseTopic, prefix: config.discoveryPrefix, version: appVersion, features: features, language: config.language)
         if variableEntities.remember(discovery.variableComponents) {
@@ -1076,6 +1085,8 @@ final class Daemon: NSObject, CocoaMQTTDelegate, @unchecked Sendable {
         for field in ["say", "notification"] { publishStatusTopic(field, Discovery.textFieldState(busy: false)) }
         publishStreamStatus(on: stream.isOn, clients: stream.clients)
         publishAppStatuses()
+        softwareUpdates?.checkIfDue()
+        publishUpdates()
     }
 
     private var streamSettings: StreamSettings {
@@ -1166,6 +1177,40 @@ final class Daemon: NSObject, CocoaMQTTDelegate, @unchecked Sendable {
                 self.appStatuses = statuses
                 if self.reporting { self.publishAppStatuses() }
             }
+        }
+    }
+
+    private func startSystemStatus() {
+        if config.softwareUpdatesEnabled {
+            softwareUpdates = SoftwareUpdates(simulated: config.simulatedUpdate(appVersion: appVersion)) { [weak self, workQueue] list in
+                workQueue.async { [weak self] in
+                    guard let self else { return }
+                    self.updateList = .some(list)
+                    if self.reporting { self.publishUpdates() }
+                }
+            }
+        }
+    }
+
+    /// Only on the workQueue.
+    private func publishUpdates() {
+        guard config.softwareUpdatesEnabled else {
+            if !clearedUpdates { for topic in ["macos_update", "pending_updates", "updates_known"] { clearRetainedStatusTopic(topic) } }
+            clearedUpdates = true
+            return
+        }
+        guard let updateList else { return }
+        if let updateList { publishStatusTopic("macos_update", updateList.updatePayload(installed: macOSVersion())) }
+        publishStatusTopic("pending_updates", SoftwareUpdateList.pendingPayload(updateList))
+        publishStatusTopic("updates_known", String(updateList != nil))
+    }
+
+    /// Installs nothing: that needs somebody at the Mac, who sees what it is and enters the password.
+    private func openSoftwareUpdate() throws {
+        _ = try runProcess("/usr/bin/open", ["x-apple.systempreferences:com.apple.Software-Update-Settings.extension"])
+        let text = config.language.updateNotification
+        do { try showNotification(title: text.title, message: text.message) } catch {
+            logMessage("The notification about the update could not be shown: \(error)", .warning)
         }
     }
 
@@ -1308,6 +1353,7 @@ final class Daemon: NSObject, CocoaMQTTDelegate, @unchecked Sendable {
             self.publishAlive()
             self.lockedState = isSessionLocked()
             self.publishStatus()
+            self.softwareUpdates?.checkIfDue()
         }
         aliveTimer.resume()
         self.aliveTimer = aliveTimer
@@ -1536,6 +1582,10 @@ final class Daemon: NSObject, CocoaMQTTDelegate, @unchecked Sendable {
         case .media(let media): try controlMedia(media)
         case .snapshot: publishSnapshot(try CameraSnapshot.capture(device: config.camera?.device))
         case .cameraStream(let on): try setCameraStream(on)
+        case .openSoftwareUpdate: try openSoftwareUpdate()
+        case .checkUpdates:
+            guard let softwareUpdates else { return }
+            try softwareUpdates.search()
         }
     }
 

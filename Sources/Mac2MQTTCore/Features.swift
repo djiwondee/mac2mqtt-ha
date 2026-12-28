@@ -13,6 +13,8 @@ public struct Features: Equatable, Sendable {
     public var cameraStream = false
     /// Whether waking over the network is on; adds the "Wake port" sensor.
     public var networkWake = false
+    /// Whether Home Assistant sees the updates that macOS offers.
+    public var softwareUpdates = false
     /// Apps that may be started, as listed in the settings.
     public var apps: [String] = []
     /// Names of the installed screen savers.
@@ -32,6 +34,7 @@ public struct Features: Equatable, Sendable {
         snapshots = config.snapshotsEnabled
         cameraStream = config.streamEnabled
         networkWake = config.networkWakeEnabled
+        softwareUpdates = config.softwareUpdatesEnabled
         apps = config.allowedApps
         self.screenSavers = screenSavers
         self.monitoredApps = monitoredApps

@@ -67,6 +67,7 @@ public struct Discovery {
          "wake_port": "sensor", "brightness": "number", "lock_screen": "button",
          "media_playing": "binary_sensor", "media_title": "sensor", "media_artist": "sensor", "media_app": "sensor",
          "media_playback": "switch", "play_pause": "button",
+         "macos_update": "update", "pending_updates": "sensor", "check_updates": "button",
          AppMonitorState.activeAppKey: "sensor",
          // bis 1.0b: Rohwerte wie „ac_power“, die Home Assistant nicht übersetzen kann
          "power_source": "sensor"]
@@ -214,6 +215,24 @@ public struct Discovery {
             ])
         }
 
+        if features.softwareUpdates {
+            // Home Assistant lists an update under Settings only if it has an install button.
+            add("macos_update", "update", "macOS update", [
+                "state_topic": status("macos_update"), "command_topic": command("macos_update"), "payload_install": "install"
+            ])
+            // Once Home Assistant knows a version it cannot forget it, so "unknown" has to be "unavailable".
+            for key in ["availability_topic", "payload_available", "payload_not_available"] { result["macos_update"]?[key] = nil }
+            result["macos_update"]?["availability"] = ["alive", "updates_known"].map {
+                ["topic": status($0), "payload_available": "true", "payload_not_available": "false"]
+            }
+            result["macos_update"]?["availability_mode"] = "all"
+            add("pending_updates", "sensor", "Pending updates", icon: "mdi:package-down", [
+                "state_topic": status("pending_updates"), "value_template": "{{ value_json.count }}",
+                "json_attributes_topic": status("pending_updates"),
+                "json_attributes_template": "{{ {'updates': value_json.updates} | to_json }}"
+            ])
+            button("check_updates", "Check for updates", icon: "mdi:update", command: "check_updates", press: "check")
+        }
         if features.snapshots {
             add("snapshot", "image", "Camera snapshot", icon: "mdi:camera", [
                 "image_topic": status("snapshot"), "content_type": "image/jpeg"

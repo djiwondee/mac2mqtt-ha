@@ -18,6 +18,13 @@ public enum Language: String, CaseIterable, Sendable {
 }
 
 extension Language {
+    /// Shown on the Mac when somebody presses Install in Home Assistant.
+    public var updateNotification: (title: String, message: String) {
+        self == .german
+            ? ("macOS-Update", "Home Assistant bittet um die Installation eines Updates. Bitte in „Softwareupdate“ bestätigen.")
+            : ("macOS update", "Home Assistant asks for an update to be installed. Please confirm it in Software Update.")
+    }
+
     /// Deutsche Namen der Entitäten; die englischen stehen in `Discovery`.
     static let germanNames = [
         "alive": "Erreichbar",
@@ -49,6 +56,9 @@ extension Language {
         "app": "App",
         "active_app": "Aktive App",
         "screensaver": "Bildschirmschoner",
+        "macos_update": "macOS-Update",
+        "pending_updates": "Ausstehende Updates",
+        "check_updates": "Nach Updates suchen",
         "snapshot": "Kamerabild",
         "take_snapshot": "Schnappschuss aufnehmen",
         "camera_stream": "Kamerastream",

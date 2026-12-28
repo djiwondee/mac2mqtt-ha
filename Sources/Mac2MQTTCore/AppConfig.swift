@@ -114,6 +114,17 @@ public struct AppConfig: Codable, Equatable, Sendable {
         public init(enabled: Bool? = nil) { self.enabled = enabled }
     }
 
+    public struct SoftwareUpdates: Codable, Equatable, Sendable {
+        public var enabled: Bool?
+        /// Pretends that this macOS version is available, to test how Home Assistant shows it. Betas only.
+        public var simulate: String?
+
+        public init(enabled: Bool? = nil, simulate: String? = nil) {
+            self.enabled = enabled
+            self.simulate = simulate
+        }
+    }
+
     public var computerName: String
     public var mqtt: MQTT
     public var topics: Topics
@@ -127,10 +138,11 @@ public struct AppConfig: Codable, Equatable, Sendable {
     public var display: Display?
     public var lock: Feature?
     public var media: Feature?
+    public var softwareUpdates: SoftwareUpdates?
 
     public init(computerName: String, mqtt: MQTT, topics: Topics,
                 homeAssistant: HomeAssistant? = nil, apps: [String]? = nil, appMonitor: [String]? = nil, camera: Camera? = nil, wake: Wake? = nil,
-                display: Display? = nil, lock: Feature? = nil, media: Feature? = nil) {
+                display: Display? = nil, lock: Feature? = nil, media: Feature? = nil, softwareUpdates: SoftwareUpdates? = nil) {
         self.computerName = computerName
         self.mqtt = mqtt
         self.topics = topics
@@ -142,6 +154,7 @@ public struct AppConfig: Codable, Equatable, Sendable {
         self.display = display
         self.lock = lock
         self.media = media
+        self.softwareUpdates = softwareUpdates
     }
 
     public var baseTopic: String { "\(topics.base)/\(computerName)" }
@@ -158,6 +171,7 @@ public struct AppConfig: Codable, Equatable, Sendable {
             + "area \(area), camera \(snapshotsEnabled ? "on" : "off"), stream \(streamEnabled ? "allowed" : "off"), "
             + "network wake \(networkWakeEnabled ? "on (UDP \(networkWakePort))" : "off"), "
             + "brightness \(brightnessEnabled ? "on" : "off"), lock \(lockEnabled ? "on" : "off"), media \(mediaEnabled ? "on" : "off"), "
+            + "macOS updates \(softwareUpdatesEnabled ? "on" : "off"), "
             + "apps \(appList.isEmpty ? "none" : appList.joined(separator: ", ")), "
             + "monitored apps \(monitoredAppIDs.isEmpty ? "none" : monitoredAppIDs.joined(separator: ", "))"
     }
@@ -171,6 +185,14 @@ public struct AppConfig: Codable, Equatable, Sendable {
     public var lockEnabled: Bool { lock?.enabled ?? true }
     /// Whether the service reads what is playing and may control playback.
     public var mediaEnabled: Bool { media?.enabled ?? true }
+    /// Whether Home Assistant sees the updates macOS offers, and may open Software Update.
+    public var softwareUpdatesEnabled: Bool { softwareUpdates?.enabled ?? false }
+    /// The version to simulate, only in betas of this app.
+    public func simulatedUpdate(appVersion: String) -> String? {
+        guard softwareUpdatesEnabled, AppVersion(appVersion)?.isPrerelease == true,
+              let version = softwareUpdates?.simulate?.trimmingCharacters(in: .whitespaces), AppVersion(version) != nil else { return nil }
+        return version
+    }
     public var networkWakeEnabled: Bool { wake?.enabled ?? false }
     public var networkWakePort: Int { NetworkWake.port(wake?.port) }
     public var discoveryPrefix: String {
