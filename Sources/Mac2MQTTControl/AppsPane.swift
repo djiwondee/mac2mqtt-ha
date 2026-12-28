@@ -39,7 +39,8 @@ private struct ShortcutList: View {
 
     var body: some View {
         let rows = model.shortcutChoices
-        if rows.isEmpty {
+        // Not before the list is there: a table that grows while it appears makes AppKit warn about reentrant changes.
+        if rows.isEmpty || model.shortcutsLoaded == nil {
             switch model.shortcutsLoaded {
             case nil: ProgressView().controlSize(.small)
             case true?: Text("There are no shortcuts on this Mac yet. Create them in the Shortcuts app.").foregroundStyle(.secondary)
