@@ -745,6 +745,8 @@ final class Daemon: NSObject, CocoaMQTTDelegate, @unchecked Sendable {
     private var clearedWakePort = false
     private var clearedBrightness = false
     private var clearedMedia = false
+    /// Only on the commandQueue.
+    private var pendingApp = PendingApp()
 
     /// Bei „Offline“ (Ruhezustand, Beenden) wartet der Dienst kurz auf die Bestätigung des Brokers.
     private static let offlineTimeout: TimeInterval = 2
@@ -1454,6 +1456,19 @@ final class Daemon: NSObject, CocoaMQTTDelegate, @unchecked Sendable {
             self.publishLockStatus()
             logMessage("Screen unlocked")
         }
+        // The lock screen needs a moment to go away.
+        commandQueue.asyncAfter(deadline: .now() + 1) { [weak self] in self?.openPendingApp() }
+    }
+
+    /// Only on the commandQueue.
+    private func openPendingApp() {
+        guard !isSessionLocked(), let name = pendingApp.take(at: Date()) else { return }
+        do {
+            try launchOrActivateApp(name)
+            logMessage("Brought to the front after unlocking: \(name)")
+        } catch {
+            logMessage("App could not be brought to the front after unlocking: \(name): \(error)", .error)
+        }
     }
 
     private func handleCommand(topic: String, payload: String) {
@@ -1514,6 +1529,8 @@ final class Daemon: NSObject, CocoaMQTTDelegate, @unchecked Sendable {
             try startScreenSaver()
             confirmSelection("screensaver", name)
         case .app(let name):
+            // It starts right away, so that it can work behind the lock screen, for example to play music.
+            if isSessionLocked() { pendingApp.choose(name, at: Date()) }
             try launchOrActivateApp(name)
             confirmSelection("app", name)
         case .media(let media): try controlMedia(media)
