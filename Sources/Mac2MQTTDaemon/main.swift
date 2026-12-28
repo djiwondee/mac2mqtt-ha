@@ -750,6 +750,9 @@ final class Daemon: NSObject, CocoaMQTTDelegate, @unchecked Sendable {
     private var clearedWakePort = false
     private var clearedBrightness = false
     private var clearedMedia = false
+    /// Only on the workQueue; nil while it is turned off in the settings.
+    private var timeMachine: TimeMachine?
+    private var clearedBackup = false
     private var softwareUpdates: SoftwareUpdates?
     /// Only on the workQueue: the last answer about updates. The outer nil means there was none yet.
     private var updateList: SoftwareUpdateList??
@@ -894,6 +897,7 @@ final class Daemon: NSObject, CocoaMQTTDelegate, @unchecked Sendable {
             asleep = true
             // Always off after sleep: the stream has to be switched on again on purpose.
             stream.stop(reason: "sleep")
+            workQueue.async { [weak self] in self?.timeMachine?.pause() }
             goOffline { [weak self] in
                 guard let self else { return }
                 IOAllowPowerChange(self.powerPort, argument)
@@ -1047,6 +1051,7 @@ final class Daemon: NSObject, CocoaMQTTDelegate, @unchecked Sendable {
         let hasBattery = batteryStatus() != nil
         let features = Features(config: config, hasBattery: hasBattery,
                                 hasBrightness: config.brightnessEnabled && DisplayBrightness.shared.isSupported(isLaptop: hasBattery),
+                                hasBackupDisk: timeMachine?.hasDisk ?? false,
                                 screenSavers: installedScreenSavers().map(\.name), monitoredApps: monitoredApps)
         var discovery = Discovery(
             device: .init(id: deviceIdentifier, name: config.computerName, model: hardwareModel(),
@@ -1075,6 +1080,7 @@ final class Daemon: NSObject, CocoaMQTTDelegate, @unchecked Sendable {
     /// Nach dem Verbinden alles senden: Änderungen während einer toten Verbindung sind nie angekommen.
     private func publishEverything() {
         lastPublished.removeAll()
+        timeMachine?.lookForDisk()
         publishDiscovery()
         publishAlive()
         publishStatus(forceMedia: true)
@@ -1085,6 +1091,8 @@ final class Daemon: NSObject, CocoaMQTTDelegate, @unchecked Sendable {
         for field in ["say", "notification"] { publishStatusTopic(field, Discovery.textFieldState(busy: false)) }
         publishStreamStatus(on: stream.isOn, clients: stream.clients)
         publishAppStatuses()
+        timeMachine?.refresh()
+        publishBackupStatus()
         softwareUpdates?.checkIfDue()
         publishUpdates()
     }
@@ -1181,6 +1189,12 @@ final class Daemon: NSObject, CocoaMQTTDelegate, @unchecked Sendable {
     }
 
     private func startSystemStatus() {
+        if config.timeMachineEnabled {
+            timeMachine = TimeMachine(queue: workQueue) { [weak self] in
+                guard let self, self.reporting else { return }
+                self.publishBackupStatus()
+            }
+        }
         if config.softwareUpdatesEnabled {
             softwareUpdates = SoftwareUpdates(simulated: config.simulatedUpdate(appVersion: appVersion)) { [weak self, workQueue] list in
                 workQueue.async { [weak self] in
@@ -1190,6 +1204,18 @@ final class Daemon: NSObject, CocoaMQTTDelegate, @unchecked Sendable {
                 }
             }
         }
+    }
+
+    /// Only on the workQueue.
+    private func publishBackupStatus() {
+        guard let timeMachine, timeMachine.hasDisk else {
+            if !clearedBackup { for topic in BackupStatus.keys { clearRetainedStatusTopic(topic) } }
+            clearedBackup = true
+            return
+        }
+        clearedBackup = false
+        guard let status = timeMachine.status else { return }
+        for (topic, value) in status.statuses(finishedAt: timeMachine.finishedAt, language: config.language) { publishStatusTopic(topic, value) }
     }
 
     /// Only on the workQueue.
@@ -1353,6 +1379,7 @@ final class Daemon: NSObject, CocoaMQTTDelegate, @unchecked Sendable {
             self.publishAlive()
             self.lockedState = isSessionLocked()
             self.publishStatus()
+            self.timeMachine?.minuteTick()
             self.softwareUpdates?.checkIfDue()
         }
         aliveTimer.resume()

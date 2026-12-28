@@ -13,6 +13,8 @@ public struct Features: Equatable, Sendable {
     public var cameraStream = false
     /// Whether waking over the network is on; adds the "Wake port" sensor.
     public var networkWake = false
+    /// Turned on in the settings, and Time Machine has a backup disk.
+    public var backup = false
     /// Whether Home Assistant sees the updates that macOS offers.
     public var softwareUpdates = false
     /// Apps that may be started, as listed in the settings.
@@ -25,7 +27,7 @@ public struct Features: Equatable, Sendable {
 
     public init() {}
 
-    public init(config: AppConfig, hasBattery: Bool, hasBrightness: Bool, screenSavers: [String],
+    public init(config: AppConfig, hasBattery: Bool, hasBrightness: Bool, hasBackupDisk: Bool = false, screenSavers: [String],
                 monitoredApps: [MonitoredApp] = []) {
         battery = hasBattery
         brightness = hasBrightness && config.brightnessEnabled
@@ -34,6 +36,7 @@ public struct Features: Equatable, Sendable {
         snapshots = config.snapshotsEnabled
         cameraStream = config.streamEnabled
         networkWake = config.networkWakeEnabled
+        backup = hasBackupDisk && config.timeMachineEnabled
         softwareUpdates = config.softwareUpdatesEnabled
         apps = config.allowedApps
         self.screenSavers = screenSavers

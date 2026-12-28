@@ -68,6 +68,8 @@ public struct Discovery {
          "media_playing": "binary_sensor", "media_title": "sensor", "media_artist": "sensor", "media_app": "sensor",
          "media_playback": "switch", "play_pause": "button",
          "macos_update": "update", "pending_updates": "sensor", "check_updates": "button",
+         "backup_running": "binary_sensor", "backup_phase": "sensor", "backup_progress": "sensor",
+         "backup_remaining": "sensor", "backup_finished_at": "sensor",
          AppMonitorState.activeAppKey: "sensor",
          // bis 1.0b: Rohwerte wie „ac_power“, die Home Assistant nicht übersetzen kann
          "power_source": "sensor"]
@@ -233,6 +235,25 @@ public struct Discovery {
             ])
             button("check_updates", "Check for updates", icon: "mdi:update", command: "check_updates", press: "check")
         }
+        if features.backup {
+            binarySensor("backup_running", "Backup running", ["device_class": "running"])
+            add("backup_phase", "sensor", "Backup phase", icon: "mdi:backup-restore", [
+                "state_topic": status("backup_phase"), "device_class": "enum",
+                "options": BackupStatus.Phase.allCases.map(language.name(of:))
+            ])
+            add("backup_progress", "sensor", "Backup progress", icon: "mdi:progress-upload", [
+                "state_topic": status("backup_progress"), "unit_of_measurement": "%"
+            ])
+            // Hidden until somebody turns it on in Home Assistant, because macOS's estimate is often far off.
+            add("backup_remaining", "sensor", "Backup time remaining", [
+                "state_topic": status("backup_remaining"), "device_class": "duration", "unit_of_measurement": "min",
+                "enabled_by_default": false
+            ])
+            add("backup_finished_at", "sensor", "Last backup run ended", [
+                "state_topic": status("backup_finished_at"), "device_class": "timestamp"
+            ])
+        }
+
         if features.snapshots {
             add("snapshot", "image", "Camera snapshot", icon: "mdi:camera", [
                 "image_topic": status("snapshot"), "content_type": "image/jpeg"

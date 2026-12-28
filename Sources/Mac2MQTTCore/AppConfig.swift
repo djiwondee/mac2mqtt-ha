@@ -138,11 +138,13 @@ public struct AppConfig: Codable, Equatable, Sendable {
     public var display: Display?
     public var lock: Feature?
     public var media: Feature?
+    /// State of Time Machine. Off unless allowed: it uses a command that Apple does not document.
+    public var timeMachine: Feature?
     public var softwareUpdates: SoftwareUpdates?
 
     public init(computerName: String, mqtt: MQTT, topics: Topics,
                 homeAssistant: HomeAssistant? = nil, apps: [String]? = nil, appMonitor: [String]? = nil, camera: Camera? = nil, wake: Wake? = nil,
-                display: Display? = nil, lock: Feature? = nil, media: Feature? = nil, softwareUpdates: SoftwareUpdates? = nil) {
+                display: Display? = nil, lock: Feature? = nil, media: Feature? = nil, timeMachine: Feature? = nil, softwareUpdates: SoftwareUpdates? = nil) {
         self.computerName = computerName
         self.mqtt = mqtt
         self.topics = topics
@@ -154,6 +156,7 @@ public struct AppConfig: Codable, Equatable, Sendable {
         self.display = display
         self.lock = lock
         self.media = media
+        self.timeMachine = timeMachine
         self.softwareUpdates = softwareUpdates
     }
 
@@ -171,7 +174,7 @@ public struct AppConfig: Codable, Equatable, Sendable {
             + "area \(area), camera \(snapshotsEnabled ? "on" : "off"), stream \(streamEnabled ? "allowed" : "off"), "
             + "network wake \(networkWakeEnabled ? "on (UDP \(networkWakePort))" : "off"), "
             + "brightness \(brightnessEnabled ? "on" : "off"), lock \(lockEnabled ? "on" : "off"), media \(mediaEnabled ? "on" : "off"), "
-            + "macOS updates \(softwareUpdatesEnabled ? "on" : "off"), "
+            + "time machine \(timeMachineEnabled ? "on" : "off"), macOS updates \(softwareUpdatesEnabled ? "on" : "off"), "
             + "apps \(appList.isEmpty ? "none" : appList.joined(separator: ", ")), "
             + "monitored apps \(monitoredAppIDs.isEmpty ? "none" : monitoredAppIDs.joined(separator: ", "))"
     }
@@ -185,6 +188,8 @@ public struct AppConfig: Codable, Equatable, Sendable {
     public var lockEnabled: Bool { lock?.enabled ?? true }
     /// Whether the service reads what is playing and may control playback.
     public var mediaEnabled: Bool { media?.enabled ?? true }
+    /// Whether Home Assistant sees what Time Machine is doing.
+    public var timeMachineEnabled: Bool { timeMachine?.enabled ?? false }
     /// Whether Home Assistant sees the updates macOS offers, and may open Software Update.
     public var softwareUpdatesEnabled: Bool { softwareUpdates?.enabled ?? false }
     /// The version to simulate, only in betas of this app.
