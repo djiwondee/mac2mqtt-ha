@@ -234,7 +234,9 @@ public struct Discovery {
         if features.softwareUpdates {
             // Home Assistant lists an update under Settings only if it has an install button.
             add("macos_update", "update", "macOS update", [
-                "state_topic": status("macos_update"), "command_topic": command("macos_update"), "payload_install": "install"
+                "state_topic": status("macos_update"), "command_topic": command("macos_update"), "payload_install": "install",
+                // Without a category Home Assistant puts it under Controls; updates never go under Sensors.
+                "entity_category": "diagnostic"
             ])
             // Once Home Assistant knows a version it cannot forget it, so "unknown" has to be "unavailable".
             for key in ["availability_topic", "payload_available", "payload_not_available"] { result["macos_update"]?[key] = nil }

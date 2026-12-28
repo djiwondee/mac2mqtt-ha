@@ -100,7 +100,7 @@ Shortcuts that iCloud syncs are available on each of your Macs. Allow them on ev
 
 Home Assistant can show the updates macOS offers for this Mac. Turn it on under *System* in the settings; it is off by default.
 
-- *macOS update* is an update entity, so Home Assistant lists it under *Settings* together with its own updates. It names the newest version of the macOS you have. A new major version, such as macOS 27 on a Mac with macOS 15, is only counted under *Pending updates*.
+- *macOS update* is an update entity, so Home Assistant lists it under *Settings* together with its own updates. On the page of the device it is under *Diagnostic*. It names the newest version of the macOS you have. A new major version, such as macOS 27 on a Mac with macOS 15, is only counted under *Pending updates*.
 - **Install** installs nothing by itself. It opens Software Update on the Mac and shows a notification there. You look at the update and confirm it on the Mac.
 - *Pending updates* is the number of all updates, including Safari and others. Their names are in the attribute `updates`.
 - *Check for updates* makes macOS search at Apple, at most once a minute.

@@ -100,6 +100,7 @@ Software Update found the following new or updated software:
         let update = try #require(all["macos_update"])
         #expect(update["platform"] as? String == "update" && update["payload_install"] as? String == "install")
         #expect(update["command_topic"] as? String == "b/m/command/macos_update")
+        #expect(update["entity_category"] as? String == "diagnostic")
         // Home Assistant refuses both kinds of availability together.
         #expect(update["availability_topic"] == nil && update["availability_mode"] as? String == "all")
         #expect((update["availability"] as? [[String: String]])?.map { $0["topic"] } == ["b/m/status/alive", "b/m/status/updates_known"])
