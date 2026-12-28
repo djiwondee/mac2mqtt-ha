@@ -529,6 +529,25 @@ cards:
       - text.my_macbook_say_text
 ```
 
+#### Opening an app on a locked Mac
+
+While the Mac is locked, macOS shows no app in front of the lock screen, and Home Assistant cannot unlock it on purpose. This script turns the display on, waits up to a minute until you have unlocked the Mac, and only then opens the app:
+
+```yaml
+sequence:
+  - action: button.press
+    target:
+      entity_id: button.my_macbook_display_wake
+  - wait_template: "{{ is_state('binary_sensor.my_macbook_locked', 'off') }}"
+    timeout: "00:01:00"
+    continue_on_timeout: false
+  - action: select.select_option
+    target:
+      entity_id: select.my_macbook_app
+    data:
+      option: Safari
+```
+
 ## Build
 
 You need Swift 6, either from Xcode or from the Command Line Tools (`xcode-select --install`).
@@ -627,6 +646,7 @@ Home Assistant forms entity IDs once, when it first sees an entity, and keeps th
 - `Command ignored because it is retained` means the sender set the retain flag. The service ignores such commands because they would run again after every reconnect.
 - *Shutdown* works like the Apple menu. An app with unsaved changes can hold it up. It also needs the Automation permission for *System Events*.
 - *Display brightness* has to be turned on under *Security* in the settings. It works for the built-in display only, not for external monitors, and not while a MacBook's lid is closed. At `0` the display is dark, as with the brightness keys. With *Automatically adjust brightness* turned on in System Settings, macOS keeps changing the value with the light in the room.
+- *App* cannot show the app while the Mac is locked. See [Opening an app on a locked Mac](#opening-an-app-on-a-locked-mac).
 - *Volume* has no effect on outputs without a software volume control, such as many HDMI and DisplayPort monitors.
 
 ### Camera snapshots do not arrive

@@ -4,12 +4,7 @@ Each section becomes the release notes of its version on GitHub. Write for peopl
 
 Headings use the version exactly as in `VERSION`, from v2.2.0 on with a leading `v` (`## v2.2.0-beta.1`). A final release such as v2.2.0 also collects the sections of its betas (v2.2.0-beta.1, v2.2.0-beta.2, ...), so its release notes list everything since the last final release. Its own section only needs what changed after the last beta, and can be left out if nothing did.
 
-## v2.5.0-beta.2
-
-**Fixed**
-- Starting an app from Home Assistant that is already running now always brings it to the front with a window. Before, an app whose window was minimised or closed came to the front without one.
-
-## v2.5.0-beta.1
+## v2.5.0
 
 **New**
 - Home Assistant can show whether apps you choose are running. Each one gets its own entity, and *Active app* shows which of them is in front, for example to switch on a light during a video call. Nothing is monitored until you choose an app. Apps you did not choose are never named; *Active app* then says *Other*.
@@ -18,8 +13,12 @@ Headings use the version exactly as in `VERSION`, from v2.2.0 on with a leading 
 **Changed**
 - The list of apps that may be started has moved from *Security* to *Apps*. Your list and its order stay as they are.
 
+**Fixed**
+- Choosing an app in Home Assistant that is already running now brings it to the front with its window. Before, an app whose window was minimised or closed came to the front without one.
+
 **Please note**
 - Anyone who can read your MQTT broker can see when the monitored apps are running and in front.
+- While the Mac is locked, macOS shows no app in front of the lock screen. The README has a small Home Assistant script that turns the display on and waits until you have unlocked the Mac.
 
 ## v2.4.0
 
