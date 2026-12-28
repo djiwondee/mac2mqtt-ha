@@ -1,7 +1,7 @@
 import Foundation
 
 /// The camera stream's settings, checked and completed with defaults. Invalid values never reach the
-/// stream: they fall back to the default and are listed in `problems` for the log.
+/// stream: they fall back to the default and are listed in `problems`.
 public struct StreamSettings: Equatable, Sendable {
     public struct Resolution: Equatable, Sendable {
         public let width: Int
@@ -28,38 +28,56 @@ public struct StreamSettings: Equatable, Sendable {
     /// Normalized IP addresses; empty means every client with the password.
     public let allowedClients: [String]
     public let username: String
-    /// Settings that were ignored, in English for the log.
-    public let problems: [String]
+    /// Settings that were ignored.
+    public let problems: [Problem]
+
+    /// The description is the English text for the log; the app has its own, translated texts.
+    public enum Problem: Hashable, Sendable, CustomStringConvertible {
+        case host(String), port(Int), path(String), resolution(String), fps(Int), bitrate(Int), client(String), username(String)
+
+        public var description: String {
+            switch self {
+            case .host(let host): "stream host \"\(host)\" is not a host name or IP address"
+            case .port(let port): "stream port \(port) is not between 1024 and 65535"
+            case .path(let path): "stream path \"\(path)\" may only contain letters, digits, _ and -"
+            case .resolution(let text): "stream resolution \"\(text)\" is not one of \(StreamSettings.resolutions.map(\.text).joined(separator: ", "))"
+            case .fps(let fps): "stream fps \(fps) is not between \(fpsRange.lowerBound) and \(fpsRange.upperBound)"
+            case .bitrate(let rate): "stream bitrate \(rate) kbit/s is not between \(bitrateRange.lowerBound) and \(bitrateRange.upperBound)"
+            case .client(let client): "allowed client \"\(client)\" is not an IP address"
+            case .username(let name): "stream user name \"\(name)\" may not contain : or \""
+            }
+        }
+    }
 
     /// - Parameter defaultHost: this Mac's address for the URL, usually `<LocalHostName>.local`.
     public init(_ stream: AppConfig.Stream?, defaultHost: String) {
-        var problems: [String] = []
+        var problems: [Problem] = []
 
         let host = stream?.host?.trimmingCharacters(in: .whitespaces) ?? ""
-        if !host.isEmpty, !Self.isValidHost(host) { problems.append("stream host \"\(host)\" is not a host name or IP address") }
+        if !host.isEmpty, !Self.isValidHost(host) { problems.append(.host(host)) }
         self.host = !host.isEmpty && Self.isValidHost(host) ? host : defaultHost
 
         // Ports below 1024 need root on macOS; the service runs as the user.
         let port = stream?.port ?? Self.defaultPort
-        if !(1024...65535).contains(port) { problems.append("stream port \(port) is not between 1024 and 65535") }
+        if !(1024...65535).contains(port) { problems.append(.port(port)) }
         self.port = (1024...65535).contains(port) ? port : Self.defaultPort
 
         let path = stream?.path ?? Self.defaultPath
         let pathIsValid = !path.isEmpty && path.count <= 64 && path.allSatisfy { $0.isASCII && ($0.isLetter || $0.isNumber || $0 == "_" || $0 == "-") }
-        if !pathIsValid { problems.append("stream path \"\(path)\" may only contain letters, digits, _ and -") }
+        if !pathIsValid { problems.append(.path(path)) }
         self.path = pathIsValid ? path : Self.defaultPath
 
         let resolution = stream?.resolution.map { text in Self.resolutions.first { $0.text == text.lowercased() } }
-        if case .some(.none) = resolution { problems.append("stream resolution \"\(stream?.resolution ?? "")\" is not one of \(Self.resolutions.map(\.text).joined(separator: ", "))") }
+        if case .some(.none) = resolution { problems.append(.resolution(stream?.resolution ?? "")) }
         self.resolution = (resolution ?? nil) ?? Self.resolutions[0]
 
         let fps = stream?.fps ?? Self.defaultFPS
-        if !Self.fpsRange.contains(fps) { problems.append("stream fps \(fps) is not between \(Self.fpsRange.lowerBound) and \(Self.fpsRange.upperBound)") }
+        if !Self.fpsRange.contains(fps) { problems.append(.fps(fps)) }
         self.fps = Self.fpsRange.contains(fps) ? fps : Self.defaultFPS
 
         let bitrate = stream?.bitrateKbps ?? Self.defaultBitrateKbps
         if !Self.bitrateRange.contains(bitrate) {
-            problems.append("stream bitrate \(bitrate) kbit/s is not between \(Self.bitrateRange.lowerBound) and \(Self.bitrateRange.upperBound)")
+            problems.append(.bitrate(bitrate))
         }
         self.bitrateKbps = Self.bitrateRange.contains(bitrate) ? bitrate : Self.defaultBitrateKbps
 
@@ -70,7 +88,7 @@ public struct StreamSettings: Equatable, Sendable {
             if let address = IPAddress.normalized(trimmed) {
                 if !clients.contains(address) { clients.append(address) }
             } else {
-                problems.append("allowed client \"\(trimmed)\" is not an IP address")
+                problems.append(.client(trimmed))
             }
         }
         // A list that only had invalid entries must not open the stream to everyone.
@@ -81,7 +99,7 @@ public struct StreamSettings: Equatable, Sendable {
 
         let username = stream?.username?.trimmingCharacters(in: .whitespaces) ?? ""
         let usernameIsValid = !username.isEmpty && username.count <= 64 && !username.contains(where: { $0 == ":" || $0 == "\"" || $0.isNewline })
-        if !username.isEmpty, !usernameIsValid { problems.append("stream user name \"\(username)\" may not contain : or \"") }
+        if !username.isEmpty, !usernameIsValid { problems.append(.username(username)) }
         self.username = usernameIsValid ? username : Self.defaultUsername
 
         self.problems = problems

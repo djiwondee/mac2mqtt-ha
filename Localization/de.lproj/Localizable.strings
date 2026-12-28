@@ -10,9 +10,7 @@
 "Start Service" = "Dienst starten";
 "Stop Service" = "Dienst stoppen";
 "Restart Service" = "Dienst neu starten";
-"Settings" = "Einstellungen";
 "Version %@" = "Version %@";
-"Quit" = "Beenden";
 
 /* Einstellungen */
 "Computer name" = "Computername";
@@ -36,8 +34,6 @@
 "Move up" = "Nach oben";
 "Move down" = "Nach unten";
 "Cancel" = "Abbrechen";
-"Save" = "Speichern";
-"The configuration has been saved." = "Die Konfiguration wurde gespeichert.";
 "The configuration could not be saved: %@" = "Die Konfiguration konnte nicht gespeichert werden: %@";
 "The password could not be saved: %@" = "Das Passwort konnte nicht gespeichert werden: %@";
 "The password could not be read" = "Passwort nicht lesbar";
@@ -73,7 +69,6 @@
 "Mac2MQTT for Home Assistant %@ is available" = "Mac2MQTT für Home Assistant %@ ist verfügbar";
 "Update check failed" = "Update-Prüfung fehlgeschlagen";
 "Update failed" = "Update fehlgeschlagen";
-"Install" = "Installieren";
 "The downloaded app is invalid: %@" = "Die heruntergeladene App ist ungültig: %@";
 "Installation failed: %@" = "Installation fehlgeschlagen: %@";
 "Unpacking: %@" = "Entpacken: %@";
@@ -111,7 +106,7 @@
 "Image" = "Bild";
 "entities in Home Assistant" = "Entitäten in Home Assistant";
 "Not announced to Home Assistant" = "Nicht bei Home Assistant angemeldet";
-"This is what Home Assistant creates for this Mac with the settings shown here. Battery, screen savers, camera and Time Machine appear only where this Mac has them or you allow them." = "Das legt Home Assistant mit den Einstellungen hier für diesen Mac an. Akku, Bildschirmschoner, Kamera und Time Machine erscheinen nur, wenn der Mac sie hat oder du sie erlaubst.";
+"This is what Home Assistant creates for this Mac with the settings shown here. Battery, screen savers, camera and Time Machine appear only where this Mac has them or you allow them." = "Das legt Home Assistant mit den Einstellungen hier für diesen Mac an. Batterie, Bildschirmschoner, Kamera und Time Machine erscheinen nur, wenn der Mac sie hat oder du sie erlaubst.";
 "MQTT broker" = "MQTT-Broker";
 "Host" = "Host";
 "Port" = "Port";
@@ -212,6 +207,14 @@
 "Use" = "Übernehmen";
 "Path" = "Pfad";
 "Ignored settings" = "Ignorierte Einstellungen";
+"Host: “%@” is not a host name or IP address." = "Host: „%@“ ist kein Hostname und keine IP-Adresse.";
+"Port: %@ is not between 1024 and 65535." = "Port: %@ liegt nicht zwischen 1024 und 65535.";
+"Path: “%@” may only contain letters, digits, _ and -." = "Pfad: „%@“ darf nur Buchstaben, Ziffern, _ und - enthalten.";
+"Resolution: “%@” is not offered." = "Auflösung: „%@“ wird nicht angeboten.";
+"Frame rate: %@ is not between %@ and %@." = "Bildrate: %@ liegt nicht zwischen %@ und %@.";
+"Bit rate: %@ is not between %@ and %@." = "Bitrate: %@ liegt nicht zwischen %@ und %@.";
+"Allowed clients: “%@” is not an IP address." = "Erlaubte Clients: „%@“ ist keine IP-Adresse.";
+"User name: “%@” may not contain a colon or a quotation mark." = "Benutzername: „%@“ darf keinen Doppelpunkt und kein Anführungszeichen enthalten.";
 "Create a new stream password?" = "Neues Stream-Passwort erzeugen?";
 "Home Assistant can no longer connect until you enter the new password there." = "Home Assistant kann sich erst wieder verbinden, wenn du dort das neue Passwort einträgst.";
 "New Password" = "Neues Passwort";
@@ -224,7 +227,7 @@
 /* Waking over the network */
 "Waking" = "Aufwecken";
 "Wake over the network" = "Über das Netzwerk aufwecken";
-"For a Mac whose network card does not wake on a magic packet, such as a MacBook with Wi-Fi only. The service then accepts a magic packet for this Mac on this UDP port while the Mac sleeps, and wakes it. Use it with the “Wake a Mac” blueprint. Whether this also works on battery is decided by “Wake for network access” in System Settings." = "Für einen Mac, dessen Netzwerkkarte nicht auf ein Magic Packet reagiert, etwa ein MacBook nur mit WLAN. Der Dienst nimmt dann im Ruhezustand ein Magic Packet für diesen Mac auf diesem UDP-Port an und weckt ihn auf. Zusammen mit dem Blueprint „Wake a Mac“ verwenden. Ob das auch im Batteriebetrieb geht, entscheidet „Bei Netzwerkzugriff aufwecken“ in den Systemeinstellungen.";
+"For a Mac whose network card does not wake on a magic packet, such as a MacBook with Wi-Fi only. The service then accepts a magic packet for this Mac on this UDP port while the Mac sleeps, and wakes it. Use it with the “Wake a Mac” blueprint. Whether this also works on battery is decided by “Wake for network access” in System Settings." = "Für einen Mac, dessen Netzwerkkarte nicht auf ein Magic Packet reagiert, etwa ein MacBook nur mit WLAN. Der Dienst nimmt dann im Ruhezustand ein Magic Packet für diesen Mac auf diesem UDP-Port an und weckt ihn auf. Zusammen mit dem Blueprint „Wake a Mac“ verwenden. Ob das auch im Batteriebetrieb geht, entscheidet „Ruhezustand bei Netzwerkzugriff beenden“ in den Systemeinstellungen.";
 
 /* Camera pane, stream address */
 "Who may connect" = "Wer darf sich verbinden";

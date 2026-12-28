@@ -114,6 +114,14 @@ private func components(_ payload: String) throws -> [String: [String: Any]] {
         for (key, entity) in german { #expect(entity["unique_id"] as? String == english[key]?["unique_id"] as? String) }
     }
 
+    @Test func statesAreTranslated() {
+        func differ(_ name: (Language) -> String) -> Bool { name(.english) != name(.german) && !name(.english).isEmpty && !name(.german).isEmpty }
+        for state in ShortcutStatus.State.allCases { #expect(differ { $0.name(of: state) }, "\(state)") }
+        for phase in BackupStatus.Phase.allCases { #expect(differ { $0.name(of: phase) }, "\(phase)") }
+        #expect(differ { $0.otherApp })
+        #expect(differ { $0.updateNotification.message })
+    }
+
     @Test func mediaInfoIsCompleteAndShortEnough() throws {
         let info = try decode(MediaInfo(title: "  Lied \"1\"\n", artist: "", app: "Musik").payload)
         #expect(info["title"] as? String == "Lied \"1\"")

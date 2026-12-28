@@ -17,6 +17,7 @@ Every change is measured against these, in this order of weight:
 
 - **The development language is English.** Code, comments, commit messages, CHANGELOG, README, issues, pull requests and this file are written in English.
 - The app's user interface is bilingual, English and German (`Localization/*.lproj/Localizable.strings`, the key is the English text).
+- `LocalizationTests` fail when a text in the app has no German translation, a translation is no longer used, or placeholders differ. Texts that stay as they are go into `notTranslated`. Use the words macOS uses ("Batterie", "Mitteilungen", "Kurzbefehle").
 - Older code still has German comments. Translate them to English when you touch that code.
 
 ## Names

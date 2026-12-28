@@ -186,7 +186,7 @@ struct CameraPane: View {
                 }
                 if !model.streamSettings.problems.isEmpty {
                     Section {
-                        ForEach(model.streamSettings.problems, id: \.self) { Text($0).font(.caption).foregroundStyle(.orange) }
+                        ForEach(model.streamSettings.problems, id: \.self) { Text($0.text).font(.caption).foregroundStyle(.orange) }
                     } header: {
                         Text("Ignored settings")
                     }
@@ -277,5 +277,20 @@ struct CameraPane: View {
         var inAddr = sin.sin_addr
         guard inet_ntop(AF_INET, &inAddr, &buffer, socklen_t(buffer.count)) != nil else { return nil }
         return String(decoding: buffer.prefix { $0 != 0 }.map(UInt8.init(bitPattern:)), as: UTF8.self)
+    }
+}
+
+extension StreamSettings.Problem {
+    var text: String {
+        switch self {
+        case .host(let host): String(localized: "Host: “\(host)” is not a host name or IP address.")
+        case .port(let port): String(localized: "Port: \(String(port)) is not between 1024 and 65535.")
+        case .path(let path): String(localized: "Path: “\(path)” may only contain letters, digits, _ and -.")
+        case .resolution(let text): String(localized: "Resolution: “\(text)” is not offered.")
+        case .fps(let fps): String(localized: "Frame rate: \(String(fps)) is not between \(String(StreamSettings.fpsRange.lowerBound)) and \(String(StreamSettings.fpsRange.upperBound)).")
+        case .bitrate(let rate): String(localized: "Bit rate: \(String(rate)) is not between \(String(StreamSettings.bitrateRange.lowerBound)) and \(String(StreamSettings.bitrateRange.upperBound)).")
+        case .client(let client): String(localized: "Allowed clients: “\(client)” is not an IP address.")
+        case .username(let name): String(localized: "User name: “\(name)” may not contain a colon or a quotation mark.")
+        }
     }
 }

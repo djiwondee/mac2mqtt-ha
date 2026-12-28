@@ -250,6 +250,7 @@ public struct Discovery {
                 "json_attributes_template": "{{ {'updates': value_json.updates} | to_json }}"
             ])
             button("check_updates", "Check for updates", icon: "mdi:update", command: "check_updates", press: "check")
+            result["check_updates"]?["entity_category"] = "diagnostic"   // beside the update
         }
         if features.backup {
             binarySensor("backup_running", "Backup running", ["device_class": "running"])

@@ -7,7 +7,10 @@ Headings use the version exactly as in `VERSION`, from v2.2.0 on with a leading 
 ## v2.7.0
 
 **Changed**
-- Home Assistant shows *macOS update* under *Diagnostic* on the page of the device, no longer under *Controls*. It is still listed with the other updates in its settings.
+- Home Assistant shows *macOS update* and *Check for updates* under *Diagnostic* on the page of the device, no longer under *Controls*. The update is still listed with the others in its settings.
+
+**Fixed**
+- Notes about ignored settings of the camera stream are translated into German.
 
 ## v2.7.0-beta.4
 
