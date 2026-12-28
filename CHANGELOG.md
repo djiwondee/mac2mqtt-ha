@@ -4,6 +4,18 @@ Each section becomes the release notes of its version on GitHub. Write for peopl
 
 Headings use the version exactly as in `VERSION`, from v2.2.0 on with a leading `v` (`## v2.2.0-beta.1`). A final release such as v2.2.0 also collects the sections of its betas (v2.2.0-beta.1, v2.2.0-beta.2, ...), so its release notes list everything since the last final release. Its own section only needs what changed after the last beta, and can be left out if nothing did.
 
+## v2.5.0-beta.1
+
+**New**
+- Home Assistant can show whether apps you choose are running. Each one gets its own entity, and *Active app* shows which of them is in front, for example to switch on a light during a video call. Nothing is monitored until you choose an app. Apps you did not choose are never named; *Active app* then says *Other*.
+- *Apps* is a new section in the settings, with one list and two ticks: *Start* for apps Home Assistant may open, *Monitor* for apps whose state it may see. An app without a tick is not saved.
+
+**Changed**
+- The list of apps that may be started has moved from *Security* to *Apps*. Your list and its order stay as they are.
+
+**Please note**
+- Anyone who can read your MQTT broker can see when the monitored apps are running and in front.
+
 ## v2.4.0
 
 **Please note**
