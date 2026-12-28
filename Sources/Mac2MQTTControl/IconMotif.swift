@@ -1,12 +1,12 @@
 import AppKit
 
-/// The motif shared by the app icon and the menu bar symbol: a house on the screen of a MacBook.
+/// The motif shared by the app icon and the menu bar symbol: a branch with three nodes on the screen of a MacBook.
 /// build-app.sh compiles this file together with IconRenderer/main.swift.
 struct IconMotif {
     let rect: CGRect
     let lineWidth: CGFloat
 
-    // The screen has a laptop's proportions (about 3:2); the house sits in its middle.
+    // The screen has a laptop's proportions (about 3:2); the branch sits in its middle.
     private let screenLeft: CGFloat = 0.03, screenRight: CGFloat = 0.97
     private let screenBottom: CGFloat = 0.24, screenTop: CGFloat = 0.86
     private let baseY: CGFloat = 0.14
@@ -28,19 +28,23 @@ struct IconMotif {
         NSBezierPath(roundedRect: notch, xRadius: 0.027 * k, yRadius: 0.027 * k).fill()
     }
 
-    func drawHouse() {
-        // Drawn in a 0...1 box around its centre, then scaled into the screen.
-        let scale: CGFloat = 0.78, centerY = (screenBottom + screenTop - 0.065) / 2
-        let outline: [(CGFloat, CGFloat)] = [(0.5, 0.74), (0.27, 0.53), (0.335, 0.53), (0.335, 0.31),
-                                             (0.665, 0.31), (0.665, 0.53), (0.73, 0.53)]
-        let house = NSBezierPath()
-        for (index, (x, y)) in outline.enumerated() {
-            let p = point(0.5 + (x - 0.5) * scale, centerY + (y - 0.525) * scale)
-            if index == 0 { house.move(to: p) } else { house.line(to: p) }
+    /// A stem with three nodes: devices connected to one another.
+    /// - Parameter small: Thicker lines and larger nodes, so that the shape stays readable in small sizes.
+    func drawBranch(small: Bool) {
+        // Drawn in a box of 92 units, y pointing down, around the middle of the screen.
+        let unit: CGFloat = 0.45 / 92
+        func at(_ x: CGFloat, _ y: CGFloat) -> CGPoint { point(0.5 + (x - 44.5) * unit, 0.49 + (50 - y) * unit) }
+        let top = at(44.5, 14), left = at(14.5, 62), right = at(74.5, 43)
+        let lines = NSBezierPath()
+        for (start, end) in [(top, at(44.5, 92)), (left, at(44.5, 92)), (right, at(44.5, 73))] {
+            lines.move(to: start)
+            lines.line(to: end)
         }
-        house.close()
-        house.fill()
-        stroke(house, width: 0.045 * scale * rect.width)   // rounds the corners
+        stroke(lines, width: (small ? 12 : 9.5) * unit * rect.width)
+        let radius = (small ? 12.5 : 10.8) * unit * rect.width
+        for node in [top, left, right] {
+            NSBezierPath(ovalIn: CGRect(x: node.x - radius, y: node.y - radius, width: 2 * radius, height: 2 * radius)).fill()
+        }
     }
 
     /// One colour on a transparent background; macOS tints it to match the menu bar.
@@ -49,7 +53,7 @@ struct IconMotif {
             NSColor.black.set()
             let motif = IconMotif(rect: bounds.insetBy(dx: 2.0, dy: 1.7), lineWidth: 1.35)
             motif.drawMacBook()
-            motif.drawHouse()
+            motif.drawBranch(small: true)
             return true
         }
         image.isTemplate = true

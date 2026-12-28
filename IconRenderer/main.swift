@@ -35,7 +35,7 @@ func drawIcon(pixels: Int) {
     NSColor.white.set()
     motif.drawMacBook()
     hex(0xFFD45C).set()
-    motif.drawHouse()
+    motif.drawBranch(small: small)
 }
 
 let folder = URL(fileURLWithPath: CommandLine.arguments[1])

@@ -8,6 +8,7 @@ Headings use the version exactly as in `VERSION`, from v2.2.0 on with a leading 
 
 **Changed**
 - The section *Apps* in the settings is now called *Apps & Shortcuts*.
+- New app icon and menu bar symbol: a branch with three nodes on the laptop instead of the house.
 
 **Fixed**
 - The service no longer leaves an empty file in `~/Library/Preferences` at every start, and removes the ones it left there since v2.2.0.
