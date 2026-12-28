@@ -10,10 +10,12 @@ public struct MonitoredApp: Equatable, Sendable {
         self.name = name
     }
 
+    public static let keyPrefix = "app_running_"
+
     /// Key of the entity and last part of its status topic. It follows the bundle ID, so it survives
     /// a renamed app and another language. Home Assistant allows only [a-zA-Z0-9_-].
     public var key: String {
-        "app_running_" + String(bundleID.lowercased().map { $0.isASCII && ($0.isLetter || $0.isNumber || $0 == "-") ? $0 : "_" })
+        Self.keyPrefix + String(bundleID.lowercased().map { $0.isASCII && ($0.isLetter || $0.isNumber || $0 == "-") ? $0 : "_" })
     }
 }
 

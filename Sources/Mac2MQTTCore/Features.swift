@@ -22,6 +22,9 @@ public struct Features: Equatable, Sendable {
     /// Names of the installed screen savers.
     public var screenSavers: [String] = []
 
+    /// Shortcuts that may be run, as listed in the settings.
+    public var shortcuts: [Shortcut] = []
+
     /// Apps whose state Home Assistant may see.
     public var monitoredApps: [MonitoredApp] = []
 
@@ -39,6 +42,7 @@ public struct Features: Equatable, Sendable {
         backup = hasBackupDisk && config.timeMachineEnabled
         softwareUpdates = config.softwareUpdatesEnabled
         apps = config.allowedApps
+        shortcuts = config.allowedShortcuts
         self.screenSavers = screenSavers
         self.monitoredApps = monitoredApps
     }

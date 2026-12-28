@@ -55,6 +55,7 @@ extension Language {
         "shutdown": "Herunterfahren",
         "app": "App",
         "active_app": "Aktive App",
+        "last_shortcut": "Letzter Kurzbefehl",
         "screensaver": "Bildschirmschoner",
         "macos_update": "macOS-Update",
         "pending_updates": "Ausstehende Updates",

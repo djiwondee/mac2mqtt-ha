@@ -759,6 +759,11 @@ final class Daemon: NSObject, CocoaMQTTDelegate, @unchecked Sendable {
     private var clearedUpdates = false
     /// Only on the commandQueue.
     private var pendingApp = PendingApp()
+    private var shortcutRunner: ShortcutRunner?
+    /// With their present names. Only on the workQueue.
+    private var shortcuts: [Shortcut] = []
+    private var shortcutStatus = ShortcutStatus()
+    private var clearedShortcut = false
 
     /// Bei „Offline“ (Ruhezustand, Beenden) wartet der Dienst kurz auf die Bestätigung des Brokers.
     private static let offlineTimeout: TimeInterval = 2
@@ -844,6 +849,7 @@ final class Daemon: NSObject, CocoaMQTTDelegate, @unchecked Sendable {
         startNetworkWake()
         startAppMonitor()
         startSystemStatus()
+        startShortcuts()
         requestCameraPermission()
         stream.onChange = { [weak self] on, clients in
             guard let self else { return }
@@ -866,6 +872,7 @@ final class Daemon: NSObject, CocoaMQTTDelegate, @unchecked Sendable {
                 logMessage("Stopping mac2mqtt-had")
                 guard let self else { exit(0) }
                 self.stream.stop(reason: "service stopped")
+                self.shortcutRunner?.cancelAll(reason: "service stopped")
                 self.goOffline { exit(0) }
             }
             source.resume()
@@ -897,6 +904,7 @@ final class Daemon: NSObject, CocoaMQTTDelegate, @unchecked Sendable {
             asleep = true
             // Always off after sleep: the stream has to be switched on again on purpose.
             stream.stop(reason: "sleep")
+            shortcutRunner?.cancelAll(reason: "sleep")
             workQueue.async { [weak self] in self?.timeMachine?.pause() }
             goOffline { [weak self] in
                 guard let self else { return }
@@ -1049,10 +1057,11 @@ final class Daemon: NSObject, CocoaMQTTDelegate, @unchecked Sendable {
         networkIdentity = primaryNetworkIdentity(pathMonitor.currentPath)
         guard config.discoveryEnabled else { return }
         let hasBattery = batteryStatus() != nil
-        let features = Features(config: config, hasBattery: hasBattery,
+        var features = Features(config: config, hasBattery: hasBattery,
                                 hasBrightness: config.brightnessEnabled && DisplayBrightness.shared.isSupported(isLaptop: hasBattery),
                                 hasBackupDisk: timeMachine?.hasDisk ?? false,
                                 screenSavers: installedScreenSavers().map(\.name), monitoredApps: monitoredApps)
+        features.shortcuts = shortcuts
         var discovery = Discovery(
             device: .init(id: deviceIdentifier, name: config.computerName, model: hardwareModel(),
                           osVersion: macOSVersion(),
@@ -1095,6 +1104,7 @@ final class Daemon: NSObject, CocoaMQTTDelegate, @unchecked Sendable {
         publishBackupStatus()
         softwareUpdates?.checkIfDue()
         publishUpdates()
+        publishShortcutStatus()
     }
 
     private var streamSettings: StreamSettings {
@@ -1206,6 +1216,40 @@ final class Daemon: NSObject, CocoaMQTTDelegate, @unchecked Sendable {
         }
     }
 
+    private func startShortcuts() {
+        guard !config.allowedShortcuts.isEmpty else { return }
+        shortcutRunner = ShortcutRunner { [weak self, workQueue] status in
+            workQueue.async { [weak self] in
+                guard let self else { return }
+                self.shortcutStatus = status
+                if self.reporting { self.publishShortcutStatus() }
+            }
+        }
+        // Before the first connection, whose messages are created on the same queue.
+        workQueue.async { [weak self] in
+            guard let self else { return }
+            let known = ShortcutRunner.list()
+            self.shortcuts = self.config.allowedShortcuts.renamed(after: known ?? [])
+            if let known {
+                for gone in self.shortcuts where known.first(id: gone.id) == nil {
+                    logMessage("Shortcut not found in the Shortcuts app: \(gone.title)", .warning)
+                }
+            } else {
+                logMessage("The names of the shortcuts could not be read", .warning)
+            }
+        }
+    }
+
+    /// Only on the workQueue.
+    private func publishShortcutStatus() {
+        guard shortcutRunner != nil else {
+            if !clearedShortcut { clearRetainedStatusTopic(Shortcut.lastRunKey) }
+            clearedShortcut = true
+            return
+        }
+        publishStatusTopic(Shortcut.lastRunKey, shortcutStatus.payload(language: config.language))
+    }
+
     /// Only on the workQueue.
     private func publishBackupStatus() {
         guard let timeMachine, timeMachine.hasDisk else {
@@ -1246,7 +1290,7 @@ final class Daemon: NSObject, CocoaMQTTDelegate, @unchecked Sendable {
         guard !clearedAppTopics else { return }
         clearedAppTopics = true
         // States of apps that are no longer monitored must not stay on the broker.
-        var gone = Set(variableEntities.platforms.keys).subtracting(monitoredApps.map(\.key))
+        var gone = Set(variableEntities.platforms.keys.filter { $0.hasPrefix(MonitoredApp.keyPrefix) }).subtracting(monitoredApps.map(\.key))
         if monitoredApps.isEmpty, !gone.isEmpty { gone.insert(AppMonitorState.activeAppKey) }
         for topic in gone { clearRetainedStatusTopic(topic) }
     }
@@ -1613,6 +1657,7 @@ final class Daemon: NSObject, CocoaMQTTDelegate, @unchecked Sendable {
         case .checkUpdates:
             guard let softwareUpdates else { return }
             try softwareUpdates.search()
+        case .shortcut(let request): try shortcutRunner?.run(request)
         }
     }
 

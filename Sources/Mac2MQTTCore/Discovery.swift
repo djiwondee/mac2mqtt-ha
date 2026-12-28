@@ -57,7 +57,8 @@ public struct Discovery {
 
     /// Entities whose keys come from a list in the settings, with their platform.
     public var variableComponents: [String: String] {
-        Dictionary(features.monitoredApps.map { ($0.key, "binary_sensor") }, uniquingKeysWith: { first, _ in first })
+        Dictionary(features.monitoredApps.map { ($0.key, "binary_sensor") } + features.shortcuts.map { ($0.key, $0.platform) },
+                   uniquingKeysWith: { first, _ in first })
     }
 
     private var optionalPlatforms: [String: String] {
@@ -70,7 +71,7 @@ public struct Discovery {
          "macos_update": "update", "pending_updates": "sensor", "check_updates": "button",
          "backup_running": "binary_sensor", "backup_phase": "sensor", "backup_progress": "sensor",
          "backup_remaining": "sensor", "backup_finished_at": "sensor",
-         AppMonitorState.activeAppKey: "sensor",
+         AppMonitorState.activeAppKey: "sensor", Shortcut.lastRunKey: "sensor",
          // bis 1.0b: Rohwerte wie „ac_power“, die Home Assistant nicht übersetzen kann
          "power_source": "sensor"]
     }
@@ -210,6 +211,19 @@ public struct Discovery {
                 "state_topic": status(AppMonitorState.activeAppKey), "device_class": "enum", "options": names
             ])
             for app in features.monitoredApps { binarySensor(app.key, app.name, ["device_class": "running"]) }
+        }
+        if !features.shortcuts.isEmpty {
+            for shortcut in features.shortcuts {
+                let press = shortcut.takesText ? [:] : ["payload_press": "run"]
+                add(shortcut.key, shortcut.platform, shortcut.title, icon: "mdi:layers-triple",
+                    press.merging(["command_topic": command(shortcut.commandName)]) { own, _ in own })
+            }
+            add(Shortcut.lastRunKey, "sensor", "Last shortcut", icon: "mdi:layers-triple-outline", [
+                "state_topic": status(Shortcut.lastRunKey), "value_template": "{{ value_json.state }}",
+                "device_class": "enum", "options": ShortcutStatus.State.allCases.map(language.name(of:)),
+                "json_attributes_topic": status(Shortcut.lastRunKey),
+                "json_attributes_template": "{{ {'shortcut': value_json.shortcut, 'started_at': value_json.started_at, 'duration': value_json.duration} | to_json }}"
+            ])
         }
         if !screenSavers.isEmpty {
             add("screensaver", "select", "Screensaver", icon: "mdi:monitor-star", [

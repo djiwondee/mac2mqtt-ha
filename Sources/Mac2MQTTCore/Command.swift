@@ -24,6 +24,7 @@ public enum Command: Equatable, Sendable {
     /// Opens Software Update on the Mac. Installing stays with the person in front of it.
     case openSoftwareUpdate
     case checkUpdates
+    case shortcut(ShortcutRequest)
 
     public static let maxTextLength = 2000
 
@@ -103,6 +104,13 @@ public enum Command: Equatable, Sendable {
                 throw invalid("an app from the list in mac2mqtt.yaml")
             }
             return .app(app)
+        case _ where name.hasPrefix(Shortcut.commandPrefix):
+            // Only the identifier counts, and only if it is on the list in the settings.
+            guard let shortcut = features.shortcuts.first(id: String(name.dropFirst(Shortcut.commandPrefix.count))) else {
+                throw Rejected(description: "shortcut: not on the list in the settings")
+            }
+            guard shortcut.takesText || value == "run" else { throw Rejected(description: "shortcut: invalid payload, expected run") }
+            return .shortcut(.init(shortcut: shortcut, text: shortcut.takesText ? try text(value, "shortcut") : nil))
         default:
             throw Rejected(description: "unknown command")
         }
@@ -151,6 +159,7 @@ extension Command {
         case .cameraStream(let on): "camera_stream \(on ? "on" : "off")"
         case .openSoftwareUpdate: "open Software Update"
         case .checkUpdates: "check for macOS updates"
+        case .shortcut(let request): "shortcut \(request.shortcut.title)" + (request.text.map { " (\($0.count) characters)" } ?? "")
         }
     }
 }

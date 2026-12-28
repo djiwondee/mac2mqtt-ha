@@ -133,6 +133,8 @@ public struct AppConfig: Codable, Equatable, Sendable {
     public var apps: [String]?
     /// Bundle IDs of the apps whose state Home Assistant may see. Empty = none, the default.
     public var appMonitor: [String]?
+    /// Shortcuts that may be run via MQTT. Empty = none, the default.
+    public var shortcuts: [Shortcut]?
     public var camera: Camera?
     public var wake: Wake?
     public var display: Display?
@@ -143,7 +145,7 @@ public struct AppConfig: Codable, Equatable, Sendable {
     public var softwareUpdates: SoftwareUpdates?
 
     public init(computerName: String, mqtt: MQTT, topics: Topics,
-                homeAssistant: HomeAssistant? = nil, apps: [String]? = nil, appMonitor: [String]? = nil, camera: Camera? = nil, wake: Wake? = nil,
+                homeAssistant: HomeAssistant? = nil, apps: [String]? = nil, appMonitor: [String]? = nil, shortcuts: [Shortcut]? = nil, camera: Camera? = nil, wake: Wake? = nil,
                 display: Display? = nil, lock: Feature? = nil, media: Feature? = nil, timeMachine: Feature? = nil, softwareUpdates: SoftwareUpdates? = nil) {
         self.computerName = computerName
         self.mqtt = mqtt
@@ -151,6 +153,7 @@ public struct AppConfig: Codable, Equatable, Sendable {
         self.homeAssistant = homeAssistant
         self.apps = apps
         self.appMonitor = appMonitor
+        self.shortcuts = shortcuts
         self.camera = camera
         self.wake = wake
         self.display = display
@@ -176,7 +179,8 @@ public struct AppConfig: Codable, Equatable, Sendable {
             + "brightness \(brightnessEnabled ? "on" : "off"), lock \(lockEnabled ? "on" : "off"), media \(mediaEnabled ? "on" : "off"), "
             + "time machine \(timeMachineEnabled ? "on" : "off"), macOS updates \(softwareUpdatesEnabled ? "on" : "off"), "
             + "apps \(appList.isEmpty ? "none" : appList.joined(separator: ", ")), "
-            + "monitored apps \(monitoredAppIDs.isEmpty ? "none" : monitoredAppIDs.joined(separator: ", "))"
+            + "monitored apps \(monitoredAppIDs.isEmpty ? "none" : monitoredAppIDs.joined(separator: ", ")), "
+            + "shortcuts \(allowedShortcuts.isEmpty ? "none" : String(allowedShortcuts.count))"
     }
     public var discoveryEnabled: Bool { homeAssistant?.discovery ?? true }
     public var snapshotsEnabled: Bool { camera?.snapshots ?? false }
@@ -211,6 +215,7 @@ public struct AppConfig: Codable, Equatable, Sendable {
 
     /// Without empty entries and duplicates, in the same order.
     public var allowedApps: [String] { Self.cleaned(apps) }
+    public var allowedShortcuts: [Shortcut] { Shortcut.cleaned(shortcuts) }
     public var monitoredAppIDs: [String] { Self.cleaned(appMonitor) }
 
     private static func cleaned(_ list: [String]?) -> [String] {
