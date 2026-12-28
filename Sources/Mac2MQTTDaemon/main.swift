@@ -610,62 +610,36 @@ func isSessionLocked() -> Bool {
     (CGSessionCopyCurrentDictionary() as? [String: Any])?["CGSSessionScreenIsLocked"] as? Bool ?? false
 }
 
-struct AppLaunchRequest {
-    let name: String?
-    let path: String?
-    let bundleID: String?
-}
-
-/// Eintrag aus der App-Liste der Konfiguration: Pfad, Bundle-ID oder Name.
-func appLaunchRequest(from entry: String) -> AppLaunchRequest {
-    if entry.hasPrefix("/") {
-        return AppLaunchRequest(name: nil, path: entry, bundleID: nil)
-    }
-    if entry.contains(".") && !entry.contains(" ") {
-        return AppLaunchRequest(name: nil, path: nil, bundleID: entry)
-    }
-    return AppLaunchRequest(name: entry, path: nil, bundleID: nil)
-}
-
-func activateRunningApp(_ request: AppLaunchRequest) -> Bool {
-    let runningApp = NSWorkspace.shared.runningApplications.first { app in
-        if let bundleID = request.bundleID,
-           app.bundleIdentifier?.caseInsensitiveCompare(bundleID) == .orderedSame {
-            return true
-        }
-        if let path = request.path,
-           app.bundleURL?.path == path {
-            return true
-        }
-        if let name = request.name,
-           app.localizedName?.caseInsensitiveCompare(name) == .orderedSame {
-            return true
-        }
-        return false
-    }
-
-    guard let runningApp else { return false }
-    return runningApp.activate(options: [.activateAllWindows])
-}
-
+/// Starts the app, or brings it to the front if it is running. That takes both steps: `open` shows a
+/// minimised or closed window like a click in the Dock, but often leaves an app in the background there
+/// when a background service calls it. Activating brings it to the front, but opens no window.
 func launchOrActivateApp(_ entry: String) throws {
-    let request = appLaunchRequest(from: entry)
-    if activateRunningApp(request) { return }
-
-    if let path = request.path {
-        // „open“ würde sonst auch Skripte und Dokumente ausführen bzw. öffnen.
-        guard path.hasSuffix(".app") else { throw ShellError.failed("\(path) is not an app") }
-        _ = try runProcess("/usr/bin/open", [path])
-    } else if let bundleID = request.bundleID {
-        if let url = NSWorkspace.shared.urlForApplication(withBundleIdentifier: bundleID) {
-            _ = try runProcess("/usr/bin/open", [url.path])
-        } else {
-            // Kann auch ein Name mit Punkt sein, z. B. „draw.io“.
-            _ = try runProcess("/usr/bin/open", ["-a", bundleID])
+    let request = AppLaunchRequest(entry: entry)
+    func runningApp() -> NSRunningApplication? {
+        NSWorkspace.shared.runningApplications.first {
+            request.matches(bundleID: $0.bundleIdentifier, name: $0.localizedName, url: $0.bundleURL)
         }
-    } else if let name = request.name {
-        _ = try runProcess("/usr/bin/open", ["-a", name])
     }
+
+    if case .path(let path) = request, !path.hasSuffix(".app") {
+        // `open` would run scripts and open documents too.
+        throw ShellError.failed("\(path) is not an app")
+    }
+    if let url = runningApp()?.bundleURL {
+        _ = try runProcess("/usr/bin/open", [url.path])
+    } else {
+        switch request {
+        case .path(let path): _ = try runProcess("/usr/bin/open", [path])
+        case .name(let name): _ = try runProcess("/usr/bin/open", ["-a", name])
+        case .bundleID(let id):
+            if let url = NSWorkspace.shared.urlForApplication(withBundleIdentifier: id) {
+                _ = try runProcess("/usr/bin/open", [url.path])
+            } else {
+                _ = try runProcess("/usr/bin/open", ["-a", id])   // a name with a dot, such as "draw.io"
+            }
+        }
+    }
+    _ = runningApp()?.activate(options: [.activateAllWindows])
 }
 
 /// Feste Kennung dieses Macs, die einen neuen Rechnernamen übersteht. Als Hash, damit die
