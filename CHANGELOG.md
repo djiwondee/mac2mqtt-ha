@@ -6,6 +6,9 @@ Headings use the version exactly as in `VERSION`, from v2.2.0 on with a leading 
 
 ## v2.7.0-beta.3
 
+**Changed**
+- The section *Apps* in the settings is now called *Apps & Shortcuts*.
+
 **Fixed**
 - The service no longer leaves an empty file in `~/Library/Preferences` at every start, and removes the ones it left there since v2.2.0.
 - When the connection to the broker breaks, the broker now recognises the Mac when it signs in again. Before, the Mac could briefly show as unavailable a little later although it was connected.
@@ -21,7 +24,7 @@ Headings use the version exactly as in `VERSION`, from v2.2.0 on with a leading 
 ## v2.7.0-beta.1
 
 **New**
-- Home Assistant can run shortcuts from the Shortcuts app. Each shortcut you allow gets a button, or with *Text input* a notify entity whose message the shortcut receives. *Last shortcut* shows whether the last run succeeded. Nothing can be run until you allow it under *Apps*.
+- Home Assistant can run shortcuts from the Shortcuts app. Each shortcut you allow gets a button, or with *Text input* a notify entity whose message the shortcut receives. *Last shortcut* shows whether the last run succeeded. Nothing can be run until you allow it under *Apps & Shortcuts*.
 
 **Please note**
 - A shortcut can run scripts and send data itself. Anyone who may write to your MQTT broker can run the shortcuts you allow.

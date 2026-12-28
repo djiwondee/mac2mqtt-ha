@@ -35,7 +35,7 @@ final class SettingsModel {
     let hasBattery = batteryIsPresent()
     let hasBrightness = batteryIsPresent() || hasBuiltInDisplay()
     let screenSavers = installedScreenSavers().map(\.name)
-    /// The rows under Apps. A row without a tick stays here until the settings are opened again, but is not saved.
+    /// The rows under Apps & Shortcuts. A row without a tick stays here until the settings are opened again, but is not saved.
     var appEntries: [AppEntry] {
         didSet {
             guard appEntries != oldValue else { return }
@@ -206,7 +206,7 @@ enum SettingsPane: String, CaseIterable, Identifiable, Hashable {
         case .overview: "Overview"
         case .connection: "Connection"
         case .homeAssistant: "Home Assistant"
-        case .apps: "Apps"
+        case .apps: "Apps & Shortcuts"
         case .system: "System"
         case .camera: "Camera"
         case .security: "Security"

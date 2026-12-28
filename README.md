@@ -69,7 +69,7 @@ The entity names are in English or German. The app takes the language of the Mac
 
 ### Monitored apps
 
-Home Assistant can show whether certain apps are running, for example to switch on a light while a video call app is open. Nothing is monitored until you tick *Monitor* for an app under *Apps* in the settings.
+Home Assistant can show whether certain apps are running, for example to switch on a light while a video call app is open. Nothing is monitored until you tick *Monitor* for an app under *Apps & Shortcuts* in the settings.
 
 - Each monitored app gets a binary sensor with its name, which is on while the app is running. An app that is open several times counts as running until the last one has quit.
 - *Active app* holds the name of the monitored app in front. While any other app is in front, it says *Other* (*Andere* with German names). Apps you do not monitor are never named, neither in MQTT nor in the log.
@@ -80,7 +80,7 @@ When you stop monitoring an app, its entity disappears from Home Assistant.
 
 ### Shortcuts
 
-Home Assistant can run shortcuts from Apple's Shortcuts app. Nothing can be run until you tick *Allow* for a shortcut under *Apps* in the settings.
+Home Assistant can run shortcuts from Apple's Shortcuts app. Nothing can be run until you tick *Allow* for a shortcut under *Apps & Shortcuts* in the settings.
 
 - Each allowed shortcut gets a button with its name.
 - With *Text input* it gets a notify entity instead. The shortcut receives the message as its input, up to 2000 characters.
@@ -662,7 +662,7 @@ A shortcut with *Text input* is a `notify` entity, so the standard action `notif
 2. Add the action *Show Notification* and delete the text it suggests.
 3. Control-click the empty text field and choose *Insert Variable > Shortcut Input*. A block that receives the input appears at the top. Let it accept *Text*, and choose *Continue* for the case that there is no input.
 4. Run the shortcut once in the Shortcuts app and allow notifications if macOS asks. The notification is empty this time.
-5. In the settings of Mac2MQTT-HA, open *Apps*, search for the shortcut and tick *Allow* and *Text input*.
+5. In the settings of Mac2MQTT-HA, open *Apps & Shortcuts*, search for the shortcut and tick *Allow* and *Text input*.
 6. In Home Assistant, open the developer tools, choose *Actions*, switch to YAML mode and run the action below. `notify.my_macbook_show_text` is a placeholder: the real ID is made of the name of your Mac and of the shortcut, and starts with the area if Home Assistant adds it. The entity picker shows it.
 
 ```yaml

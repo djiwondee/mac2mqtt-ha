@@ -1,6 +1,6 @@
 import Foundation
 
-/// A row under Apps in the settings. `apps` and `appMonitor` in mac2mqtt.yaml stay two lists; the
+/// A row under Apps & Shortcuts in the settings. `apps` and `appMonitor` in mac2mqtt.yaml stay two lists; the
 /// settings show them as one.
 public struct AppEntry: Equatable, Sendable {
     /// What `apps` holds: name, bundle ID or path. For an app that is only monitored, its name.
