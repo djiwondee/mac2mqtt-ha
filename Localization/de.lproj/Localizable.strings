@@ -255,3 +255,17 @@
 "Unsupported feature: it reads the state with a command that Apple does not document. After a macOS update it may stop working. Use at your own risk." = "Funktion ohne Gewähr: Sie liest den Zustand mit einem Befehl, den Apple nicht dokumentiert. Nach einem macOS-Update kann sie ausfallen. Nutzung auf eigenes Risiko.";
 "The end of a run does not say whether the backup was successful." = "Das Ende eines Laufs sagt nicht, ob das Backup erfolgreich war.";
 "Time Machine is one of these features too. Its switch is under System." = "Auch Time Machine gehört zu diesen Funktionen. Der Schalter dafür ist unter „System“.";
+
+"Shortcuts" = "Kurzbefehle";
+"Shortcut" = "Kurzbefehl";
+"Allow" = "Erlauben";
+"Allow %@" = "%@ erlauben";
+"Text input" = "Texteingabe";
+"Text input for %@" = "Texteingabe für %@";
+"Not found" = "Nicht gefunden";
+"This shortcut is no longer in the Shortcuts app." = "Diesen Kurzbefehl gibt es in der App „Kurzbefehle“ nicht mehr.";
+"There are no shortcuts on this Mac yet. Create them in the Shortcuts app." = "Auf diesem Mac gibt es noch keine Kurzbefehle. Du legst sie in der App „Kurzbefehle“ an.";
+"The list of shortcuts could not be read. Open these settings again to retry." = "Die Liste der Kurzbefehle ließ sich nicht lesen. Öffne diese Einstellungen noch einmal, um es erneut zu versuchen.";
+"Home Assistant gets a button for each allowed shortcut, or with Text input a notify entity whose message the shortcut receives as its input." = "Home Assistant bekommt für jeden erlaubten Kurzbefehl eine Taste, mit Texteingabe stattdessen eine Benachrichtigungs-Entität, deren Nachricht der Kurzbefehl als Eingabe erhält.";
+"A shortcut can run scripts and send data itself. Anyone who may write to your MQTT broker can run the shortcuts you allow here." = "Ein Kurzbefehl kann selbst Skripte ausführen und Daten senden. Wer auf deinen MQTT-Broker schreiben darf, kann die hier erlaubten Kurzbefehle starten.";
+"Run each shortcut once on this Mac first, so that macOS can ask for the permissions it needs." = "Führe jeden Kurzbefehl zuerst einmal an diesem Mac aus, damit macOS nach den nötigen Rechten fragen kann.";

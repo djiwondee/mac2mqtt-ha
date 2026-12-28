@@ -43,6 +43,9 @@ final class SettingsModel {
             config.appMonitor = appEntries.monitored.isEmpty ? nil : appEntries.monitored
         }
     }
+    /// The shortcuts of this Mac; nil if they were not read.
+    var availableShortcuts: [Shortcut]?
+    var shortcutsAsked = false
     var notificationsAllowed: Bool?
     /// Whether Time Machine has a backup disk; nil while unknown.
     var hasBackupDisk: Bool?
@@ -412,7 +415,9 @@ struct OverviewPane: View {
         let byKey = Dictionary(entities.map { ($0.key, $0) }, uniquingKeysWith: { first, _ in first })
         // The keys of the monitored apps depend on the list, so this group is put together here.
         let known = EntityGroup.all + [EntityGroup(title: "App monitor", symbol: "macwindow.on.rectangle", color: .orange,
-                                                   keys: [AppMonitorState.activeAppKey] + model.discovery.features.monitoredApps.map(\.key))]
+                                                   keys: [AppMonitorState.activeAppKey] + model.discovery.features.monitoredApps.map(\.key)),
+                                       EntityGroup(title: "Shortcuts", symbol: "square.2.layers.3d.fill", color: .pink,
+                                                   keys: [Shortcut.lastRunKey] + model.discovery.features.shortcuts.map(\.key))]
         let grouped = Set(known.flatMap(\.keys))
         let others = entities.filter { !grouped.contains($0.key) }
         let groups = known.map { ($0, $0.keys.compactMap { byKey[$0] }) }.filter { !$0.1.isEmpty }
