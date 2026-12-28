@@ -46,11 +46,12 @@ A few ideas for automations in Home Assistant, all with the standard entities:
 
 | Type | Entities |
 |---|---|
-| Binary sensor | Alive, Display, Locked, Media playing; on MacBooks also Power adapter (plugged in or unplugged) and Charging; one for each app you monitor |
-| Sensor | Media title, Media artist, Media app, Display changed at, MAC address, IP address; with *Wake over the network* also Wake port; on MacBooks also Battery; with the camera stream allowed also Camera stream clients and Camera stream URL; with monitored apps also Active app |
+| Binary sensor | Alive, Display, Locked, Media playing; on MacBooks also Power adapter (plugged in or unplugged) and Charging; one for each app you monitor; with Time Machine turned on also Backup running |
+| Sensor | Media title, Media artist, Media app, Display changed at, MAC address, IP address; with *Wake over the network* also Wake port; on MacBooks also Battery; with the camera stream allowed also Camera stream clients and Camera stream URL; with monitored apps also Active app; with macOS updates turned on also Pending updates; with Time Machine turned on also Backup phase, Backup progress, Backup time remaining and Last backup run ended |
 | Number | Volume; on iMacs and MacBooks also Display brightness, if turned on |
 | Switch | Mute, Display power, Media playback; with the camera stream allowed also Camera stream |
-| Button | Play pause, Sleep, Lock screen, Display sleep, Display wake, Start screensaver, Shutdown; with camera snapshots turned on also Take snapshot |
+| Button | Play pause, Sleep, Lock screen, Display sleep, Display wake, Start screensaver, Shutdown; with camera snapshots turned on also Take snapshot; with macOS updates turned on also Check for updates |
+| Update | macOS update (only if turned on) |
 | Image | Camera snapshot (only if turned on) |
 | Select | App (from your list), Screensaver (installed `.saver` files) |
 | Text | Notification text, Say text: type and press Enter, up to 255 characters |
@@ -68,6 +69,28 @@ Home Assistant can show whether certain apps are running, for example to switch 
 The states are ordinary MQTT messages: whoever can read your broker sees when you use the monitored apps. macOS tells the service about every start, end and switch, so it does not poll, and no permission is needed.
 
 When you stop monitoring an app, its entity disappears from Home Assistant.
+
+### macOS updates
+
+Home Assistant can show the updates macOS offers for this Mac. Turn it on under *System* in the settings; it is off by default.
+
+- *macOS update* is an update entity, so Home Assistant lists it under *Settings* together with its own updates. It names the newest version of the macOS you have. A new major version, such as macOS 27 on a Mac with macOS 15, is only counted under *Pending updates*.
+- **Install** installs nothing by itself. It opens Software Update on the Mac and shows a notification there. You look at the update and confirm it on the Mac.
+- *Pending updates* is the number of all updates, including Safari and others. Their names are in the attribute `updates`.
+- *Check for updates* makes macOS search at Apple, at most once a minute.
+
+macOS searches for updates by itself, usually once a day. The service only asks for the result, after it starts and every 12 hours. If it does not understand the answer, *macOS update* becomes unavailable instead of claiming that the Mac is up to date.
+
+### Time Machine
+
+Home Assistant can show what Time Machine is doing. Turn it on under *System* in the settings; it is off by default and one of the [unsupported features](#unsupported-features). The entities appear only on a Mac with a backup disk set up in Time Machine.
+
+- *Backup running* is on during a backup, and *Backup phase* says *Ready*, *Preparing*, *Copying*, *Finishing* or *Other*.
+- *Backup progress* has a value only while files are copied. It often jumps from below 100 % to the end.
+- *Backup time remaining* is macOS's own estimate and often far off. Home Assistant therefore creates it disabled; you can enable it on the device page.
+- *Last backup run ended* is the end of the last run the service has seen itself. It does **not** say that the backup was successful, because macOS does not tell the service.
+
+The service notices that a backup starts because macOS changes the settings file of Time Machine then. It asks for the state every 30 seconds while a backup is running, and otherwise only every ten minutes to be safe. It does not need *Full Disk Access*.
 
 ### Menu bar app
 
@@ -139,7 +162,7 @@ You can change them later under *System Settings → Notifications* and *System 
 
 ### Unsupported features
 
-A few features use ways that Apple does not officially support: internal functions of macOS that Apple does not document. After a macOS update they may stop working or behave differently. Use them at your own risk. If one fails, everything else keeps working. The settings list them under *Security*.
+A few features use ways that Apple does not officially support: internal functions of macOS that Apple does not document. After a macOS update they may stop working or behave differently. Use them at your own risk. If one fails, everything else keeps working. The settings list them under *Security*, and *Time Machine* under *System*.
 
 Each one has its own switch there. After installing or updating, these defaults apply until you change them:
 
@@ -148,6 +171,7 @@ Each one has its own switch there. After installing or updating, these defaults 
 | *Display brightness* | **off** | `display.brightness` |
 | *Lock screen* | **on** | `lock.enabled` |
 | *Media* | **on** | `media.enabled` |
+| *Time Machine* (under *System*) | **off** | `timeMachine.enabled` |
 
 What each one depends on:
 
@@ -156,6 +180,7 @@ What each one depends on:
 | *Display brightness* | Apple's internal `DisplayServices` framework | a built-in display (iMac or MacBook), no permission | the slider has no effect, and the brightness is not restored |
 | *Lock screen* | the internal function `SACLockScreenImmediate`, which the Apple menu uses too | no permission | the service presses ⌃⌘Q instead, which needs the *Accessibility* permission |
 | *Media* | Apple's internal `MediaRemote` framework, since macOS 15.4 through a small helper in the system's `/usr/bin/perl` | *Automation*, only to resume some players after *Say* | the service can only tell whether something is playing, and may not be able to control it |
+| *Time Machine* | the command `tmutil status`, which its manual does not mention | a backup disk, no permission | the entities keep their last state, and the log says so |
 
 What a switch changes in Home Assistant:
 
@@ -164,6 +189,7 @@ What a switch changes in Home Assistant:
 | *Display brightness* | *Display brightness* | *Display wake* no longer restores the brightness |
 | *Lock screen* | *Lock screen* | nothing; the *Locked* sensor stays |
 | *Media* | *Media playing*, *Media title*, *Media artist*, *Media app*, *Media playback*, *Play pause* | *Say* no longer pauses music that is playing, and the helper does not run |
+| *Time Machine* | *Backup running*, *Backup phase*, *Backup progress*, *Backup time remaining*, *Last backup run ended* | nothing; the backups themselves are not touched |
 
 The service also rejects the commands of a feature that is off, so other MQTT clients cannot use it either. Automations and dashboards that use these entities stop working until you turn the feature on again.
 
@@ -200,6 +226,9 @@ Whether the Mac is announced, its name, the area and the language of the entity 
 
 ### Apps
 One list of apps with two ticks. *Start* lets Home Assistant open the app; its *App* selection has the order of this list. *Monitor* shows Home Assistant whether the app is running, see [Monitored apps](#monitored-apps). An app without a tick is not saved. An app that is not found on this Mac stays on the list, but cannot be monitored.
+
+### System
+The switches for [macOS updates](#macos-updates) and [Time Machine](#time-machine).
 
 ### Camera
 Which camera to use, snapshots, and the camera stream with its address, user name, password, quality and allowed clients. 
@@ -262,6 +291,12 @@ lock:
 
 media:
   enabled: true
+
+softwareUpdates:
+  enabled: false
+
+timeMachine:
+  enabled: false
 ```
 
 | Setting | Meaning |
@@ -278,6 +313,8 @@ media:
 | `display.brightness` | `true` lets Home Assistant read and set the brightness of the built-in display; off by default. See [Unsupported features](#unsupported-features) |
 | `lock.enabled` | `false` turns off *Lock screen*; on by default. See [Unsupported features](#unsupported-features) |
 | `media.enabled` | `false` turns off media information and playback control; on by default. See [Unsupported features](#unsupported-features) |
+| `softwareUpdates.enabled` | `true` shows the updates of macOS in Home Assistant; off by default. See [macOS updates](#macos-updates) |
+| `timeMachine.enabled` | `true` shows the state of Time Machine in Home Assistant; off by default. See [Time Machine](#time-machine) |
 | `camera.snapshots` | `true` lets Home Assistant take a picture with the Mac's camera; off by default |
 | `camera.device` | Optional; the camera for snapshots and the stream. Without it the built-in camera is used. If the chosen camera is not connected, nothing is taken |
 | `camera.stream.enabled` | `true` lets Home Assistant switch the camera stream on; off by default. See [Camera stream](#camera-stream) |
@@ -309,6 +346,14 @@ Home Assistant takes care of these by itself. They are useful for other MQTT cli
 | `status/media` | JSON: `{"app":"Music","artist":"…","title":"…"}`, unknown values are `null` |
 | `status/active_app` | name of the monitored app in front, otherwise `Other` or `Andere`; only with monitored apps |
 | `status/app_running_<bundle ID>` | `true` while that monitored app is running; the bundle ID in lowercase with `_` instead of dots |
+| `status/macos_update` | JSON with `installed_version` and `latest_version`; needs `softwareUpdates.enabled` |
+| `status/pending_updates` | JSON: `{"count":1,"updates":["Safari 26.4"]}`, `count` is `null` while unknown |
+| `status/updates_known` | `false` if macOS's last answer about updates was not understood |
+| `status/backup_running` | `true`, `false`; this and the next four need `timeMachine.enabled` and a backup disk |
+| `status/backup_phase` | `Ready`, `Preparing`, `Copying`, `Finishing`, `Other`, or their German names |
+| `status/backup_progress` | `0` to `100` while copying, otherwise `None` |
+| `status/backup_remaining` | minutes, estimated by macOS while copying, otherwise `None` |
+| `status/backup_finished_at` | end of the last run the service has seen, ISO 8601, or `None` |
 | `status/snapshot` | the last camera picture as binary JPEG, not retained |
 | `status/camera_stream` | `true` while the stream is switched on |
 | `status/camera_stream_clients` | number of clients receiving the picture |
@@ -329,6 +374,8 @@ Home Assistant takes care of these by itself. They are useful for other MQTT cli
 | `command/play_pause` | any |
 | `command/screensaver` | `start` or the name of an installed screen saver |
 | `command/app` | an entry from `apps` |
+| `command/macos_update` | `install`, opens Software Update on the Mac; needs `softwareUpdates.enabled` |
+| `command/check_updates` | `check`; needs `softwareUpdates.enabled` |
 | `command/snapshot` | the command's own name; needs `camera.snapshots` |
 | `command/camera_stream` | `on`, `off`; needs `camera.stream.enabled` |
 | `command/say` | text |
@@ -531,16 +578,15 @@ cards:
 
 #### Opening an app on a locked Mac
 
-While the Mac is locked, macOS shows no app in front of the lock screen, and Home Assistant cannot unlock it on purpose. This script turns the display on, waits up to a minute until you have unlocked the Mac, and only then opens the app:
+While the Mac is locked, macOS shows no app in front of the lock screen, and Home Assistant cannot unlock it on purpose. The app still starts right away, and the service brings it to the front as soon as you unlock the Mac. If you choose several apps, the last one comes to the front. After ten minutes the choice is forgotten.
+
+Choosing an app does not turn the display on, so that an automation does not light up a dark room. If you want that, press *Display wake* first:
 
 ```yaml
 sequence:
   - action: button.press
     target:
       entity_id: button.my_macbook_display_wake
-  - wait_template: "{{ is_state('binary_sensor.my_macbook_locked', 'off') }}"
-    timeout: "00:01:00"
-    continue_on_timeout: false
   - action: select.select_option
     target:
       entity_id: select.my_macbook_app
@@ -646,7 +692,7 @@ Home Assistant forms entity IDs once, when it first sees an entity, and keeps th
 - `Command ignored because it is retained` means the sender set the retain flag. The service ignores such commands because they would run again after every reconnect.
 - *Shutdown* works like the Apple menu. An app with unsaved changes can hold it up. It also needs the Automation permission for *System Events*.
 - *Display brightness* has to be turned on under *Security* in the settings. It works for the built-in display only, not for external monitors, and not while a MacBook's lid is closed. At `0` the display is dark, as with the brightness keys. With *Automatically adjust brightness* turned on in System Settings, macOS keeps changing the value with the light in the room.
-- *App* cannot show the app while the Mac is locked. See [Opening an app on a locked Mac](#opening-an-app-on-a-locked-mac).
+- *App* shows the app only after you unlock the Mac. See [Opening an app on a locked Mac](#opening-an-app-on-a-locked-mac).
 - *Volume* has no effect on outputs without a software volume control, such as many HDMI and DisplayPort monitors.
 
 ### Camera snapshots do not arrive

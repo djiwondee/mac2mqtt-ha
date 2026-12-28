@@ -70,3 +70,14 @@ lock:
   enabled: true
 media:
   enabled: true
+
+# Shows the updates macOS offers in Home Assistant. Installing stays with you: the install button there
+# only opens Software Update on the Mac.
+softwareUpdates:
+  enabled: false
+  # Betas of Mac2MQTT-HA only: pretends that this macOS version is available, to test the display.
+  # simulate: "15.9"
+
+# Shows in Home Assistant whether Time Machine is running. Uses a command that Apple does not document.
+timeMachine:
+  enabled: false

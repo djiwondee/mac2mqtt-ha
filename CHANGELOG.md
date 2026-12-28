@@ -4,6 +4,20 @@ Each section becomes the release notes of its version on GitHub. Write for peopl
 
 Headings use the version exactly as in `VERSION`, from v2.2.0 on with a leading `v` (`## v2.2.0-beta.1`). A final release such as v2.2.0 also collects the sections of its betas (v2.2.0-beta.1, v2.2.0-beta.2, ...), so its release notes list everything since the last final release. Its own section only needs what changed after the last beta, and can be left out if nothing did.
 
+## v2.6.0-beta.1
+
+**New**
+- macOS updates in Home Assistant: an update entity that Home Assistant lists with its own updates, the number of pending updates, and a button to search for new ones. **Install** only opens Software Update on the Mac; you confirm the update there. Off until you turn it on under *System*.
+- Time Machine in Home Assistant: whether a backup is running, its phase and progress, and when the last run ended. Off until you turn it on under *System*, and only on a Mac with a backup disk.
+- *System* is a new section in the settings with the switches for both.
+
+**Changed**
+- An app chosen in Home Assistant while the Mac is locked comes to the front as soon as you unlock the Mac, up to ten minutes later. The display is not turned on for that.
+
+**Please note**
+- *Time Machine* is an unsupported feature: it uses a command that Apple does not document and may stop working after a macOS update. The end of a run does not say whether the backup was successful.
+- To see how an update looks without waiting for Apple, set `softwareUpdates.simulate` to a version such as `"15.9"` in `mac2mqtt.yaml` and restart the service. This works in betas only.
+
 ## v2.5.0
 
 **New**
