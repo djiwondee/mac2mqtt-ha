@@ -1,6 +1,6 @@
 import AppKit
 
-/// The motif shared by the app icon and the menu bar symbol: a branch with three nodes on the screen of a MacBook.
+/// The motif shared by the app icon and the menu bar symbol: a branch with four nodes on the screen of a MacBook.
 /// build-app.sh compiles this file together with IconRenderer/main.swift.
 struct IconMotif {
     let rect: CGRect
@@ -28,23 +28,24 @@ struct IconMotif {
         NSBezierPath(roundedRect: notch, xRadius: 0.027 * k, yRadius: 0.027 * k).fill()
     }
 
-    /// A stem with three nodes: devices connected to one another.
+    /// A stem with two curved twigs and four nodes: devices connected to one another.
     /// - Parameters:
     ///   - small: Thicker lines and larger nodes, so that the shape stays readable in small sizes.
     ///   - shift: Moves the branch to the right, to put the stem on whole pixels.
     func drawBranch(small: Bool, shift: CGFloat = 0) {
-        // Drawn in a box of 92 units, y pointing down, around the middle of the screen.
+        // In units from the middle of the screen, y pointing down.
         let unit: CGFloat = 0.45 / 92
-        func at(_ x: CGFloat, _ y: CGFloat) -> CGPoint { point(0.5 + (x - 44.5) * unit + shift / rect.width, 0.49 + (50 - y) * unit) }
-        let top = at(44.5, 14), left = at(14.5, 43), right = at(74.5, 62)
+        func at(_ x: CGFloat, _ y: CGFloat) -> CGPoint { point(0.5 + x * unit + shift / rect.width, 0.49 - y * unit) }
         let lines = NSBezierPath()
-        for (start, end) in [(top, at(44.5, 92)), (left, at(44.5, 73)), (right, at(44.5, 92))] {
-            lines.move(to: start)
-            lines.line(to: end)
-        }
-        stroke(lines, width: (small ? 14.6 : 9.5) * unit * rect.width)
-        let radius = (small ? 14.6 : 10.8) * unit * rect.width
-        for node in [top, left, right] {
+        lines.move(to: at(0, -34))
+        lines.line(to: at(0, 34))
+        lines.move(to: at(-32, 4))
+        lines.curve(to: at(0, 32), controlPoint1: at(-32, 20), controlPoint2: at(0, 14))
+        lines.move(to: at(32, -10))
+        lines.curve(to: at(0, 20), controlPoint1: at(32, 8), controlPoint2: at(0, 0))
+        stroke(lines, width: (small ? 13 : 10.5) * unit * rect.width)
+        let radius = (small ? 13.5 : 11.5) * unit * rect.width
+        for node in [at(0, -36), at(32, -12), at(-32, 4), at(0, 36)] {
             NSBezierPath(ovalIn: CGRect(x: node.x - radius, y: node.y - radius, width: 2 * radius, height: 2 * radius)).fill()
         }
     }
@@ -55,7 +56,7 @@ struct IconMotif {
             NSColor.black.set()
             let motif = IconMotif(rect: bounds.insetBy(dx: 2.0, dy: 1.7), lineWidth: 1.35)
             motif.drawMacBook()
-            // The stem is one point wide; half a point to the right puts it on whole pixels without Retina.
+            // The stem is about one point wide; half a point to the right puts it on whole pixels without Retina.
             motif.drawBranch(small: true, shift: 0.5)
             return true
         }

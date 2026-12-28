@@ -8,7 +8,7 @@ Headings use the version exactly as in `VERSION`, from v2.2.0 on with a leading 
 
 **Changed**
 - The section *Apps* in the settings is now called *Apps & Shortcuts*.
-- New app icon and menu bar symbol: a white branch with three nodes on the laptop instead of the yellow house.
+- New app icon and menu bar symbol: a white, curved branch with four nodes on the laptop instead of the yellow house.
 
 ## v2.7.0-beta.3
 
