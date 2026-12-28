@@ -87,10 +87,17 @@ Home Assistant can show what Time Machine is doing. Turn it on under *System* in
 
 - *Backup running* is on during a backup, and *Backup phase* says *Ready*, *Preparing*, *Copying*, *Finishing* or *Other*.
 - *Backup progress* counts like System Settings. It has a value only while macOS looks for changes and copies files, and often jumps from below 100 % to the end.
-- *Backup time remaining* is macOS's own estimate and often far off. Home Assistant therefore creates it disabled; you can enable it on the device page.
+- *Backup time remaining* is macOS's own estimate and often far off. Home Assistant therefore creates it disabled. To turn it on, open the Mac's device page in Home Assistant, show the entities that are not shown, click this one, and enable it in its settings.
 - *Last backup run ended* is the end of the last run the service has seen itself. It does **not** say that the backup was successful, because macOS does not tell the service.
 
 The service notices that a backup starts because macOS changes the settings file of Time Machine then. It asks for the state every 30 seconds while a backup is running, and otherwise only every ten minutes to be safe. It does not need *Full Disk Access*.
+
+**Why the values differ a little from System Settings.** System Settings follows a backup all the time. The service asks every 30 seconds, to save energy and network traffic, so Home Assistant can be up to half a minute behind. Usually that is a few percent and a minute or two:
+
+- *Backup progress* counts the same way as System Settings, in whole percent. When macOS copies many small files at once, it can move several percent between two values.
+- *Backup time remaining* is rounded up to whole minutes. The estimate itself jumps: in our tests it changed by up to six minutes within 30 seconds, often went up instead of down, and was off by up to 26 minutes from the real end. Use it as a rough guide, not in automations. Home Assistant writes durations without a space, such as `5min`.
+
+To react to the end of a backup, use *Backup running* or *Last backup run ended*.
 
 ### Menu bar app
 
