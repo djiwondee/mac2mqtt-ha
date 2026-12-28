@@ -29,16 +29,9 @@ public enum Command: Equatable, Sendable {
     }
 
     /// - Parameters:
-    ///   - name: Teil des Topics nach „command/“.
-    ///   - apps: erlaubte Apps aus der Konfiguration.
-    ///   - screenSavers: Namen der installierten Bildschirmschoner.
-    ///   - camera: ob Schnappschüsse in der Konfiguration erlaubt sind.
-    ///   - brightnessAllowed: whether brightness control is turned on in the settings on the Mac.
-    ///   - lockAllowed, mediaAllowed: whether these are turned on in the settings on the Mac.
-    ///   - cameraStream: whether the camera stream is allowed in the settings on the Mac.
-    public static func parse(name: String, payload: String, apps: [String], screenSavers: [String], camera: Bool,
-                             cameraStream: Bool = false, brightness brightnessAllowed: Bool = false,
-                             lock lockAllowed: Bool = true, media mediaAllowed: Bool = true) throws -> Command {
+    ///   - name: the part of the topic after "command/".
+    ///   - features: what is turned on on this Mac; everything else is rejected.
+    public static func parse(name: String, payload: String, features: Features) throws -> Command {
         let value = payload.trimmingCharacters(in: .whitespacesAndNewlines)
 
         func expect(_ allowed: String..., as command: Command) throws -> Command {
@@ -53,7 +46,7 @@ public enum Command: Equatable, Sendable {
             guard let volume = Int(value), (0...100).contains(volume) else { throw invalid("an integer from 0 to 100") }
             return .volume(volume)
         case "brightness":
-            guard brightnessAllowed else { throw Rejected(description: "\(name): brightness control is turned off in the settings") }
+            guard features.brightness else { throw Rejected(description: "\(name): brightness control is turned off in the settings") }
             guard let brightness = Int(value), (0...100).contains(brightness) else { throw invalid("an integer from 0 to 100") }
             return .brightness(brightness)
         case "mute":
@@ -65,7 +58,7 @@ public enum Command: Equatable, Sendable {
         case "sleep": return try expect("sleep", as: .sleep)
         case "shutdown": return try expect("shutdown", as: .shutdown)
         case "lock":
-            guard lockAllowed else { throw Rejected(description: "\(name): locking the screen is turned off in the settings") }
+            guard features.lock else { throw Rejected(description: "\(name): locking the screen is turned off in the settings") }
             return try expect("lock", as: .lock)
         case "displaysleep": return try expect("displaysleep", as: .display(on: false))
         case "displaywake": return try expect("displaywake", "wake", as: .display(on: true))
@@ -76,16 +69,16 @@ public enum Command: Equatable, Sendable {
             default: throw invalid("wake or sleep")
             }
         case "media_playback", "play_pause":
-            guard mediaAllowed else { throw Rejected(description: "\(name): media is turned off in the settings") }
+            guard features.media else { throw Rejected(description: "\(name): media is turned off in the settings") }
             if name == "play_pause" { return .media(.toggle) }
             guard let media = MediaPlaybackCommand(rawValue: value) else { throw invalid("play, pause or toggle") }
             return .media(media)
         case "snapshot":
-            guard camera else { throw Rejected(description: "\(name): camera snapshots are turned off in the settings") }
+            guard features.snapshots else { throw Rejected(description: "\(name): camera snapshots are turned off in the settings") }
             return try expect("snapshot", as: .snapshot)
         case "camera_stream":
             // Home Assistant can only switch the stream within what was allowed on the Mac itself.
-            guard cameraStream else { throw Rejected(description: "\(name): the camera stream is turned off in the settings") }
+            guard features.cameraStream else { throw Rejected(description: "\(name): the camera stream is turned off in the settings") }
             switch value {
             case "on": return .cameraStream(true)
             case "off": return .cameraStream(false)
@@ -96,11 +89,11 @@ public enum Command: Equatable, Sendable {
         case "notification":
             return try notification(value, name)
         case "screensaver":
-            if let saver = screenSavers.first(where: { $0.caseInsensitiveCompare(value) == .orderedSame }) { return .screenSaver(saver) }
+            if let saver = features.screenSavers.first(where: { $0.caseInsensitiveCompare(value) == .orderedSame }) { return .screenSaver(saver) }
             guard value == "start" else { throw invalid("start or the name of an installed screen saver") }
             return .startScreenSaver
         case "app":
-            guard let app = apps.first(where: { $0.caseInsensitiveCompare(value) == .orderedSame }) else {
+            guard let app = features.apps.first(where: { $0.caseInsensitiveCompare(value) == .orderedSame }) else {
                 throw invalid("an app from the list in mac2mqtt.yaml")
             }
             return .app(app)

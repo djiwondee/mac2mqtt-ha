@@ -3,12 +3,19 @@ import Testing
 @testable import Mac2MQTTCore
 
 private func makeDiscovery(hasBattery: Bool = true, apps: [String] = ["Safari"], screenSavers: [String] = ["Fliqlo"], hasCamera: Bool = true,
-                           hasCameraStream: Bool = true, hasNetworkWake: Bool = true, hasBrightness: Bool = true, hasLock: Bool = true, hasMedia: Bool = true, id: String = "abc123", area: String? = "Büro", language: Language = .english) -> Discovery {
-    Discovery(device: .init(id: id, name: "my-macbook", model: "Mac14,2", osVersion: "15.8", suggestedArea: area),
-              baseTopic: "mac2mqtt/my-macbook", prefix: "homeassistant", version: "1.0",
-              hasBattery: hasBattery, apps: apps, screenSavers: screenSavers, hasCamera: hasCamera,
-              hasCameraStream: hasCameraStream, hasNetworkWake: hasNetworkWake, hasBrightness: hasBrightness,
-              hasLock: hasLock, hasMedia: hasMedia, language: language)
+                           hasCameraStream: Bool = true, hasNetworkWake: Bool = true, hasBrightness: Bool = true, hasLock: Bool = true, hasMedia: Bool = true, id: String = "abc123", area: String? = "Büro", mac: String? = nil, language: Language = .english) -> Discovery {
+    var features = Features()
+    features.battery = hasBattery
+    features.apps = apps
+    features.screenSavers = screenSavers
+    features.snapshots = hasCamera
+    features.cameraStream = hasCameraStream
+    features.networkWake = hasNetworkWake
+    features.brightness = hasBrightness
+    features.lock = hasLock
+    features.media = hasMedia
+    return Discovery(device: .init(id: id, name: "my-macbook", model: "Mac14,2", osVersion: "15.8", suggestedArea: area, mac: mac),
+                     baseTopic: "mac2mqtt/my-macbook", prefix: "homeassistant", version: "1.0", features: features, language: language)
 }
 
 private func decode(_ payload: String) throws -> [String: Any] {
@@ -38,10 +45,7 @@ private func components(_ payload: String) throws -> [String: [String: Any]] {
     }
 
     @Test func macAddressLinksTheDevice() throws {
-        let withMAC = Discovery(device: .init(id: "abc123", name: "m", model: "Mac14,2", osVersion: "15.8", suggestedArea: nil,
-                                              mac: "38:f9:d3:09:ad:3e"),
-                                baseTopic: "mac2mqtt/m", prefix: "homeassistant", version: "1.0", hasBattery: false,
-                                apps: [], screenSavers: [], hasCamera: false, language: .english)
+        let withMAC = makeDiscovery(mac: "38:f9:d3:09:ad:3e")
         let device = try #require(try decode(withMAC.payload())["device"] as? [String: Any])
         #expect(device["connections"] as? [[String]] == [["mac", "38:f9:d3:09:ad:3e"]])
         #expect((try decode(makeDiscovery().payload())["device"] as? [String: Any])?["connections"] == nil)
@@ -154,8 +158,7 @@ private func components(_ payload: String) throws -> [String: [String: Any]] {
             #expect(!payloads.isEmpty)
             for payload in payloads {
                 #expect(throws: Never.self, "\(key) \(payload)") {
-                    try Command.parse(name: String(topic.dropFirst(prefix.count)), payload: payload,
-                                      apps: ["Safari"], screenSavers: ["Fliqlo"], camera: true, cameraStream: true, brightness: true)
+                    try Command.parse(name: String(topic.dropFirst(prefix.count)), payload: payload, features: makeDiscovery().features)
                 }
             }
         }
@@ -189,5 +192,49 @@ private func components(_ payload: String) throws -> [String: [String: Any]] {
         let without = makeDiscovery(hasNetworkWake: false)
         #expect(try components(without.payload())["wake_port"] == nil)
         #expect(without.absentComponents["wake_port"] == "sensor")
+    }
+
+    /// The messages v2.4.0 sent, recorded before `Features` was introduced: nothing may change for existing entities.
+    @Test func existingEntitiesAreUnchanged() throws {
+        let mac = "38:f9:d3:00:00:01"
+        #expect(try makeDiscovery(mac: mac).payload() == fixture("discovery-2.4-full-en"))
+        #expect(try makeDiscovery(mac: mac, language: .german).payload() == fixture("discovery-2.4-full-de"))
+        let least = makeDiscovery(hasBattery: false, apps: [], screenSavers: [], hasCamera: false, hasCameraStream: false, hasNetworkWake: false,
+                                  hasBrightness: false, hasLock: false, hasMedia: false, mac: mac)
+        // Removals of entities that came later are fine, the ones from v2.4.0 have to be there.
+        let removing = try components(least.payload(removingAbsent: true)), before = try components(fixture("discovery-2.4-removing"))
+        for (key, entity) in before { #expect(removing[key] as NSDictionary? == entity as NSDictionary, "\(key)") }
+    }
+
+    private func fixture(_ name: String) throws -> String {
+        try String(contentsOf: URL(fileURLWithPath: #filePath).deletingLastPathComponent()
+            .appending(path: "../Fixtures/\(name).json").standardized, encoding: .utf8)
+    }
+
+    @Test func variableEntitiesAreRemovedWhenTheyAreGone() throws {
+        var discovery = makeDiscovery()
+        #expect(discovery.absentComponents["gone"] == nil)
+        discovery.announcedBefore = .init(platforms: ["gone": "binary_sensor", "volume": "number", "mute": "button"])
+        // "mute" was a button before: it is removed first and then announced as what it is now.
+        #expect(discovery.absentComponents == ["gone": "binary_sensor", "mute": "button", "power_source": "sensor"])
+        #expect(try components(discovery.payload(removingAbsent: true))["gone"] as? [String: String] == ["platform": "binary_sensor"])
+        #expect(try components(discovery.payload())["gone"] == nil)
+        #expect(try components(discovery.payload())["mute"]?["platform"] as? String == "switch")
+    }
+
+    @Test func variableEntitiesSurviveTheFile() throws {
+        let directory = NSTemporaryDirectory() + UUID().uuidString
+        try FileManager.default.createDirectory(atPath: directory, withIntermediateDirectories: true)
+        defer { try? FileManager.default.removeItem(atPath: directory) }
+        var entities = VariableEntities.read(fromDirectory: directory)
+        #expect(entities.platforms.isEmpty)
+        let isNew = entities.remember(["a": "button", "b": "binary_sensor"])
+        #expect(isNew)
+        let isNewAgain = entities.remember(["a": "button"])   // "b" is gone, but still known
+        #expect(!isNewAgain)
+        try entities.write(toDirectory: directory)
+        #expect(VariableEntities.read(fromDirectory: directory).platforms == ["a": "button", "b": "binary_sensor"])
+        try Data("broken".utf8).write(to: URL(fileURLWithPath: "\(directory)/\(VariableEntities.fileName)"))
+        #expect(VariableEntities.read(fromDirectory: directory).platforms.isEmpty)
     }
 }

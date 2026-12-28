@@ -1,0 +1,34 @@
+import Foundation
+
+/// What this Mac offers: from the settings, and where a setting needs it, from the hardware.
+/// Decides which entities Home Assistant gets and which commands the service accepts.
+public struct Features: Equatable, Sendable {
+    public var battery = false
+    /// Turned on in the settings, and there is a built-in display whose brightness can be set.
+    public var brightness = false
+    public var lock = true
+    public var media = true
+    public var snapshots = false
+    /// Whether the camera stream is allowed in the settings; adds its switch and sensors.
+    public var cameraStream = false
+    /// Whether waking over the network is on; adds the "Wake port" sensor.
+    public var networkWake = false
+    /// Apps that may be started, as listed in the settings.
+    public var apps: [String] = []
+    /// Names of the installed screen savers.
+    public var screenSavers: [String] = []
+
+    public init() {}
+
+    public init(config: AppConfig, hasBattery: Bool, hasBrightness: Bool, screenSavers: [String]) {
+        battery = hasBattery
+        brightness = hasBrightness && config.brightnessEnabled
+        lock = config.lockEnabled
+        media = config.mediaEnabled
+        snapshots = config.snapshotsEnabled
+        cameraStream = config.streamEnabled
+        networkWake = config.networkWakeEnabled
+        apps = config.allowedApps
+        self.screenSavers = screenSavers
+    }
+}

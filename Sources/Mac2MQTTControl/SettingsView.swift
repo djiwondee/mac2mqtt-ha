@@ -54,10 +54,8 @@ final class SettingsModel {
     var discovery: Discovery {
         Discovery(device: .init(id: "settings", name: config.computerName, model: macModel(), osVersion: "", suggestedArea: nil),
                   baseTopic: config.baseTopic, prefix: config.discoveryPrefix, version: appVersion,
-                  hasBattery: hasBattery, apps: config.allowedApps, screenSavers: screenSavers,
-                  hasCamera: config.snapshotsEnabled, hasCameraStream: config.streamEnabled,
-                  hasNetworkWake: config.networkWakeEnabled, hasBrightness: hasBrightness && config.brightnessEnabled,
-                  hasLock: config.lockEnabled, hasMedia: config.mediaEnabled, language: config.language)
+                  features: Features(config: config, hasBattery: hasBattery, hasBrightness: hasBrightness, screenSavers: screenSavers),
+                  language: config.language)
     }
 
     /// Reads the service's last report and asks it to check again, then reads twice more: the camera takes longer.

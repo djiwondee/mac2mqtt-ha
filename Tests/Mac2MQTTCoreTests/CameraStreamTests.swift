@@ -85,7 +85,9 @@ import Yams
 
     @Test func commandNeedsThePermissionOnTheMac() throws {
         func parse(_ payload: String, allowed: Bool) throws -> Command {
-            try Command.parse(name: "camera_stream", payload: payload, apps: [], screenSavers: [], camera: false, cameraStream: allowed)
+            var features = Features()
+            features.cameraStream = allowed
+            return try Command.parse(name: "camera_stream", payload: payload, features: features)
         }
         #expect(try parse("on", allowed: true) == .cameraStream(true))
         #expect(try parse(" off\n", allowed: true) == .cameraStream(false))
@@ -97,9 +99,10 @@ import Yams
     }
 
     private func discovery(stream: Bool, language: Language = .english) -> Discovery {
-        Discovery(device: .init(id: "abc", name: "m", model: "Mac14,2", osVersion: "15.8", suggestedArea: nil),
-                  baseTopic: "mac2mqtt/m", prefix: "homeassistant", version: "2.1b", hasBattery: false,
-                  apps: [], screenSavers: [], hasCamera: false, hasCameraStream: stream, language: language)
+        var features = Features()
+        features.cameraStream = stream
+        return Discovery(device: .init(id: "abc", name: "m", model: "Mac14,2", osVersion: "15.8", suggestedArea: nil),
+                         baseTopic: "mac2mqtt/m", prefix: "homeassistant", version: "2.1b", features: features, language: language)
     }
 
     private func components(_ discovery: Discovery, removingAbsent: Bool = false) throws -> [String: [String: Any]] {

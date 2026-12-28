@@ -1,8 +1,14 @@
 import Testing
 @testable import Mac2MQTTCore
 
-private func parse(_ name: String, _ payload: String, camera: Bool = true) throws -> Command {
-    try Command.parse(name: name, payload: payload, apps: ["Safari", "com.apple.mail"], screenSavers: ["Fliqlo"], camera: camera, brightness: true)
+private func parse(_ name: String, _ payload: String, _ change: (inout Features) -> Void = { _ in }) throws -> Command {
+    var features = Features()
+    features.apps = ["Safari", "com.apple.mail"]
+    features.screenSavers = ["Fliqlo"]
+    features.snapshots = true
+    features.brightness = true
+    change(&features)
+    return try Command.parse(name: name, payload: payload, features: features)
 }
 
 @Suite struct CommandTests {
@@ -52,19 +58,19 @@ private func parse(_ name: String, _ payload: String, camera: Bool = true) throw
     }
 
     @Test func snapshotNeedsTheSetting() {
-        #expect(throws: Command.Rejected.self) { try parse("snapshot", "snapshot", camera: false) }
+        #expect(throws: Command.Rejected.self) { try parse("snapshot", "snapshot") { $0.snapshots = false } }
     }
 
     @Test func brightnessNeedsTheSetting() {
         #expect(throws: Command.Rejected.self) {
-            try Command.parse(name: "brightness", payload: "50", apps: [], screenSavers: [], camera: false)
+            try parse("brightness", "50") { $0.brightness = false }
         }
     }
 
     @Test(arguments: [("lock", "lock"), ("media_playback", "play"), ("play_pause", "")])
     func turnedOffFeaturesAreRejected(name: String, payload: String) {
         #expect(throws: Command.Rejected.self) {
-            try Command.parse(name: name, payload: payload, apps: [], screenSavers: [], camera: false, lock: false, media: false)
+            try parse(name, payload) { $0.lock = false; $0.media = false }
         }
     }
 

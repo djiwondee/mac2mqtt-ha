@@ -27,37 +27,17 @@ public struct Discovery {
     public let baseTopic: String
     public let prefix: String
     public let version: String
-    public let hasBattery: Bool
-    /// Whether there is a built-in display whose brightness can be set.
-    public let hasBrightness: Bool
-    /// Whether locking the screen and media are turned on in the settings.
-    public let hasLock: Bool
-    public let hasMedia: Bool
-    public let apps: [String]
-    public let screenSavers: [String]
-    public let hasCamera: Bool
-    /// Whether the camera stream is allowed in the settings; adds its switch and sensors.
-    public let hasCameraStream: Bool
-    /// Whether waking over the network is on; adds the "Wake port" sensor.
-    public let hasNetworkWake: Bool
+    public let features: Features
     public let language: Language
+    /// Variable entities announced before. Those that are gone now are removed from Home Assistant.
+    public var announcedBefore = VariableEntities()
 
-    public init(device: Device, baseTopic: String, prefix: String, version: String,
-                hasBattery: Bool, apps: [String], screenSavers: [String], hasCamera: Bool, hasCameraStream: Bool = false,
-                hasNetworkWake: Bool = false, hasBrightness: Bool = false, hasLock: Bool = true, hasMedia: Bool = true, language: Language) {
+    public init(device: Device, baseTopic: String, prefix: String, version: String, features: Features, language: Language) {
         self.device = device
         self.baseTopic = baseTopic
         self.prefix = prefix
         self.version = version
-        self.hasBattery = hasBattery
-        self.hasBrightness = hasBrightness
-        self.hasLock = hasLock
-        self.hasMedia = hasMedia
-        self.apps = apps
-        self.screenSavers = screenSavers
-        self.hasCamera = hasCamera
-        self.hasCameraStream = hasCameraStream
-        self.hasNetworkWake = hasNetworkWake
+        self.features = features
         self.language = language
     }
 
@@ -68,9 +48,11 @@ public struct Discovery {
 
     public var topic: String { "\(prefix)/device/\(objectID)/config" }
 
-    /// Entitäten, die es auf diesem Mac gerade nicht gibt, mit ihrem Typ.
+    /// Entities this Mac does not have right now, or no longer with this platform, with their platform.
     public var absentComponents: [String: String] {
-        optionalPlatforms.filter { components[$0.key] == nil }
+        let components = components
+        return optionalPlatforms.merging(announcedBefore.platforms) { fixed, _ in fixed }
+            .filter { components[$0.key]?["platform"] as? String != $0.value }
     }
 
     private var optionalPlatforms: [String: String] {
@@ -111,6 +93,7 @@ public struct Discovery {
     }
 
     var components: [String: [String: Any]] {
+        let apps = features.apps, screenSavers = features.screenSavers
         var result: [String: [String: Any]] = [:]
 
         func add(_ key: String, _ platform: String, _ name: String, icon: String? = nil, _ options: [String: Any]) {
@@ -152,7 +135,7 @@ public struct Discovery {
         add("display_changed_at", "sensor", "Display changed at", [
             "state_topic": status("display_changed_at"), "device_class": "timestamp", "entity_category": "diagnostic"
         ])
-        if hasMedia {
+        if features.media {
             binarySensor("media_playing", "Media playing", icon: "mdi:play-circle")
             for (key, name, icon) in [("title", "Media title", "mdi:music-note"), ("artist", "Media artist", "mdi:account-music"),
                                       ("app", "Media app", "mdi:application-outline")] {
@@ -170,12 +153,12 @@ public struct Discovery {
         add("ip_address", "sensor", "IP address", icon: "mdi:ip-network", [
             "state_topic": status("ip_address"), "entity_category": "diagnostic"
         ])
-        if hasNetworkWake {
+        if features.networkWake {
             add("wake_port", "sensor", "Wake port", icon: "mdi:power-sleep", [
                 "state_topic": status("wake_port"), "entity_category": "diagnostic"
             ])
         }
-        if hasBattery {
+        if features.battery {
             add("battery", "sensor", "Battery", [
                 "state_topic": status("battery"), "device_class": "battery", "state_class": "measurement",
                 "unit_of_measurement": "%", "entity_category": "diagnostic"
@@ -190,7 +173,7 @@ public struct Discovery {
             "min": 0, "max": 100, "step": 1, "mode": "slider", "unit_of_measurement": "%"
         ])
         toggle("mute", "Mute", icon: "mdi:volume-off", state: "mute", command: "mute", on: "true", off: "false")
-        if hasBrightness {
+        if features.brightness {
             add("brightness", "number", "Display brightness", icon: "mdi:brightness-6", [
                 "state_topic": status("brightness"), "command_topic": command("brightness"),
                 "min": 0, "max": 100, "step": 1, "mode": "slider", "unit_of_measurement": "%"
@@ -199,7 +182,7 @@ public struct Discovery {
         toggle("display_power", "Display power", icon: "mdi:monitor", state: "display", command: "display", on: "wake", off: "sleep")
 
         button("sleep", "Sleep", icon: "mdi:power-sleep", command: "sleep", press: "sleep")
-        if hasLock { button("lock_screen", "Lock screen", icon: "mdi:lock", command: "lock", press: "lock") }
+        if features.lock { button("lock_screen", "Lock screen", icon: "mdi:lock", command: "lock", press: "lock") }
         button("display_sleep", "Display sleep", icon: "mdi:monitor-off", command: "display", press: "sleep")
         button("display_wake", "Display wake", icon: "mdi:monitor-shimmer", command: "display", press: "wake")
         button("start_screensaver", "Start screensaver", icon: "mdi:monitor-star", command: "screensaver", press: "start")
@@ -216,13 +199,13 @@ public struct Discovery {
             ])
         }
 
-        if hasCamera {
+        if features.snapshots {
             add("snapshot", "image", "Camera snapshot", icon: "mdi:camera", [
                 "image_topic": status("snapshot"), "content_type": "image/jpeg"
             ])
             button("take_snapshot", "Take snapshot", icon: "mdi:camera-iris", command: "snapshot", press: "snapshot")
         }
-        if hasCameraStream {
+        if features.cameraStream {
             toggle("camera_stream", "Camera stream", icon: "mdi:cctv", state: "camera_stream", command: "camera_stream", on: "on", off: "off")
             add("camera_stream_clients", "sensor", "Camera stream clients", icon: "mdi:eye", [
                 "state_topic": status("camera_stream_clients"), "state_class": "measurement"

@@ -752,6 +752,8 @@ final class Daemon: NSObject, CocoaMQTTDelegate, @unchecked Sendable {
     private static let mediaInterval: TimeInterval = 5
     private var lastPublished: [String: String] = [:]
     private var removedAbsentEntities = false
+    /// Only on the workQueue.
+    private var variableEntities = VariableEntities.read(fromDirectory: supportDir)
     private let deviceIdentifier: String
     private let stream = StreamController()
     /// Only on the workQueue.
@@ -1046,17 +1048,16 @@ final class Daemon: NSObject, CocoaMQTTDelegate, @unchecked Sendable {
         networkIdentity = primaryNetworkIdentity(pathMonitor.currentPath)
         guard config.discoveryEnabled else { return }
         let version = ProcessInfo.processInfo.operatingSystemVersion
-        let discovery = Discovery(
+        let hasBattery = batteryStatus() != nil
+        let features = Features(config: config, hasBattery: hasBattery,
+                                hasBrightness: config.brightnessEnabled && DisplayBrightness.shared.isSupported(isLaptop: hasBattery),
+                                screenSavers: installedScreenSavers().map(\.name))
+        var discovery = Discovery(
             device: .init(id: deviceIdentifier, name: config.computerName, model: hardwareModel(),
                           osVersion: "\(version.majorVersion).\(version.minorVersion)" + (version.patchVersion > 0 ? ".\(version.patchVersion)" : ""),
                           suggestedArea: config.homeAssistant?.suggestedArea, mac: networkIdentity?.mac),
-            baseTopic: baseTopic, prefix: config.discoveryPrefix, version: appVersion,
-            hasBattery: batteryStatus() != nil, apps: config.allowedApps,
-            screenSavers: installedScreenSavers().map(\.name),
-            hasCamera: config.snapshotsEnabled, hasCameraStream: config.streamEnabled,
-            hasNetworkWake: config.networkWakeEnabled,
-            hasBrightness: config.brightnessEnabled && DisplayBrightness.shared.isSupported(isLaptop: batteryStatus() != nil),
-            hasLock: config.lockEnabled, hasMedia: config.mediaEnabled, language: config.language)
+            baseTopic: baseTopic, prefix: config.discoveryPrefix, version: appVersion, features: features, language: config.language)
+        discovery.announcedBefore = variableEntities
         do {
             // Einmal pro Start: Entitäten entfernen lassen, die es nicht mehr gibt (z. B. App-Liste geleert).
             if !removedAbsentEntities, !discovery.absentComponents.isEmpty {
@@ -1447,10 +1448,9 @@ final class Daemon: NSObject, CocoaMQTTDelegate, @unchecked Sendable {
         guard topic.hasPrefix(prefix) else { return }
         let savers = installedScreenSavers()
         do {
-            let command = try Command.parse(name: String(topic.dropFirst(prefix.count)), payload: payload,
-                                            apps: config.allowedApps, screenSavers: savers.map(\.name),
-                                            camera: config.snapshotsEnabled, cameraStream: config.streamEnabled, brightness: config.brightnessEnabled,
-                                            lock: config.lockEnabled, media: config.mediaEnabled)
+            // Whether there is a battery does not matter for commands; without a built-in display, setting the brightness fails by itself.
+            let features = Features(config: config, hasBattery: false, hasBrightness: true, screenSavers: savers.map(\.name))
+            let command = try Command.parse(name: String(topic.dropFirst(prefix.count)), payload: payload, features: features)
             let succeeded: Bool
             do {
                 try execute(command, savers: savers)
