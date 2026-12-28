@@ -107,7 +107,7 @@ private func components(_ payload: String) throws -> [String: [String: Any]] {
 
     @Test func namesFollowTheLanguage() throws {
         let english = try components(makeDiscovery().payload()), german = try components(makeDiscovery(language: .german).payload())
-        #expect(Set(german.keys) == Set(Language.germanNames.keys))
+        #expect(Set(german.keys).union([AppMonitorState.activeAppKey]) == Set(Language.germanNames.keys))   // see AppMonitorTests
         #expect(english["volume"]?["name"] as? String == "Volume")
         #expect(german["volume"]?["name"] as? String == "Lautstärke")
         #expect(Set(german.values.compactMap { $0["name"] as? String }).count == german.count)
@@ -216,7 +216,7 @@ private func components(_ payload: String) throws -> [String: [String: Any]] {
         #expect(discovery.absentComponents["gone"] == nil)
         discovery.announcedBefore = .init(platforms: ["gone": "binary_sensor", "volume": "number", "mute": "button"])
         // "mute" was a button before: it is removed first and then announced as what it is now.
-        #expect(discovery.absentComponents == ["gone": "binary_sensor", "mute": "button", "power_source": "sensor"])
+        #expect(discovery.absentComponents == ["gone": "binary_sensor", "mute": "button", "power_source": "sensor", "active_app": "sensor"])
         #expect(try components(discovery.payload(removingAbsent: true))["gone"] as? [String: String] == ["platform": "binary_sensor"])
         #expect(try components(discovery.payload())["gone"] == nil)
         #expect(try components(discovery.payload())["mute"]?["platform"] as? String == "switch")

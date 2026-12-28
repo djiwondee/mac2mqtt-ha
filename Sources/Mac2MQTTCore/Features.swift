@@ -18,9 +18,13 @@ public struct Features: Equatable, Sendable {
     /// Names of the installed screen savers.
     public var screenSavers: [String] = []
 
+    /// Apps whose state Home Assistant may see.
+    public var monitoredApps: [MonitoredApp] = []
+
     public init() {}
 
-    public init(config: AppConfig, hasBattery: Bool, hasBrightness: Bool, screenSavers: [String]) {
+    public init(config: AppConfig, hasBattery: Bool, hasBrightness: Bool, screenSavers: [String],
+                monitoredApps: [MonitoredApp] = []) {
         battery = hasBattery
         brightness = hasBrightness && config.brightnessEnabled
         lock = config.lockEnabled
@@ -30,5 +34,6 @@ public struct Features: Equatable, Sendable {
         networkWake = config.networkWakeEnabled
         apps = config.allowedApps
         self.screenSavers = screenSavers
+        self.monitoredApps = monitoredApps
     }
 }

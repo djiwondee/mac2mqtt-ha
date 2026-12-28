@@ -120,6 +120,8 @@ public struct AppConfig: Codable, Equatable, Sendable {
     public var homeAssistant: HomeAssistant?
     /// Apps, die per MQTT gestartet werden dürfen (Name, Bundle-ID oder Pfad). Leer = keine.
     public var apps: [String]?
+    /// Bundle IDs of the apps whose state Home Assistant may see. Empty = none, the default.
+    public var appMonitor: [String]?
     public var camera: Camera?
     public var wake: Wake?
     public var display: Display?
@@ -127,13 +129,14 @@ public struct AppConfig: Codable, Equatable, Sendable {
     public var media: Feature?
 
     public init(computerName: String, mqtt: MQTT, topics: Topics,
-                homeAssistant: HomeAssistant? = nil, apps: [String]? = nil, camera: Camera? = nil, wake: Wake? = nil,
+                homeAssistant: HomeAssistant? = nil, apps: [String]? = nil, appMonitor: [String]? = nil, camera: Camera? = nil, wake: Wake? = nil,
                 display: Display? = nil, lock: Feature? = nil, media: Feature? = nil) {
         self.computerName = computerName
         self.mqtt = mqtt
         self.topics = topics
         self.homeAssistant = homeAssistant
         self.apps = apps
+        self.appMonitor = appMonitor
         self.camera = camera
         self.wake = wake
         self.display = display
@@ -155,7 +158,8 @@ public struct AppConfig: Codable, Equatable, Sendable {
             + "area \(area), camera \(snapshotsEnabled ? "on" : "off"), stream \(streamEnabled ? "allowed" : "off"), "
             + "network wake \(networkWakeEnabled ? "on (UDP \(networkWakePort))" : "off"), "
             + "brightness \(brightnessEnabled ? "on" : "off"), lock \(lockEnabled ? "on" : "off"), media \(mediaEnabled ? "on" : "off"), "
-            + "apps \(appList.isEmpty ? "none" : appList.joined(separator: ", "))"
+            + "apps \(appList.isEmpty ? "none" : appList.joined(separator: ", ")), "
+            + "monitored apps \(monitoredAppIDs.isEmpty ? "none" : monitoredAppIDs.joined(separator: ", "))"
     }
     public var discoveryEnabled: Bool { homeAssistant?.discovery ?? true }
     public var snapshotsEnabled: Bool { camera?.snapshots ?? false }
@@ -178,10 +182,13 @@ public struct AppConfig: Codable, Equatable, Sendable {
         homeAssistant?.language.flatMap(Language.init(identifier:)) ?? .preferred()
     }
 
-    /// Ohne Leereinträge und Doppelte; die Reihenfolge bleibt.
-    public var allowedApps: [String] {
+    /// Without empty entries and duplicates, in the same order.
+    public var allowedApps: [String] { Self.cleaned(apps) }
+    public var monitoredAppIDs: [String] { Self.cleaned(appMonitor) }
+
+    private static func cleaned(_ list: [String]?) -> [String] {
         var seen = Set<String>()
-        return (apps ?? []).map { $0.trimmingCharacters(in: .whitespacesAndNewlines) }
+        return (list ?? []).map { $0.trimmingCharacters(in: .whitespacesAndNewlines) }
             .filter { !$0.isEmpty && seen.insert($0.lowercased()).inserted }
     }
 }

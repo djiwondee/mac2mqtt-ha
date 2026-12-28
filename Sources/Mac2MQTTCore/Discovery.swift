@@ -55,6 +55,11 @@ public struct Discovery {
             .filter { components[$0.key]?["platform"] as? String != $0.value }
     }
 
+    /// Entities whose keys come from a list in the settings, with their platform.
+    public var variableComponents: [String: String] {
+        Dictionary(features.monitoredApps.map { ($0.key, "binary_sensor") }, uniquingKeysWith: { first, _ in first })
+    }
+
     private var optionalPlatforms: [String: String] {
         ["battery": "sensor", "plugged_in": "binary_sensor", "charging": "binary_sensor",
          "app": "select", "screensaver": "select", "snapshot": "image", "take_snapshot": "button",
@@ -62,6 +67,7 @@ public struct Discovery {
          "wake_port": "sensor", "brightness": "number", "lock_screen": "button",
          "media_playing": "binary_sensor", "media_title": "sensor", "media_artist": "sensor", "media_app": "sensor",
          "media_playback": "switch", "play_pause": "button",
+         AppMonitorState.activeAppKey: "sensor",
          // bis 1.0b: Rohwerte wie „ac_power“, die Home Assistant nicht übersetzen kann
          "power_source": "sensor"]
     }
@@ -192,6 +198,15 @@ public struct Discovery {
             add("app", "select", "App", icon: "mdi:apps", [
                 "state_topic": status("app"), "command_topic": command("app"), "options": apps
             ])
+        }
+        if !features.monitoredApps.isEmpty {
+            var names: [String] = []
+            for name in features.monitoredApps.map(\.name) + [language.otherApp] where !names.contains(name) { names.append(name) }
+            // With the options, Home Assistant offers the names when somebody builds an automation.
+            add(AppMonitorState.activeAppKey, "sensor", "Active app", icon: "mdi:application-outline", [
+                "state_topic": status(AppMonitorState.activeAppKey), "device_class": "enum", "options": names
+            ])
+            for app in features.monitoredApps { binarySensor(app.key, app.name, ["device_class": "running"]) }
         }
         if !screenSavers.isEmpty {
             add("screensaver", "select", "Screensaver", icon: "mdi:monitor-star", [

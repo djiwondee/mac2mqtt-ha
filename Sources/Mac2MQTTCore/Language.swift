@@ -47,6 +47,7 @@ extension Language {
         "lock_screen": "Bildschirm sperren",
         "shutdown": "Herunterfahren",
         "app": "App",
+        "active_app": "Aktive App",
         "screensaver": "Bildschirmschoner",
         "snapshot": "Kamerabild",
         "take_snapshot": "Schnappschuss aufnehmen",

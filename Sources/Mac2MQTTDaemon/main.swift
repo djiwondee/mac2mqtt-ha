@@ -349,10 +349,7 @@ final class NowPlayingMonitor: @unchecked Sendable {
     }
 
     private static func appName(bundleID: String?, pid: Int32?) -> String? {
-        if let bundleID, let url = NSWorkspace.shared.urlForApplication(withBundleIdentifier: bundleID) {
-            let name = FileManager.default.displayName(atPath: url.path)
-            return name.hasSuffix(".app") ? String(name.dropLast(4)) : name
-        }
+        if let name = bundleID.flatMap(installedAppName) { return name }
         return pid.flatMap { NSRunningApplication(processIdentifier: $0)?.localizedName }
     }
 
@@ -762,6 +759,12 @@ final class Daemon: NSObject, CocoaMQTTDelegate, @unchecked Sendable {
     private var cameraCheckWaiting = false
     private var clearedStreamTopics = false
     private let networkWake = NetworkWakeListener()
+    /// The names are read once, so that Home Assistant's list and the states always match.
+    private let monitoredApps: [MonitoredApp]
+    private var appMonitor: AppMonitor?
+    /// Only on the workQueue: the last states of the monitored apps.
+    private var appStatuses: [String: String] = [:]
+    private var clearedAppTopics = false
     private var clearedWakePort = false
     private var clearedBrightness = false
     private var clearedMedia = false
@@ -797,6 +800,7 @@ final class Daemon: NSObject, CocoaMQTTDelegate, @unchecked Sendable {
     init(config: AppConfig, password: String?) {
         self.config = config
         self.deviceIdentifier = deviceID(fallback: config.computerName)
+        self.monitoredApps = config.monitoredAppIDs.map { MonitoredApp(bundleID: $0, name: installedAppName(bundleID: $0) ?? $0) }
         self.mqtt = CocoaMQTT(clientID: "mac2mqtt-had-\(config.computerName)-\(UUID().uuidString.prefix(8))",
                               host: config.mqtt.host,
                               port: UInt16(config.mqtt.port))
@@ -844,6 +848,7 @@ final class Daemon: NSObject, CocoaMQTTDelegate, @unchecked Sendable {
         registerPowerNotifications()
         registerSignals()
         startNetworkWake()
+        startAppMonitor()
         requestCameraPermission()
         stream.onChange = { [weak self] on, clients in
             guard let self else { return }
@@ -1051,12 +1056,17 @@ final class Daemon: NSObject, CocoaMQTTDelegate, @unchecked Sendable {
         let hasBattery = batteryStatus() != nil
         let features = Features(config: config, hasBattery: hasBattery,
                                 hasBrightness: config.brightnessEnabled && DisplayBrightness.shared.isSupported(isLaptop: hasBattery),
-                                screenSavers: installedScreenSavers().map(\.name))
+                                screenSavers: installedScreenSavers().map(\.name), monitoredApps: monitoredApps)
         var discovery = Discovery(
             device: .init(id: deviceIdentifier, name: config.computerName, model: hardwareModel(),
                           osVersion: "\(version.majorVersion).\(version.minorVersion)" + (version.patchVersion > 0 ? ".\(version.patchVersion)" : ""),
                           suggestedArea: config.homeAssistant?.suggestedArea, mac: networkIdentity?.mac),
             baseTopic: baseTopic, prefix: config.discoveryPrefix, version: appVersion, features: features, language: config.language)
+        if variableEntities.remember(discovery.variableComponents) {
+            do { try variableEntities.write(toDirectory: supportDir) } catch {
+                logMessage("The list of announced entities could not be saved: \(error.localizedDescription)", .warning)
+            }
+        }
         discovery.announcedBefore = variableEntities
         do {
             // Einmal pro Start: Entitäten entfernen lassen, die es nicht mehr gibt (z. B. App-Liste geleert).
@@ -1083,6 +1093,7 @@ final class Daemon: NSObject, CocoaMQTTDelegate, @unchecked Sendable {
         if !installedScreenSavers().isEmpty { publishStatusTopic("screensaver", "None") }
         for field in ["say", "notification"] { publishStatusTopic(field, Discovery.textFieldState(busy: false)) }
         publishStreamStatus(on: stream.isOn, clients: stream.clients)
+        publishAppStatuses()
     }
 
     private var streamSettings: StreamSettings {
@@ -1163,6 +1174,28 @@ final class Daemon: NSObject, CocoaMQTTDelegate, @unchecked Sendable {
             return self.workQueue.sync { self.networkIdentity?.mac }
         }
         networkWake.start(port: config.networkWakePort, name: config.computerName)
+    }
+
+    private func startAppMonitor() {
+        guard !monitoredApps.isEmpty else { return }
+        appMonitor = AppMonitor(apps: monitoredApps, language: config.language) { [weak self, workQueue] statuses in
+            workQueue.async { [weak self] in
+                guard let self else { return }
+                self.appStatuses = statuses
+                if self.reporting { self.publishAppStatuses() }
+            }
+        }
+    }
+
+    /// Only on the workQueue.
+    private func publishAppStatuses() {
+        for (topic, value) in appStatuses { publishStatusTopic(topic, value) }
+        guard !clearedAppTopics else { return }
+        clearedAppTopics = true
+        // States of apps that are no longer monitored must not stay on the broker.
+        var gone = Set(variableEntities.platforms.keys).subtracting(monitoredApps.map(\.key))
+        if monitoredApps.isEmpty, !gone.isEmpty { gone.insert(AppMonitorState.activeAppKey) }
+        for topic in gone { clearRetainedStatusTopic(topic) }
     }
 
     private func publishVolumeStatus() {
