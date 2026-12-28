@@ -752,9 +752,14 @@ After every push to `main`, the GitHub Actions workflow *Tests* runs the tests o
 | Service and settings | `~/Library/Application Support/Mac2MQTT-HA/`, the service is the file `Mac2MQTT-HA Service` |
 | LaunchAgent | `~/Library/LaunchAgents/io.github.djiwondee.mac2mqtt-ha.daemon.plist` |
 | Log | `~/Library/Logs/mac2mqtt-ha.log` |
-| Password | login keychain, item `Mac2MQTT-HA` |
+| Password | login keychain, item `Mac2MQTT-HA`; the camera stream has an entry of its own |
+| Settings of the app's window and updates | `~/Library/Preferences/`, the files `io.github.djiwondee.mac2mqtt-ha.plist` and `io.github.djiwondee.mac2mqtt-ha.daemon.plist` |
+| File of the MQTT library | `~/Library/Preferences/`, one file whose name starts with `cocomqtt-mac2mqtt` |
+| Update check | `~/Library/Caches/io.github.djiwondee.mac2mqtt-ha/` and `~/Library/HTTPStorages/io.github.djiwondee.mac2mqtt-ha/` |
 
 To uninstall, choose **Stop Service**, quit the app, delete the device in Home Assistant and remove these items and the app.
+
+Up to v2.7.0-beta.2 the MQTT library left an empty file in `~/Library/Preferences` at every start of the service. The service now removes those named `cocomqtt-mac2mqtt-had-…` by itself. Files named `cocomqtt-mac2mqttd-…` come from version 2.1 and earlier or from the original mac2mqtt. The service does not touch them; you can delete them if you no longer use either.
 
 ## Troubleshooting
 

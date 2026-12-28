@@ -800,7 +800,7 @@ final class Daemon: NSObject, CocoaMQTTDelegate, @unchecked Sendable {
             let app = NSWorkspace.shared.urlForApplication(withBundleIdentifier: id)
             return MonitoredApp(bundleID: id, name: app.map { AppName.localized(app: $0, language: config.language) } ?? id)
         }
-        self.mqtt = CocoaMQTT(clientID: "mac2mqtt-had-\(config.computerName)-\(UUID().uuidString.prefix(8))",
+        self.mqtt = CocoaMQTT(clientID: ClientID.make(device: deviceIdentifier, user: getuid(), service: AppIdentity.current.serviceLabel),
                               host: config.mqtt.host,
                               port: UInt16(config.mqtt.port))
         super.init()
@@ -817,6 +817,9 @@ final class Daemon: NSObject, CocoaMQTTDelegate, @unchecked Sendable {
         // Der Dienst verbindet selbst neu (siehe connect()): Die Bibliothek bemerkt tote Verbindungen
         // nicht und gibt nach einer Ablehnung durch den Broker ganz auf.
         mqtt.autoReconnect = false
+        // The client ID stays the same: a clean session makes the library and the broker drop everything
+        // left from the last connection, so no old message or command comes back.
+        mqtt.cleanSession = true
         mqtt.delegate = self
         mqtt.willMessage = CocoaMQTTMessage(topic: "\(baseTopic)/status/alive",
                                             string: "false",
@@ -1849,6 +1852,7 @@ CameraStreamHelper.runIfRequested(CommandLine.arguments)
 do {
     let config = try loadConfig()
     acquireSingleInstanceLock()
+    DispatchQueue.global(qos: .utility).async { removeOldClientFiles() }
     // Ein Passwort in der Config hat Vorrang (Betrieb ohne App), sonst gilt der Schlüsselbund.
     // Ist er nicht lesbar, endet der Dienst mit Fehler; launchd startet ihn neu (KeepAlive).
     let configPassword = config.mqtt.password ?? ""
