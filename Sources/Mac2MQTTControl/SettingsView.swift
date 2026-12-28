@@ -44,6 +44,8 @@ final class SettingsModel {
         }
     }
     var notificationsAllowed: Bool?
+    /// Whether Time Machine has a backup disk; nil while unknown.
+    var hasBackupDisk: Bool?
     /// What the service reports about its own permissions; macOS grants them per program.
     var servicePermissions: PermissionStatus?
 
@@ -64,7 +66,8 @@ final class SettingsModel {
     var discovery: Discovery {
         Discovery(device: .init(id: "settings", name: config.computerName, model: macModel(), osVersion: "", suggestedArea: nil),
                   baseTopic: config.baseTopic, prefix: config.discoveryPrefix, version: appVersion,
-                  features: Features(config: config, hasBattery: hasBattery, hasBrightness: hasBrightness, screenSavers: screenSavers,
+                  features: Features(config: config, hasBattery: hasBattery, hasBrightness: hasBrightness,
+                                     hasBackupDisk: hasBackupDisk ?? false, screenSavers: screenSavers,
                                      monitoredApps: monitoredApps),
                   language: config.language)
     }
@@ -192,7 +195,7 @@ func macModel() -> String {
 }
 
 enum SettingsPane: String, CaseIterable, Identifiable, Hashable {
-    case overview, connection, homeAssistant, apps, camera, security, about
+    case overview, connection, homeAssistant, apps, system, camera, security, about
     var id: Self { self }
 
     var title: LocalizedStringKey {
@@ -201,6 +204,7 @@ enum SettingsPane: String, CaseIterable, Identifiable, Hashable {
         case .connection: "Connection"
         case .homeAssistant: "Home Assistant"
         case .apps: "Apps"
+        case .system: "System"
         case .camera: "Camera"
         case .security: "Security"
         case .about: "About"
@@ -213,6 +217,7 @@ enum SettingsPane: String, CaseIterable, Identifiable, Hashable {
         case .connection: "network"
         case .homeAssistant: "house.fill"
         case .apps: "macwindow.on.rectangle"
+        case .system: "gearshape.fill"
         case .camera: "camera.fill"
         case .security: "lock.shield.fill"
         case .about: "info.circle.fill"
@@ -225,6 +230,7 @@ enum SettingsPane: String, CaseIterable, Identifiable, Hashable {
         case .connection: .indigo
         case .homeAssistant: .cyan
         case .apps: .purple
+        case .system: .green
         case .camera: .teal
         case .security: .orange
         case .about: .gray
@@ -271,6 +277,7 @@ struct SettingsView: View {
                 case .connection: ConnectionPane(model: model)
                 case .homeAssistant: HomeAssistantPane(model: model)
                 case .apps: AppsPane(model: model)
+                case .system: SystemPane(model: model)
                 case .camera: CameraPane(model: model)
                 case .security: SecurityPane(model: model)
                 case .about: AboutPane(model: model)
@@ -280,7 +287,10 @@ struct SettingsView: View {
         }
         .frame(minWidth: 760, minHeight: 540)
         .onChange(of: model.config) { model.scheduleApply() }
-        .task { await model.refreshNotificationPermission() }
+        .task {
+            await model.refreshNotificationPermission()
+            await model.lookForBackupDisk()
+        }
     }
 }
 
@@ -345,6 +355,7 @@ private enum Platform {
         case "text": "Text"
         case "notify": "Notify"
         case "image": "Image"
+        case "update": "Update"
         default: LocalizedStringKey(platform)
         }
     }
@@ -360,6 +371,7 @@ private enum Platform {
         case "text": "character.cursor.ibeam"
         case "notify": "bell"
         case "image": "photo"
+        case "update": "arrow.down.circle"
         default: "questionmark.circle"
         }
     }
@@ -385,6 +397,8 @@ private struct EntityGroup: Identifiable {
               keys: ["sleep", "shutdown", "battery", "plugged_in", "charging"]),
         .init(title: "Notifications and apps", symbol: "bell.badge.fill", color: .red,
               keys: ["notification", "notification_text", "app"]),
+        .init(title: "macOS updates", symbol: "arrow.down.circle.fill", color: .gray, keys: SoftwareUpdateList.keys),
+        .init(title: "Time Machine", symbol: "clock.arrow.circlepath", color: .green, keys: BackupStatus.keys),
         .init(title: "Camera", symbol: "camera.fill", color: .teal, keys: ["snapshot", "take_snapshot", "camera_stream", "camera_stream_clients", "camera_stream_url"]),
         .init(title: "Network", symbol: "network", color: .indigo, keys: ["mac_address", "ip_address", "wake_port"])
     ]
@@ -414,7 +428,7 @@ struct OverviewPane: View {
                             GroupCard(group: group, entities: members)
                         }
                     }
-                    Text("This is what Home Assistant creates for this Mac with the settings shown here. Battery, screen savers and camera appear only where this Mac has them or you allow them.")
+                    Text("This is what Home Assistant creates for this Mac with the settings shown here. Battery, screen savers, camera and Time Machine appear only where this Mac has them or you allow them.")
                         .font(.footnote)
                         .foregroundStyle(.secondary)
                 }
@@ -659,7 +673,10 @@ struct SecurityPane: View {
                     Text("Reads what is playing, controls playback, and pauses it for Say.")
                 }
             } footer: {
-                Footnote("What you turn off here disappears from Home Assistant, and the service rejects its commands.")
+                VStack(alignment: .leading, spacing: 6) {
+                    Footnote("What you turn off here disappears from Home Assistant, and the service rejects its commands.")
+                    Footnote("Time Machine is one of these features too. Its switch is under System.")
+                }
             }
             Section {
                 PermissionRow(title: "Notifications", reason: "Shows notifications and asks once.",

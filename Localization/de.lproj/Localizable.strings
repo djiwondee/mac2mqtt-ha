@@ -110,7 +110,7 @@
 "Image" = "Bild";
 "entities in Home Assistant" = "Entitäten in Home Assistant";
 "Not announced to Home Assistant" = "Nicht bei Home Assistant angemeldet";
-"This is what Home Assistant creates for this Mac with the settings shown here. Battery, screen savers and camera appear only where this Mac has them or you allow them." = "Das legt Home Assistant mit den Einstellungen hier für diesen Mac an. Akku, Bildschirmschoner und Kamera erscheinen nur, wenn der Mac sie hat oder du sie erlaubst.";
+"This is what Home Assistant creates for this Mac with the settings shown here. Battery, screen savers, camera and Time Machine appear only where this Mac has them or you allow them." = "Das legt Home Assistant mit den Einstellungen hier für diesen Mac an. Akku, Bildschirmschoner, Kamera und Time Machine erscheinen nur, wenn der Mac sie hat oder du sie erlaubst.";
 "MQTT broker" = "MQTT-Broker";
 "Host" = "Host";
 "Port" = "Port";
@@ -242,3 +242,16 @@
 "Installing. The app restarts in a moment." = "Wird installiert. Die App startet gleich neu.";
 "Close" = "Schließen";
 "Try Again" = "Erneut versuchen";
+"System" = "System";
+"Update" = "Update";
+"macOS updates" = "macOS-Updates";
+"Time Machine" = "Time Machine";
+"Show macOS updates in Home Assistant" = "macOS-Updates in Home Assistant anzeigen";
+"Home Assistant lists them with its own updates and shows how many are pending." = "Home Assistant führt sie bei seinen eigenen Updates auf und zeigt, wie viele ausstehen.";
+"Install in Home Assistant only opens Software Update on this Mac and shows a notification. Nothing is installed until you confirm it here." = "„Installieren“ in Home Assistant öffnet auf diesem Mac nur „Softwareupdate“ und zeigt eine Mitteilung. Installiert wird erst, wenn du es hier bestätigst.";
+"Show Time Machine in Home Assistant" = "Time Machine in Home Assistant anzeigen";
+"Whether a backup is running, its phase and progress, and when the last run ended." = "Ob ein Backup läuft, Phase und Fortschritt sowie das Ende des letzten Laufs.";
+"Time Machine has no backup disk on this Mac. Home Assistant gets these entities once one is set up and the service has restarted." = "Time Machine hat auf diesem Mac kein Backup-Volume. Home Assistant bekommt diese Entitäten, sobald eines eingerichtet ist und der Dienst neu gestartet wurde.";
+"Unsupported feature: it reads the state with a command that Apple does not document. After a macOS update it may stop working. Use at your own risk." = "Funktion ohne Gewähr: Sie liest den Zustand mit einem Befehl, den Apple nicht dokumentiert. Nach einem macOS-Update kann sie ausfallen. Nutzung auf eigenes Risiko.";
+"The end of a run does not say whether the backup was successful." = "Das Ende eines Laufs sagt nicht, ob das Backup erfolgreich war.";
+"Time Machine is one of these features too. Its switch is under System." = "Auch Time Machine gehört zu diesen Funktionen. Der Schalter dafür ist unter „System“.";
