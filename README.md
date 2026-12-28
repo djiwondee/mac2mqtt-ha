@@ -94,6 +94,8 @@ The service publishes neither the output of a shortcut nor the text you send, an
 
 The service tells shortcuts apart by their identifier, not by their name. A new name shows up in Home Assistant after the service has restarted. When you no longer allow a shortcut, its entity disappears from Home Assistant.
 
+Shortcuts that iCloud syncs are available on each of your Macs. Allow them on every Mac that should run them; each one gets its own entities.
+
 ### macOS updates
 
 Home Assistant can show the updates macOS offers for this Mac. Turn it on under *System* in the settings; it is off by default.
