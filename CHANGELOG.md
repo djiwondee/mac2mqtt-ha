@@ -6,59 +6,28 @@ Headings use the version exactly as in `VERSION`, from v2.2.0 on with a leading 
 
 ## v2.7.0
 
+This version follows v2.4.0. It also contains everything planned for v2.5.0 and v2.6.0, which were not published.
+
+**New**
+- **Shortcuts:** Home Assistant can run shortcuts from the Shortcuts app. Each shortcut you allow gets a button, or with *Text input* a notify entity whose message the shortcut receives. *Last shortcut* shows whether the last run succeeded. Nothing can be run until you allow it under *Apps & Shortcuts*, where a search field helps you find a shortcut.
+- **App monitor:** Home Assistant can show whether apps you choose are running. Each one gets its own entity, and *Active app* shows which of them is in front, for example to switch on a light during a video call. Nothing is monitored until you choose an app. Apps you did not choose are never named; *Active app* then says *Other*.
+- **macOS updates:** an update entity that Home Assistant lists with its own updates, the number of pending updates, and a button to search for new ones. **Install** only opens Software Update on the Mac; you confirm the update there. On the page of the device, the update and the button are under *Diagnostic*. Off until you turn it on under *System*.
+- **Time Machine:** whether a backup is running, its phase and progress, and when the last run ended. Off until you turn it on under *System*, and only on a Mac with a backup disk.
+- Two new sections in the settings. *Apps & Shortcuts* has one list of apps with two ticks, *Start* for apps Home Assistant may open and *Monitor* for apps whose state it may see, and the list of shortcuts. *System* has the switches for macOS updates and Time Machine.
+
 **Changed**
-- Home Assistant shows *macOS update* and *Check for updates* under *Diagnostic* on the page of the device, no longer under *Controls*. The update is still listed with the others in its settings.
-
-**Fixed**
-- Notes about ignored settings of the camera stream are translated into German.
-
-## v2.7.0-beta.4
-
-**Changed**
-- The section *Apps* in the settings is now called *Apps & Shortcuts*.
 - New app icon and menu bar symbol: a white, curved branch with four nodes on the laptop instead of the yellow house.
-
-## v2.7.0-beta.3
-
-**Fixed**
-- The service no longer leaves an empty file in `~/Library/Preferences` at every start, and removes the ones it left there since v2.2.0.
-- When the connection to the broker breaks, the broker now recognises the Mac when it signs in again. Before, the Mac could briefly show as unavailable a little later although it was connected.
-
-## v2.7.0-beta.2
-
-**New**
-- A search field above the list of shortcuts. The shortcuts you have allowed are at the top of the list.
-
-**Fixed**
-- The list of shortcuts can be scrolled.
-
-## v2.7.0-beta.1
-
-**New**
-- Home Assistant can run shortcuts from the Shortcuts app. Each shortcut you allow gets a button, or with *Text input* a notify entity whose message the shortcut receives. *Last shortcut* shows whether the last run succeeded. Nothing can be run until you allow it under *Apps & Shortcuts*.
-
-**Please note**
-- A shortcut can run scripts and send data itself. Anyone who may write to your MQTT broker can run the shortcuts you allow.
-- Run each shortcut once on the Mac first, so that macOS can ask for the permissions it needs.
-
-## v2.6.0
-
-This version also contains everything planned for v2.5.0, which was not published.
-
-**New**
-- Home Assistant can show whether apps you choose are running. Each one gets its own entity, and *Active app* shows which of them is in front, for example to switch on a light during a video call. Nothing is monitored until you choose an app. Apps you did not choose are never named; *Active app* then says *Other*.
-- macOS updates in Home Assistant: an update entity that Home Assistant lists with its own updates, the number of pending updates, and a button to search for new ones. **Install** only opens Software Update on the Mac; you confirm the update there. Off until you turn it on under *System*.
-- Time Machine in Home Assistant: whether a backup is running, its phase and progress, and when the last run ended. Off until you turn it on under *System*, and only on a Mac with a backup disk.
-- Two new sections in the settings. *Apps* has one list with two ticks: *Start* for apps Home Assistant may open, *Monitor* for apps whose state it may see. *System* has the switches for macOS updates and Time Machine.
-
-**Changed**
 - An app chosen in Home Assistant while the Mac is locked comes to the front as soon as you unlock the Mac, up to ten minutes later. The display is not turned on for that.
-- The list of apps that may be started has moved from *Security* to *Apps*. Your list and its order stay as they are.
+- The list of apps that may be started has moved from *Security* to *Apps & Shortcuts*. Your list and its order stay as they are.
 
 **Fixed**
 - Choosing an app in Home Assistant that is already running now brings it to the front with its window. Before, an app whose window was minimised or closed came to the front without one.
+- When the connection to the broker breaks, the broker now recognises the Mac when it signs in again. Before, the Mac could briefly show as unavailable a little later although it was connected.
+- The service no longer leaves an empty file in `~/Library/Preferences` at every start, and removes the ones it left there since v2.2.0.
+- Notes about ignored settings of the camera stream are translated into German.
 
 **Please note**
+- A shortcut can run scripts and send data itself. Anyone who may write to your MQTT broker can run the shortcuts you allow. Run each shortcut once on the Mac first, so that macOS can ask for the permissions it needs.
 - Anyone who can read your MQTT broker can see when the monitored apps are running and in front.
 - *Time Machine* is an unsupported feature: it uses a command that Apple does not document and may stop working after a macOS update. The end of a run does not say whether the backup was successful.
 - The backup values can be up to half a minute behind System Settings, and the remaining time is only a rough estimate by macOS. It is therefore disabled in Home Assistant until you turn it on. The README explains why.

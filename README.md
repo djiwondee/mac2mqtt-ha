@@ -759,7 +759,7 @@ After every push to `main`, the GitHub Actions workflow *Tests* runs the tests o
 
 To uninstall, choose **Stop Service**, quit the app, delete the device in Home Assistant and remove these items and the app.
 
-Up to v2.7.0-beta.2 the MQTT library left an empty file in `~/Library/Preferences` at every start of the service. The service now removes those named `cocomqtt-mac2mqtt-had-…` by itself. Files named `cocomqtt-mac2mqttd-…` come from version 2.1 and earlier or from the original mac2mqtt. The service does not touch them; you can delete them if you no longer use either.
+Before v2.7.0 the MQTT library left an empty file in `~/Library/Preferences` at every start of the service. The service now removes those named `cocomqtt-mac2mqtt-had-…` by itself. Files named `cocomqtt-mac2mqttd-…` come from version 2.1 and earlier or from the original mac2mqtt. The service does not touch them; you can delete them if you no longer use either.
 
 ## Troubleshooting
 
