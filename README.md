@@ -46,8 +46,8 @@ A few ideas for automations in Home Assistant, all with the standard entities:
 
 | Type | Entities |
 |---|---|
-| Binary sensor | Alive, Display, Locked, Media playing; on MacBooks also Power adapter (plugged in or unplugged) and Charging |
-| Sensor | Media title, Media artist, Media app, Display changed at, MAC address, IP address; with *Wake over the network* also Wake port; on MacBooks also Battery; with the camera stream allowed also Camera stream clients and Camera stream URL |
+| Binary sensor | Alive, Display, Locked, Media playing; on MacBooks also Power adapter (plugged in or unplugged) and Charging; one for each app you monitor |
+| Sensor | Media title, Media artist, Media app, Display changed at, MAC address, IP address; with *Wake over the network* also Wake port; on MacBooks also Battery; with the camera stream allowed also Camera stream clients and Camera stream URL; with monitored apps also Active app |
 | Number | Volume; on iMacs and MacBooks also Display brightness, if turned on |
 | Switch | Mute, Display power, Media playback; with the camera stream allowed also Camera stream |
 | Button | Play pause, Sleep, Lock screen, Display sleep, Display wake, Start screensaver, Shutdown; with camera snapshots turned on also Take snapshot |
@@ -57,6 +57,17 @@ A few ideas for automations in Home Assistant, all with the standard entities:
 | Notify | Notification, Say: for automations, up to 2000 characters |
 
 The entity names are in English or German. The app takes the language of the Mac when you first set it up and keeps it from then on, so the entities in Home Assistant stay the same when someone changes the system language. You can change it under *Home Assistant* in the settings.
+
+### Monitored apps
+
+Home Assistant can show whether certain apps are running, for example to switch on a light while a video call app is open. Nothing is monitored until you tick *Monitor* for an app under *Apps* in the settings.
+
+- Each monitored app gets a binary sensor with its name, which is on while the app is running. An app that is open several times counts as running until the last one has quit.
+- *Active app* holds the name of the monitored app in front. While any other app is in front, it says *Other* (*Andere* with German names). Apps you do not monitor are never named, neither in MQTT nor in the log.
+
+The states are ordinary MQTT messages: whoever can read your broker sees when you use the monitored apps. macOS tells the service about every start, end and switch, so it does not poll, and no permission is needed.
+
+When you stop monitoring an app, its entity disappears from Home Assistant.
 
 ### Menu bar app
 
@@ -187,11 +198,14 @@ Whether the Mac is announced, its name, the area and the language of the entity 
 
 <img width="932" height="1095" alt="Screenshot 2026-12-22 at 08 19 56" src="https://github.com/user-attachments/assets/81eb4186-1c02-4c8f-9f17-b1d33a00af89" />
 
+### Apps
+One list of apps with two ticks. *Start* lets Home Assistant open the app; its *App* selection has the order of this list. *Monitor* shows Home Assistant whether the app is running, see [Monitored apps](#monitored-apps). An app without a tick is not saved. An app that is not found on this Mac stays on the list, but cannot be monitored.
+
 ### Camera
 Which camera to use, snapshots, and the camera stream with its address, user name, password, quality and allowed clients. 
 
 ### Security
-The apps that may be started, the switches for the [unsupported features](#unsupported-features), and the macOS permissions with their state and a button to each in System Settings.
+The switches for the [unsupported features](#unsupported-features), and the macOS permissions with their state and a button to each in System Settings.
 
 ### About
 Shows version, update check, whether betas are offered, and whether the app shows its symbol in the menu bar. Links lead to the instructions, the release notes of all versions, the issue tracker and the license.
@@ -222,6 +236,9 @@ homeAssistant:
 apps:
   - "Safari"
   - "com.apple.mail"
+
+appMonitor:
+  - "com.apple.Safari"
 
 camera:
   snapshots: false
@@ -257,6 +274,7 @@ media:
 | `homeAssistant.suggestedArea` | Optional; used only when the device is first created |
 | `homeAssistant.language` | Optional; `en` or `de` for the entity names, otherwise the language of the Mac |
 | `apps` | Apps that may be started, by name, bundle ID or path; empty means none |
+| `appMonitor` | Bundle IDs of the apps whose state Home Assistant may see; empty means none, the default. See [Monitored apps](#monitored-apps) |
 | `display.brightness` | `true` lets Home Assistant read and set the brightness of the built-in display; off by default. See [Unsupported features](#unsupported-features) |
 | `lock.enabled` | `false` turns off *Lock screen*; on by default. See [Unsupported features](#unsupported-features) |
 | `media.enabled` | `false` turns off media information and playback control; on by default. See [Unsupported features](#unsupported-features) |
@@ -289,6 +307,8 @@ Home Assistant takes care of these by itself. They are useful for other MQTT cli
 | `status/locked` | `true` if the session is locked |
 | `status/media_playing` | `true`, `false` |
 | `status/media` | JSON: `{"app":"Music","artist":"…","title":"…"}`, unknown values are `null` |
+| `status/active_app` | name of the monitored app in front, otherwise `Other` or `Andere`; only with monitored apps |
+| `status/app_running_<bundle ID>` | `true` while that monitored app is running; the bundle ID in lowercase with `_` instead of dots |
 | `status/snapshot` | the last camera picture as binary JPEG, not retained |
 | `status/camera_stream` | `true` while the stream is switched on |
 | `status/camera_stream_clients` | number of clients receiving the picture |

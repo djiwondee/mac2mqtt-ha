@@ -35,6 +35,14 @@ final class SettingsModel {
     let hasBattery = batteryIsPresent()
     let hasBrightness = batteryIsPresent() || hasBuiltInDisplay()
     let screenSavers = installedScreenSavers().map(\.name)
+    /// The rows under Apps. A row without a tick stays here until the settings are opened again, but is not saved.
+    var appEntries: [AppEntry] {
+        didSet {
+            guard appEntries != oldValue else { return }
+            config.apps = appEntries.startable
+            config.appMonitor = appEntries.monitored.isEmpty ? nil : appEntries.monitored
+        }
+    }
     var notificationsAllowed: Bool?
     /// What the service reports about its own permissions; macOS grants them per program.
     var servicePermissions: PermissionStatus?
@@ -43,6 +51,8 @@ final class SettingsModel {
          onCheckForUpdates: @escaping () -> Void, showInMenuBar: Bool) {
         self.config = config
         self.applied = config
+        self.appEntries = AppEntry.merge(apps: config.apps ?? [], monitored: config.monitoredAppIDs,
+                                         bundleID: InstalledApps.bundleID, name: InstalledApps.name(bundleID:))
         self.showInMenuBar = showInMenuBar
         self.status = status
         self.health = health
@@ -54,8 +64,15 @@ final class SettingsModel {
     var discovery: Discovery {
         Discovery(device: .init(id: "settings", name: config.computerName, model: macModel(), osVersion: "", suggestedArea: nil),
                   baseTopic: config.baseTopic, prefix: config.discoveryPrefix, version: appVersion,
-                  features: Features(config: config, hasBattery: hasBattery, hasBrightness: hasBrightness, screenSavers: screenSavers),
+                  features: Features(config: config, hasBattery: hasBattery, hasBrightness: hasBrightness, screenSavers: screenSavers,
+                                     monitoredApps: monitoredApps),
                   language: config.language)
+    }
+
+    private var monitoredApps: [MonitoredApp] {
+        appEntries.compactMap { entry in
+            entry.monitor ? entry.bundleID.map { MonitoredApp(bundleID: $0, name: InstalledApps.entityName(bundleID: $0, language: config.language)) } : nil
+        }
     }
 
     /// Reads the service's last report and asks it to check again, then reads twice more: the camera takes longer.
@@ -100,10 +117,6 @@ final class SettingsModel {
     var snapshots: Bool {
         get { config.snapshotsEnabled }
         set { config.camera = with(config.camera ?? .init()) { $0.snapshots = newValue } }
-    }
-    var apps: [String] {
-        get { config.apps ?? [] }
-        set { config.apps = newValue }
     }
 
     /// Kurz warten: Mehrere Änderungen hintereinander starten den Dienst nur einmal neu.
@@ -179,7 +192,7 @@ func macModel() -> String {
 }
 
 enum SettingsPane: String, CaseIterable, Identifiable, Hashable {
-    case overview, connection, homeAssistant, camera, security, about
+    case overview, connection, homeAssistant, apps, camera, security, about
     var id: Self { self }
 
     var title: LocalizedStringKey {
@@ -187,6 +200,7 @@ enum SettingsPane: String, CaseIterable, Identifiable, Hashable {
         case .overview: "Overview"
         case .connection: "Connection"
         case .homeAssistant: "Home Assistant"
+        case .apps: "Apps"
         case .camera: "Camera"
         case .security: "Security"
         case .about: "About"
@@ -198,6 +212,7 @@ enum SettingsPane: String, CaseIterable, Identifiable, Hashable {
         case .overview: "square.grid.2x2.fill"
         case .connection: "network"
         case .homeAssistant: "house.fill"
+        case .apps: "macwindow.on.rectangle"
         case .camera: "camera.fill"
         case .security: "lock.shield.fill"
         case .about: "info.circle.fill"
@@ -209,6 +224,7 @@ enum SettingsPane: String, CaseIterable, Identifiable, Hashable {
         case .overview: .blue
         case .connection: .indigo
         case .homeAssistant: .cyan
+        case .apps: .purple
         case .camera: .teal
         case .security: .orange
         case .about: .gray
@@ -254,6 +270,7 @@ struct SettingsView: View {
                 case .overview: OverviewPane(model: model)
                 case .connection: ConnectionPane(model: model)
                 case .homeAssistant: HomeAssistantPane(model: model)
+                case .apps: AppsPane(model: model)
                 case .camera: CameraPane(model: model)
                 case .security: SecurityPane(model: model)
                 case .about: AboutPane(model: model)
@@ -379,9 +396,12 @@ struct OverviewPane: View {
     var body: some View {
         let entities = model.discovery.entities
         let byKey = Dictionary(entities.map { ($0.key, $0) }, uniquingKeysWith: { first, _ in first })
-        let grouped = Set(EntityGroup.all.flatMap(\.keys))
+        // The keys of the monitored apps depend on the list, so this group is put together here.
+        let known = EntityGroup.all + [EntityGroup(title: "App monitor", symbol: "macwindow.on.rectangle", color: .orange,
+                                                   keys: [AppMonitorState.activeAppKey] + model.discovery.features.monitoredApps.map(\.key))]
+        let grouped = Set(known.flatMap(\.keys))
         let others = entities.filter { !grouped.contains($0.key) }
-        let groups = EntityGroup.all.map { ($0, $0.keys.compactMap { byKey[$0] }) }.filter { !$0.1.isEmpty }
+        let groups = known.map { ($0, $0.keys.compactMap { byKey[$0] }) }.filter { !$0.1.isEmpty }
             + (others.isEmpty ? [] : [(EntityGroup(title: "Other", symbol: "ellipsis.circle.fill", color: .gray,
                                                    keys: others.map(\.key)), others)])
 
@@ -618,14 +638,6 @@ struct SecurityPane: View {
                 Text("Commands")
             }
             Section {
-                AppList(apps: $model.apps)
-                    .frame(height: 150)
-            } header: {
-                Text("Apps that may be started")
-            } footer: {
-                Footnote("Only these apps can be started from Home Assistant, in this order in the selection.")
-            }
-            Section {
                 Label("These features use ways that Apple does not officially support. After a macOS update they may stop working or behave differently. Use at your own risk.",
                       systemImage: "exclamationmark.triangle")
             } header: {
@@ -714,22 +726,6 @@ private struct PermissionRow: View {
                 if let target = URL(string: url) { NSWorkspace.shared.open(target) }
             }
         }
-    }
-}
-
-/// Die bisherige AppKit-Liste mit Ziehen, Symbolen und Löschtaste.
-private struct AppList: NSViewRepresentable {
-    @Binding var apps: [String]
-
-    func makeNSView(context: Context) -> AppListView {
-        let view = AppListView()
-        view.apps = apps
-        view.onChange = { apps = $0 }
-        return view
-    }
-
-    func updateNSView(_ view: AppListView, context: Context) {
-        if view.apps != apps { view.apps = apps }
     }
 }
 

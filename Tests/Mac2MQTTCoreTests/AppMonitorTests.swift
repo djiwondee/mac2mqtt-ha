@@ -101,4 +101,25 @@ private func discovery(_ apps: [MonitoredApp], language: Language = .english) ->
         #expect(try YAMLDecoder().decode(AppConfig.self, from: try YAMLEncoder().encode(config)) == config)
         #expect(config.logSummary(hasPassword: false).contains("monitored apps com.apple.Safari, com.apple.mail"))
     }
+
+    @Test func appNamesFollowTheLanguageOfTheEntities() throws {
+        let folder = FileManager.default.temporaryDirectory.appending(path: UUID().uuidString)
+        defer { try? FileManager.default.removeItem(at: folder) }
+        func app(_ name: String, info: [String: Any], file: String, _ texts: [String: Any]) throws -> URL {
+            let app = folder.appending(path: "\(name).app"), target = app.appending(path: "Contents/Resources/\(file)")
+            try FileManager.default.createDirectory(at: target.deletingLastPathComponent(), withIntermediateDirectories: true)
+            for (url, content) in [(app.appending(path: "Contents/Info.plist"), info), (target, texts)] {
+                try PropertyListSerialization.data(fromPropertyList: content, format: .xml, options: 0).write(to: url)
+            }
+            return app
+        }
+        let apple = try app("Notes", info: ["LSHasLocalizedDisplayName": true], file: "InfoPlist.loctable", ["de": ["CFBundleDisplayName": "Notizen"]])
+        #expect(AppName.localized(app: apple, language: .german) == "Notizen")
+        #expect(AppName.localized(app: apple, language: .english) == "Notes")
+        let strings = try app("Mail", info: ["LSHasLocalizedDisplayName": "1"], file: "de.lproj/InfoPlist.strings", ["CFBundleName": "Post"])
+        #expect(AppName.localized(app: strings, language: .german) == "Post")
+        let plain = try app("Visual Studio Code", info: [:], file: "de.lproj/InfoPlist.strings", ["CFBundleName": "Code"])
+        #expect(AppName.localized(app: plain, language: .german) == "Visual Studio Code")
+        #expect(AppName.localized(app: folder.appending(path: "Gone.app"), language: .german) == "Gone")
+    }
 }

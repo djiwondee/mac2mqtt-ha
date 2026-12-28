@@ -28,6 +28,11 @@ apps: []
 #  - "Safari"
 #  - "com.apple.mail"
 
+# Home Assistant sees whether these apps are running and which of them is in front (bundle IDs only).
+# Other apps are never named. Empty by default.
+appMonitor: []
+#  - "com.apple.Safari"
+
 camera:
   # Allows taking a single picture with this Mac's camera via MQTT.
   snapshots: false

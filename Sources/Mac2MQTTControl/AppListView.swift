@@ -2,7 +2,8 @@ import AppKit
 import Mac2MQTTCore
 import UniformTypeIdentifiers
 
-/// Bearbeitbare Liste der erlaubten Apps. Die Reihenfolge ist auch die der Auswahl in Home Assistant.
+/// Editable list of apps with a tick for starting and one for monitoring. The order is also the one
+/// of the selection in Home Assistant.
 final class AppListView: NSView, NSTableViewDataSource, NSTableViewDelegate {
     private static let dragType = NSPasteboard.PasteboardType("io.github.djiwondee.mac2mqtt-ha.app-row")
 
@@ -12,22 +13,46 @@ final class AppListView: NSView, NSTableViewDataSource, NSTableViewDelegate {
     private var upButton: NSButton!
     private var downButton: NSButton!
 
-    var apps: [String] = [] {
+    var entries: [AppEntry] = [] {
         didSet {
-            table.reloadData(); updateButtons()
-            if apps != oldValue { onChange?(apps) }
+            if !tickChanging { table.reloadData() }
+            updateButtons()
+            if entries != oldValue { onChange?(entries) }
         }
     }
-    /// Nach jeder Änderung der Liste, auch durch Ziehen oder Löschen.
-    var onChange: (([String]) -> Void)?
+    /// After every change of the list, also by dragging or deleting.
+    var onChange: (([AppEntry]) -> Void)?
+    /// A new tick only redraws the name; reloading the table would take the keyboard focus away.
+    private var tickChanging = false
+
+    private enum Column: String, CaseIterable {
+        case app, start, monitor
+
+        var title: String {
+            switch self {
+            case .app: String(localized: "App")
+            case .start: String(localized: "Start")
+            case .monitor: String(localized: "Monitor")
+            }
+        }
+    }
 
     init() {
         super.init(frame: .zero)
 
-        let column = NSTableColumn(identifier: .init("app"))
-        column.resizingMask = .autoresizingMask
-        table.addTableColumn(column)
-        table.headerView = nil
+        for kind in Column.allCases {
+            let column = NSTableColumn(identifier: .init(kind.rawValue))
+            column.title = kind.title
+            if kind == .app {
+                column.resizingMask = .autoresizingMask
+            } else {
+                column.width = 90
+                column.resizingMask = []
+                column.headerCell.alignment = .center
+            }
+            table.addTableColumn(column)
+        }
+        table.columnAutoresizingStyle = .firstColumnOnlyAutoresizingStyle
         table.rowHeight = 22
         table.allowsMultipleSelection = true
         table.usesAlternatingRowBackgroundColors = true
@@ -35,7 +60,7 @@ final class AppListView: NSView, NSTableViewDataSource, NSTableViewDelegate {
         table.delegate = self
         table.registerForDraggedTypes([Self.dragType])
         table.onDelete = { [weak self] in self?.removeSelected() }
-        table.setAccessibilityLabel(String(localized: "Apps that may be started"))
+        table.setAccessibilityLabel(String(localized: "Apps"))
 
         let scroll = NSScrollView()
         scroll.borderType = .bezelBorder
@@ -58,7 +83,6 @@ final class AppListView: NSView, NSTableViewDataSource, NSTableViewDelegate {
             scroll.topAnchor.constraint(equalTo: topAnchor),
             scroll.leadingAnchor.constraint(equalTo: leadingAnchor),
             scroll.trailingAnchor.constraint(equalTo: trailingAnchor),
-            scroll.heightAnchor.constraint(equalToConstant: 116),
             buttons.topAnchor.constraint(equalTo: scroll.bottomAnchor, constant: 6),
             buttons.leadingAnchor.constraint(equalTo: leadingAnchor),
             buttons.bottomAnchor.constraint(equalTo: bottomAnchor)
@@ -84,7 +108,7 @@ final class AppListView: NSView, NSTableViewDataSource, NSTableViewDelegate {
         let selected = table.selectedRowIndexes
         removeButton.isEnabled = !selected.isEmpty
         upButton.isEnabled = selected.first.map { $0 > 0 } ?? false
-        downButton.isEnabled = selected.last.map { $0 < apps.count - 1 } ?? false
+        downButton.isEnabled = selected.last.map { $0 < entries.count - 1 } ?? false
     }
 
     private func select(_ rows: IndexSet) {
@@ -102,24 +126,34 @@ final class AppListView: NSView, NSTableViewDataSource, NSTableViewDelegate {
         panel.allowsMultipleSelection = true
         panel.prompt = String(localized: "Add")
         guard panel.runModal() == .OK else { return }
-        add(names: panel.urls.map { $0.deletingPathExtension().lastPathComponent })
+        add(panel.urls)
     }
 
-    func add(names: [String]) {
-        let new = names.filter { name in !apps.contains { $0.caseInsensitiveCompare(name) == .orderedSame } }
-        guard !new.isEmpty else { return }
-        apps += new
-        select(IndexSet(integersIn: (apps.count - new.count)..<apps.count))
+    /// Apps that are already on the list are only selected.
+    func add(_ urls: [URL]) {
+        var all = entries
+        var rows = IndexSet()
+        for url in urls {
+            let new = AppEntry(name: InstalledApps.name(of: url), bundleID: Bundle(url: url)?.bundleIdentifier, start: true, monitor: false)
+            if let row = all.firstIndex(where: { $0.isSameApp(as: new) }) {
+                rows.insert(row)
+            } else {
+                all.append(new)
+                rows.insert(all.count - 1)
+            }
+        }
+        entries = all
+        select(rows)
     }
 
     @objc func removeSelected() {
         let rows = table.selectedRowIndexes
         guard let first = rows.first else { return }
-        var remaining = apps
+        var remaining = entries
         for row in rows.reversed() { remaining.remove(at: row) }
-        apps = remaining
-        // Den Nachrücker auswählen, damit sich mehrere nacheinander löschen lassen.
-        select(apps.isEmpty ? [] : [min(first, apps.count - 1)])
+        entries = remaining
+        // Select the next one, so that several can be deleted one after the other.
+        select(entries.isEmpty ? [] : [min(first, entries.count - 1)])
     }
 
     @objc func moveSelectionUp() {
@@ -128,27 +162,67 @@ final class AppListView: NSView, NSTableViewDataSource, NSTableViewDelegate {
     }
 
     @objc func moveSelectionDown() {
-        guard let last = table.selectedRowIndexes.last, last < apps.count - 1 else { return }
+        guard let last = table.selectedRowIndexes.last, last < entries.count - 1 else { return }
         move(table.selectedRowIndexes, before: last + 2)
     }
 
     private func move(_ rows: IndexSet, before row: Int) {
-        var reordered = apps
+        var reordered = entries
         let selection = reordered.move(rows, before: row)
-        apps = reordered
+        entries = reordered
         select(selection)
+    }
+
+    @objc private func tickChanged(_ sender: NSButton) {
+        let row = table.row(for: sender), column = table.column(for: sender)
+        guard entries.indices.contains(row), table.tableColumns.indices.contains(column) else { return }
+        tickChanging = true
+        switch Column(rawValue: table.tableColumns[column].identifier.rawValue) {
+        case .start: entries[row].start = sender.state == .on
+        case .monitor: entries[row].monitor = sender.state == .on
+        default: break
+        }
+        tickChanging = false
+        table.reloadData(forRowIndexes: [row], columnIndexes: [0])
     }
 
     // MARK: Tabelle
 
-    func numberOfRows(in tableView: NSTableView) -> Int { apps.count }
+    func numberOfRows(in tableView: NSTableView) -> Int { entries.count }
 
     func tableView(_ tableView: NSTableView, viewFor tableColumn: NSTableColumn?, row: Int) -> NSView? {
+        let entry = entries[row]
+        switch tableColumn.flatMap({ Column(rawValue: $0.identifier.rawValue) }) {
+        case .start: return tick(entry.start, String(localized: "Start \(entry.name)"))
+        case .monitor:
+            let cell = tick(entry.monitor, String(localized: "Monitor \(entry.name)"), enabled: entry.bundleID != nil)
+            if entry.bundleID == nil { cell.toolTip = String(localized: "This app was not found on this Mac, so it cannot be monitored.") }
+            return cell
+        default: return nameCell(entry)
+        }
+    }
+
+    private func tick(_ on: Bool, _ label: String, enabled: Bool = true) -> NSView {
+        let box = NSButton(checkboxWithTitle: "", target: self, action: #selector(tickChanged))
+        box.state = on ? .on : .off
+        box.isEnabled = enabled
+        box.setAccessibilityLabel(label)
+        box.translatesAutoresizingMaskIntoConstraints = false
         let cell = NSTableCellView()
-        let icon = NSImageView(image: Self.icon(for: apps[row]))
-        let name = NSTextField(labelWithString: apps[row])
+        cell.addSubview(box)
+        NSLayoutConstraint.activate([box.centerXAnchor.constraint(equalTo: cell.centerXAnchor),
+                                     box.centerYAnchor.constraint(equalTo: cell.centerYAnchor)])
+        return cell
+    }
+
+    private func nameCell(_ entry: AppEntry) -> NSView {
+        let cell = NSTableCellView()
+        let icon = NSImageView(image: InstalledApps.icon(for: entry.bundleID ?? entry.name))
+        let name = NSTextField(labelWithString: entry.name)
         name.font = .systemFont(ofSize: 12)
         name.lineBreakMode = .byTruncatingMiddle
+        // Grey: not saved, see the note below the list.
+        name.textColor = entry.start || entry.monitor ? .labelColor : .tertiaryLabelColor
         cell.textField = name
         cell.imageView = icon
         for view in [icon, name] {
@@ -187,18 +261,6 @@ final class AppListView: NSView, NSTableViewDataSource, NSTableViewDelegate {
         guard !rows.isEmpty else { return false }
         move(IndexSet(rows), before: row)
         return true
-    }
-
-    /// Einträge sind Name, Bundle-ID oder Pfad; ohne Treffer erscheint das allgemeine App-Symbol.
-    private static func icon(for entry: String) -> NSImage {
-        let workspace = NSWorkspace.shared
-        if entry.hasPrefix("/"), FileManager.default.fileExists(atPath: entry) { return workspace.icon(forFile: entry) }
-        if let url = workspace.urlForApplication(withBundleIdentifier: entry) { return workspace.icon(forFile: url.path) }
-        let folders = ["/Applications", "/Applications/Utilities", "/System/Applications",
-                       "/System/Applications/Utilities", "\(NSHomeDirectory())/Applications"]
-        let path = folders.map { "\($0)/\(entry).app" }.first { FileManager.default.fileExists(atPath: $0) }
-        // Safari ist in /Applications nur ein Verweis und bekäme sonst einen Pfeil ins Symbol.
-        return path.map { workspace.icon(forFile: URL(fileURLWithPath: $0).resolvingSymlinksInPath().path) } ?? workspace.icon(for: .application)
     }
 }
 

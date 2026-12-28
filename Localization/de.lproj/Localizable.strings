@@ -21,7 +21,14 @@
 "Allow camera snapshots from Home Assistant" = "Schnappschüsse der Kamera durch Home Assistant erlauben";
 "Home Assistant area" = "Bereich in Home Assistant";
 "Names in Home Assistant" = "Namen in Home Assistant";
-"Apps that may be started" = "Erlaubte Apps";
+"Apps" = "Apps";
+"App" = "App";
+"Start" = "Starten";
+"Monitor" = "Überwachen";
+"Start %@" = "%@ starten";
+"Monitor %@" = "%@ überwachen";
+"This app was not found on this Mac, so it cannot be monitored." = "Diese App wurde auf diesem Mac nicht gefunden und lässt sich deshalb nicht überwachen.";
+"App monitor" = "App-Überwachung";
 "Add app" = "App hinzufügen";
 "Add" = "Hinzufügen";
 "Remove selected apps" = "Ausgewählte Apps entfernen";
@@ -121,7 +128,9 @@
 "The area is only used when Home Assistant creates the device. Entity IDs follow the computer name and the language of the names." = "Der Bereich gilt nur, wenn Home Assistant das Gerät neu anlegt. Die Entitäts-IDs richten sich nach dem Computernamen und der Sprache der Namen.";
 "Commands" = "Befehle";
 "Home Assistant can only trigger a fixed set of commands, with strictly checked values. There is no command that runs a shell script." = "Home Assistant kann nur feste Befehle mit streng geprüften Werten auslösen. Einen Befehl, der ein Shell-Skript ausführt, gibt es nicht.";
-"Only these apps can be started from Home Assistant, in this order in the selection." = "Nur diese Apps lassen sich aus Home Assistant starten, in dieser Reihenfolge in der Auswahl.";
+"Start: Home Assistant can open the app. Its selection has the order of this list." = "Starten: Home Assistant kann die App öffnen. Die Auswahl dort hat die Reihenfolge dieser Liste.";
+"Monitor: Home Assistant sees whether the app is running and whether it is in front. Apps you do not monitor are never named." = "Überwachen: Home Assistant sieht, ob die App läuft und ob sie im Vordergrund ist. Apps, die du nicht überwachst, werden nie genannt.";
+"An app without a tick is not saved. It is gone from this list the next time you open the settings." = "Eine App ohne Häkchen wird nicht gespeichert. Beim nächsten Öffnen der Einstellungen fehlt sie in dieser Liste.";
 "Anyone who can write to your broker can then take a picture, and anyone who can read it can see it. Use a broker password, and TLS if you do not trust the network." = "Wer auf deinen Broker schreiben darf, kann dann ein Bild aufnehmen, und wer ihn lesen darf, kann es sehen. Nutze ein Passwort für den Broker und TLS, wenn du dem Netzwerk nicht traust.";
 "Unsupported features" = "Funktionen ohne Gewähr";
 "Display brightness" = "Display-Helligkeit";

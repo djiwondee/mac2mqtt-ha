@@ -349,7 +349,10 @@ final class NowPlayingMonitor: @unchecked Sendable {
     }
 
     private static func appName(bundleID: String?, pid: Int32?) -> String? {
-        if let name = bundleID.flatMap(installedAppName) { return name }
+        if let bundleID, let url = NSWorkspace.shared.urlForApplication(withBundleIdentifier: bundleID) {
+            let name = FileManager.default.displayName(atPath: url.path)
+            return name.hasSuffix(".app") ? String(name.dropLast(4)) : name
+        }
         return pid.flatMap { NSRunningApplication(processIdentifier: $0)?.localizedName }
     }
 
@@ -800,7 +803,10 @@ final class Daemon: NSObject, CocoaMQTTDelegate, @unchecked Sendable {
     init(config: AppConfig, password: String?) {
         self.config = config
         self.deviceIdentifier = deviceID(fallback: config.computerName)
-        self.monitoredApps = config.monitoredAppIDs.map { MonitoredApp(bundleID: $0, name: installedAppName(bundleID: $0) ?? $0) }
+        self.monitoredApps = config.monitoredAppIDs.map { id in
+            let app = NSWorkspace.shared.urlForApplication(withBundleIdentifier: id)
+            return MonitoredApp(bundleID: id, name: app.map { AppName.localized(app: $0, language: config.language) } ?? id)
+        }
         self.mqtt = CocoaMQTT(clientID: "mac2mqtt-had-\(config.computerName)-\(UUID().uuidString.prefix(8))",
                               host: config.mqtt.host,
                               port: UInt16(config.mqtt.port))
