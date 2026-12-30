@@ -764,6 +764,10 @@ final class Daemon: NSObject, CocoaMQTTDelegate, @unchecked Sendable {
     private var shortcuts: [Shortcut] = []
     private var shortcutStatus = ShortcutStatus()
     private var clearedShortcut = false
+    private var screenshotTaker: ScreenshotTaker?
+    /// Only on the workQueue.
+    private var screenshotResult = Screenshot.Result.ready
+    private var clearedScreenshot = false
 
     /// Bei „Offline“ (Ruhezustand, Beenden) wartet der Dienst kurz auf die Bestätigung des Brokers.
     private static let offlineTimeout: TimeInterval = 2
@@ -853,6 +857,7 @@ final class Daemon: NSObject, CocoaMQTTDelegate, @unchecked Sendable {
         startAppMonitor()
         startSystemStatus()
         startShortcuts()
+        startScreenshots()
         requestCameraPermission()
         stream.onChange = { [weak self] on, clients in
             guard let self else { return }
@@ -1108,6 +1113,7 @@ final class Daemon: NSObject, CocoaMQTTDelegate, @unchecked Sendable {
         softwareUpdates?.checkIfDue()
         publishUpdates()
         publishShortcutStatus()
+        publishScreenshotResult()
     }
 
     private var streamSettings: StreamSettings {
@@ -1241,6 +1247,30 @@ final class Daemon: NSObject, CocoaMQTTDelegate, @unchecked Sendable {
                 logMessage("The names of the shortcuts could not be read", .warning)
             }
         }
+    }
+
+    private func startScreenshots() {
+        guard config.screenshotEnabled else { return }
+        screenshotTaker = ScreenshotTaker { [weak self, workQueue] answer in
+            workQueue.async { [weak self] in
+                guard let self else { return }
+                self.screenshotResult = answer.result
+                // A picture nobody can receive now is dropped, not sent later.
+                guard self.reporting else { return }
+                if answer.result == .succeeded { self.publishPicture(answer.jpeg, "screenshot") }
+                self.publishScreenshotResult()
+            }
+        }
+    }
+
+    /// Only on the workQueue.
+    private func publishScreenshotResult() {
+        guard config.screenshotEnabled else {
+            if !clearedScreenshot { clearRetainedStatusTopic(Screenshot.lastResultKey) }
+            clearedScreenshot = true
+            return
+        }
+        publishStatusTopic(Screenshot.lastResultKey, config.language.name(of: screenshotResult))
     }
 
     /// Only on the workQueue.
@@ -1655,6 +1685,7 @@ final class Daemon: NSObject, CocoaMQTTDelegate, @unchecked Sendable {
             confirmSelection("app", name)
         case .media(let media): try controlMedia(media)
         case .snapshot: publishSnapshot(try CameraSnapshot.capture(device: config.camera?.device))
+        case .screenshot: try screenshotTaker?.take()
         case .cameraStream(let on): try setCameraStream(on)
         case .openSoftwareUpdate: try openSoftwareUpdate()
         case .checkUpdates:
@@ -1668,7 +1699,11 @@ final class Daemon: NSObject, CocoaMQTTDelegate, @unchecked Sendable {
     /// gespeichertes Bild nach jedem Neustart als neu ausgeben.
     private func publishSnapshot(_ jpeg: Data) {
         logMessage("Snapshot taken (\(jpeg.count / 1000) KB)")
-        mqtt.publish(CocoaMQTTMessage(topic: "\(baseTopic)/status/snapshot", payload: [UInt8](jpeg), qos: .qos1, retained: false))
+        publishPicture(jpeg, "snapshot")
+    }
+
+    private func publishPicture(_ jpeg: Data, _ suffix: String) {
+        mqtt.publish(CocoaMQTTMessage(topic: "\(baseTopic)/status/\(suffix)", payload: [UInt8](jpeg), qos: .qos1, retained: false))
     }
 
     /// Asks at start, while somebody is still at the Mac after turning the camera on in the settings.

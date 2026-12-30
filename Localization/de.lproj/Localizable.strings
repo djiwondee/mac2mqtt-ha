@@ -275,3 +275,9 @@
 "Home Assistant gets a button for each allowed shortcut, or with Text input a notify entity whose message the shortcut receives as its input." = "Home Assistant bekommt für jeden erlaubten Kurzbefehl eine Taste, mit Texteingabe stattdessen eine Benachrichtigungs-Entität, deren Nachricht der Kurzbefehl als Eingabe erhält.";
 "A shortcut can run scripts and send data itself. Anyone who may write to your MQTT broker can run the shortcuts you allow here." = "Ein Kurzbefehl kann selbst Skripte ausführen und Daten senden. Wer auf deinen MQTT-Broker schreiben darf, kann die hier erlaubten Kurzbefehle starten.";
 "Run each shortcut once on this Mac first, so that macOS can ask for the permissions it needs." = "Führe jeden Kurzbefehl zuerst einmal an diesem Mac aus, damit macOS nach den nötigen Rechten fragen kann.";
+"Screenshot" = "Screenshot";
+"Allow screenshots from Home Assistant" = "Screenshots aus Home Assistant erlauben";
+"Takes a picture of the main display when Home Assistant asks for one, not while the Mac is locked." = "Nimmt den Hauptbildschirm auf, wenn Home Assistant es anfordert, aber nicht bei gesperrtem Mac.";
+"Screen recording" = "Bildschirmaufnahme";
+"Needed for screenshots. macOS asks again from time to time." = "Für Screenshots nötig. macOS fragt ab und zu erneut nach.";
+"Anyone with access to your MQTT broker can request the picture and see everything on the screen. It is not stored on the Mac or the broker." = "Jeder mit Zugriff auf deinen MQTT-Broker kann das Bild anfordern und alles sehen, was auf dem Bildschirm ist. Es wird weder auf dem Mac noch auf dem Broker gespeichert.";

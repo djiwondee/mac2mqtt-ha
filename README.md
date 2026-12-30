@@ -30,6 +30,7 @@ Mac2MQTT-HA started as a fork and became a project of its own. These are the ide
 A few ideas for automations in Home Assistant, all with the standard entities:
 
 - **Part of your alarm system.** When the alarm is armed, switch on the Mac's camera stream; when it goes off, send a snapshot from the Mac to your phone.
+- **See what it is doing.** Look at the screen of a Mac that is rendering, exporting or showing a dashboard, without walking over.
 - **Nobody home.** Lock every Mac in the house and turn its display off once the last person leaves.
 - **Away from the desk.** A locked Mac or a dark display is a sign that nobody is working there, so the office light or heating can go down.
 - **A kinder battery.** Charge a MacBook through a smart plug only between 20 and 80 %, using its battery and power adapter sensors.
@@ -55,12 +56,12 @@ A few ideas for automations in Home Assistant, all with the standard entities:
 | Type | Entities |
 |---|---|
 | Binary sensor | Alive, Display, Locked, Media playing; on MacBooks also Power adapter (plugged in or unplugged) and Charging; one for each app you monitor; with Time Machine turned on also Backup running |
-| Sensor | Media title, Media artist, Media app, Display changed at, MAC address, IP address; with *Wake over the network* also Wake port; on MacBooks also Battery; with the camera stream allowed also Camera stream clients and Camera stream URL; with monitored apps also Active app; with macOS updates turned on also Pending updates; with Time Machine turned on also Backup phase, Backup progress, Backup time remaining and Last backup run ended; with allowed shortcuts also Last shortcut |
+| Sensor | Media title, Media artist, Media app, Display changed at, MAC address, IP address; with *Wake over the network* also Wake port; on MacBooks also Battery; with the camera stream allowed also Camera stream clients and Camera stream URL; with monitored apps also Active app; with macOS updates turned on also Pending updates; with Time Machine turned on also Backup phase, Backup progress, Backup time remaining and Last backup run ended; with allowed shortcuts also Last shortcut; with screenshots turned on also Last screenshot |
 | Number | Volume; on iMacs and MacBooks also Display brightness, if turned on |
 | Switch | Mute, Display power, Media playback; with the camera stream allowed also Camera stream |
-| Button | Play pause, Sleep, Lock screen, Display sleep, Display wake, Start screensaver, Shutdown; with camera snapshots turned on also Take snapshot; with macOS updates turned on also Check for updates; one for each shortcut you allow |
+| Button | Play pause, Sleep, Lock screen, Display sleep, Display wake, Start screensaver, Shutdown; with camera snapshots turned on also Take snapshot; with screenshots turned on also Take screenshot; with macOS updates turned on also Check for updates; one for each shortcut you allow |
 | Update | macOS update (only if turned on) |
-| Image | Camera snapshot (only if turned on) |
+| Image | Camera snapshot, Screenshot (each only if turned on) |
 | Select | App (from your list), Screensaver (installed `.saver` files) |
 | Text | Notification text, Say text: type and press Enter, up to 255 characters |
 | Notify | Notification, Say: for automations, up to 2000 characters; one for each allowed shortcut with text input |
@@ -188,6 +189,7 @@ If it does not print `Signature OK`, download the app again from *Releases*. Ver
 | Notifications | showing notifications in Notification Center |
 | Local network | reaching a broker in your network (macOS 15 and later) |
 | Camera | snapshots and the camera stream; macOS asks only after you allow one of them |
+| Screen recording | screenshots; the only one the app needs itself, not the service. macOS asks when you turn screenshots on |
 | Automation | shutting down, and resuming playback in some players after *Say* |
 | Accessibility | only if *Lock screen* has to fall back to the keyboard shortcut, see below |
 
@@ -269,7 +271,7 @@ The switches for [macOS updates](#macos-updates) and [Time Machine](#time-machin
 Which camera to use, snapshots, and the camera stream with its address, user name, password, quality and allowed clients. 
 
 ### Security
-The switches for the [unsupported features](#unsupported-features), and the macOS permissions with their state and a button to each in System Settings.
+The switch for [screenshots](#screenshots), the switches for the [unsupported features](#unsupported-features), and the macOS permissions with their state and a button to each in System Settings.
 
 ### About
 Shows version, update check, whether betas are offered, and whether the app shows its symbol in the menu bar. Links lead to the instructions, the release notes of all versions, the issue tracker and the license.
@@ -358,6 +360,7 @@ timeMachine:
 | `media.enabled` | `false` turns off media information and playback control; on by default. See [Unsupported features](#unsupported-features) |
 | `softwareUpdates.enabled` | `true` shows the updates of macOS in Home Assistant; off by default. See [macOS updates](#macos-updates) |
 | `timeMachine.enabled` | `true` shows the state of Time Machine in Home Assistant; off by default. See [Time Machine](#time-machine) |
+| `screenshot.enabled` | `true` lets Home Assistant take a picture of the screen; off by default. See [Screenshots](#screenshots) |
 | `camera.snapshots` | `true` lets Home Assistant take a picture with the Mac's camera; off by default |
 | `camera.device` | Optional; the camera for snapshots and the stream. Without it the built-in camera is used. If the chosen camera is not connected, nothing is taken |
 | `camera.stream.enabled` | `true` lets Home Assistant switch the camera stream on; off by default. See [Camera stream](#camera-stream) |
@@ -399,6 +402,8 @@ Home Assistant takes care of these by itself. They are useful for other MQTT cli
 | `status/backup_remaining` | minutes, estimated by macOS while copying, otherwise `None` |
 | `status/backup_finished_at` | end of the last run the service has seen, ISO 8601, or `None` |
 | `status/snapshot` | the last camera picture as binary JPEG, not retained |
+| `status/screenshot` | the last picture of the screen as binary JPEG, not retained; needs `screenshot.enabled` |
+| `status/last_screenshot` | `Ready`, `Succeeded`, `Locked`, `Display off`, `Not allowed`, `Failed`, or their German names |
 | `status/camera_stream` | `true` while the stream is switched on |
 | `status/camera_stream_clients` | number of clients receiving the picture |
 | `status/camera_stream_url` | the stream's RTSP address |
@@ -422,6 +427,7 @@ Home Assistant takes care of these by itself. They are useful for other MQTT cli
 | `command/macos_update` | `install`, opens Software Update on the Mac; needs `softwareUpdates.enabled` |
 | `command/check_updates` | `check`; needs `softwareUpdates.enabled` |
 | `command/snapshot` | the command's own name; needs `camera.snapshots` |
+| `command/screenshot` | the command's own name; needs `screenshot.enabled` |
 | `command/camera_stream` | `on`, `off`; needs `camera.stream.enabled` |
 | `command/say` | text |
 | `command/notification` | text, or JSON: `{"title":"…","message":"…"}` |
@@ -447,6 +453,42 @@ Take a picture in an automation and wait for it:
       entity_id: image.my_macbook_camera_snapshot
       not_to: "unavailable"
   timeout: "00:00:20"
+```
+
+### Screenshots
+
+Turn on **Allow screenshots from Home Assistant** under *Security* in the settings and allow *Screen Recording* when macOS asks. The Mac then gets a *Take screenshot* button, a *Screenshot* image and the sensor *Last screenshot* in Home Assistant.
+
+- **Privacy.** The picture shows everything on the main display, including messages and open documents. Anyone who can write to the command topic on your broker can request it, and anyone who can read the state topics can see it. Use a broker password, and TLS if you do not trust the network.
+- **Only on request.** There is one picture per press, at most one every 5 seconds, of the main display only. It is never stored on the Mac or the broker. After a restart of Home Assistant the image is empty until the next screenshot. Home Assistant or your phone may keep a picture you send in a notification.
+- **Not while locked.** With a locked screen, a display that is off, or another user at the Mac there is no picture. *Last screenshot* says why. While a screen saver runs without locking the Mac, the picture shows the screen saver.
+- **macOS asks again.** From time to time macOS asks whether the app may continue to record the screen. Until you answer at the Mac, screenshots can fail.
+- **Managed Macs.** On a Mac managed by a company, the company can forbid screen recording.
+- The picture is up to 1920 pixels wide and usually smaller than 0.6 MB. It is never larger than 1.5 MB, because Mosquitto 2.1 and later disconnects clients that send more than 2 MB at once.
+- The app does not have to be running, but it has to stay where it was when you last opened it.
+
+Example: a long export should be done by now. Take a picture and send it to your phone, or say why there is none:
+
+```yaml
+- action: button.press
+  target:
+    entity_id: button.my_macbook_take_screenshot
+- wait_for_trigger:
+    - trigger: state
+      entity_id: image.my_macbook_screenshot
+      not_to: "unavailable"
+  timeout: "00:00:20"
+- if: "{{ wait.trigger is not none }}"
+  then:
+    - action: notify.mobile_app_my_phone
+      data:
+        message: "This is what the Mac shows"
+        data:
+          image: "{{ state_attr('image.my_macbook_screenshot', 'entity_picture') }}"
+  else:
+    - action: notify.mobile_app_my_phone
+      data:
+        message: "No screenshot: {{ states('sensor.my_macbook_last_screenshot') }}"
 ```
 
 ### Camera stream
@@ -820,6 +862,15 @@ Home Assistant forms entity IDs once, when it first sees an entity, and keeps th
 ### Camera snapshots do not arrive
 
 The log names the reason, for example missing permission or no camera. Check *System Settings → Privacy & Security → Camera*. The camera of a closed MacBook cannot take pictures. After an update macOS may ask for the permission again, see [Updates](#updates).
+
+### Screenshots do not arrive
+
+*Last screenshot* gives the reason, and the log more detail.
+
+- *Not allowed*: turn on Mac2MQTT-HA under *System Settings → Privacy & Security → Screen & System Audio Recording* (*Screen Recording* on macOS 14). *Security* in the settings shows a tick when it is allowed.
+- *Failed*: look at the Mac, macOS may be asking whether the app may continue to record the screen. If you moved the app, open it once.
+- *Locked* or *Display off*: unlock the Mac or turn the display on. Pictures of the lock screen are never taken.
+- Nothing happens when you press the button twice in a row: there is at most one picture every 5 seconds.
 
 ### The camera stream shows no picture
 

@@ -107,7 +107,7 @@ private func components(_ payload: String) throws -> [String: [String: Any]] {
 
     @Test func namesFollowTheLanguage() throws {
         let english = try components(makeDiscovery().payload()), german = try components(makeDiscovery(language: .german).payload())
-        #expect(Set(german.keys).union([AppMonitorState.activeAppKey, Shortcut.lastRunKey] + BackupStatus.keys + SoftwareUpdateList.keys) == Set(Language.germanNames.keys))   // these have tests of their own
+        #expect(Set(german.keys).union([AppMonitorState.activeAppKey, Shortcut.lastRunKey] + Screenshot.keys + BackupStatus.keys + SoftwareUpdateList.keys) == Set(Language.germanNames.keys))   // these have tests of their own
         #expect(english["volume"]?["name"] as? String == "Volume")
         #expect(german["volume"]?["name"] as? String == "Lautstärke")
         #expect(Set(german.values.compactMap { $0["name"] as? String }).count == german.count)
@@ -118,6 +118,7 @@ private func components(_ payload: String) throws -> [String: [String: Any]] {
         func differ(_ name: (Language) -> String) -> Bool { name(.english) != name(.german) && !name(.english).isEmpty && !name(.german).isEmpty }
         for state in ShortcutStatus.State.allCases { #expect(differ { $0.name(of: state) }, "\(state)") }
         for phase in BackupStatus.Phase.allCases { #expect(differ { $0.name(of: phase) }, "\(phase)") }
+        for result in Screenshot.Result.allCases { #expect(differ { $0.name(of: result) }, "\(result)") }
         #expect(differ { $0.otherApp })
         #expect(differ { $0.updateNotification.message })
     }
@@ -225,7 +226,7 @@ private func components(_ payload: String) throws -> [String: [String: Any]] {
         discovery.announcedBefore = .init(platforms: ["gone": "binary_sensor", "volume": "number", "mute": "button"])
         // "mute" was a button before: it is removed first and then announced as what it is now.
         let absent = discovery.absentComponents.filter { !(BackupStatus.keys + SoftwareUpdateList.keys).contains($0.key) }
-        #expect(absent == ["gone": "binary_sensor", "mute": "button", "power_source": "sensor", "active_app": "sensor", "last_shortcut": "sensor"])
+        #expect(absent == ["gone": "binary_sensor", "mute": "button", "power_source": "sensor", "active_app": "sensor", "last_shortcut": "sensor", "screenshot": "image", "take_screenshot": "button", "last_screenshot": "sensor"])
         #expect(try components(discovery.payload(removingAbsent: true))["gone"] as? [String: String] == ["platform": "binary_sensor"])
         #expect(try components(discovery.payload())["gone"] == nil)
         #expect(try components(discovery.payload())["mute"]?["platform"] as? String == "switch")

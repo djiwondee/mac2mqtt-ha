@@ -143,10 +143,13 @@ public struct AppConfig: Codable, Equatable, Sendable {
     /// State of Time Machine. Off unless allowed: it uses a command that Apple does not document.
     public var timeMachine: Feature?
     public var softwareUpdates: SoftwareUpdates?
+    /// Pictures of the screen for Home Assistant. Off unless allowed.
+    public var screenshot: Feature?
 
     public init(computerName: String, mqtt: MQTT, topics: Topics,
                 homeAssistant: HomeAssistant? = nil, apps: [String]? = nil, appMonitor: [String]? = nil, shortcuts: [Shortcut]? = nil, camera: Camera? = nil, wake: Wake? = nil,
-                display: Display? = nil, lock: Feature? = nil, media: Feature? = nil, timeMachine: Feature? = nil, softwareUpdates: SoftwareUpdates? = nil) {
+                display: Display? = nil, lock: Feature? = nil, media: Feature? = nil, timeMachine: Feature? = nil, softwareUpdates: SoftwareUpdates? = nil,
+                screenshot: Feature? = nil) {
         self.computerName = computerName
         self.mqtt = mqtt
         self.topics = topics
@@ -161,6 +164,7 @@ public struct AppConfig: Codable, Equatable, Sendable {
         self.media = media
         self.timeMachine = timeMachine
         self.softwareUpdates = softwareUpdates
+        self.screenshot = screenshot
     }
 
     public var baseTopic: String { "\(topics.base)/\(computerName)" }
@@ -175,6 +179,7 @@ public struct AppConfig: Codable, Equatable, Sendable {
             + "user \(user), password \(hasPassword ? "set" : "none"), topics \(baseTopic), "
             + "discovery \(discoveryEnabled ? "on (\(discoveryPrefix))" : "off"), language \(language.rawValue), "
             + "area \(area), camera \(snapshotsEnabled ? "on" : "off"), stream \(streamEnabled ? "allowed" : "off"), "
+            + "screenshot \(screenshotEnabled ? "on" : "off"), "
             + "network wake \(networkWakeEnabled ? "on (UDP \(networkWakePort))" : "off"), "
             + "brightness \(brightnessEnabled ? "on" : "off"), lock \(lockEnabled ? "on" : "off"), media \(mediaEnabled ? "on" : "off"), "
             + "time machine \(timeMachineEnabled ? "on" : "off"), macOS updates \(softwareUpdatesEnabled ? "on" : "off"), "
@@ -192,6 +197,8 @@ public struct AppConfig: Codable, Equatable, Sendable {
     public var lockEnabled: Bool { lock?.enabled ?? true }
     /// Whether the service reads what is playing and may control playback.
     public var mediaEnabled: Bool { media?.enabled ?? true }
+    /// Whether Home Assistant may take a picture of the screen.
+    public var screenshotEnabled: Bool { screenshot?.enabled ?? false }
     /// Whether Home Assistant sees what Time Machine is doing.
     public var timeMachineEnabled: Bool { timeMachine?.enabled ?? false }
     /// Whether Home Assistant sees the updates macOS offers, and may open Software Update.

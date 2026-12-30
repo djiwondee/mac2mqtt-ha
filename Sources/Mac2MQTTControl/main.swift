@@ -692,6 +692,7 @@ extension Language {
     }
 }
 
+ScreenshotHelper.runIfRequested(CommandLine.arguments)
 if CommandLine.arguments.contains("--notify") { UserNotifications.postFromStandardInput() }
 
 let app = NSApplication.shared

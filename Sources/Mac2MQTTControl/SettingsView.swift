@@ -51,6 +51,8 @@ final class SettingsModel {
     var hasBackupDisk: Bool?
     /// What the service reports about its own permissions; macOS grants them per program.
     var servicePermissions: PermissionStatus?
+    /// Whether the app itself may record the screen.
+    var screenPermission: PermissionStatus.State?
 
     init(config: AppConfig, status: String, health: ServiceHealth, onSave: @escaping (AppConfig) -> Void,
          onCheckForUpdates: @escaping () -> Void, showInMenuBar: Bool) {
@@ -403,6 +405,7 @@ private struct EntityGroup: Identifiable {
         .init(title: "macOS updates", symbol: "arrow.down.circle.fill", color: .gray, keys: SoftwareUpdateList.keys),
         .init(title: "Time Machine", symbol: "clock.arrow.circlepath", color: .green, keys: BackupStatus.keys),
         .init(title: "Camera", symbol: "camera.fill", color: .teal, keys: ["snapshot", "take_snapshot", "camera_stream", "camera_stream_clients", "camera_stream_url"]),
+        .init(title: "Screenshot", symbol: "camera.viewfinder", color: .orange, keys: Screenshot.keys),
         .init(title: "Network", symbol: "network", color: .indigo, keys: ["mac_address", "ip_address", "wake_port"])
     ]
 }
@@ -630,6 +633,20 @@ extension SettingsModel {
         get { config.mediaEnabled }
         set { config.media = newValue ? nil : AppConfig.Feature(enabled: false) }
     }
+    // Off is the default and stays out of the file.
+    var screenshot: Bool {
+        get { config.screenshotEnabled }
+        set {
+            config.screenshot = newValue ? AppConfig.Feature(enabled: true) : nil
+            guard newValue else { return }
+            ScreenshotHelper.requestPermission()   // while somebody is at the Mac
+            Task { await refreshScreenPermission() }
+        }
+    }
+    func refreshScreenPermission() async {
+        guard screenshot else { return }
+        screenPermission = await ScreenshotHelper.permission()
+    }
     var networkWake: Bool {
         get { config.networkWakeEnabled }
         set { config.wake = newValue ? AppConfig.Wake(enabled: true, port: config.wake?.port) : nil }
@@ -655,6 +672,20 @@ struct SecurityPane: View {
                       systemImage: "checkmark.shield")
             } header: {
                 Text("Commands")
+            }
+            Section {
+                Toggle(isOn: $model.screenshot) {
+                    Text("Allow screenshots from Home Assistant")
+                    Text("Takes a picture of the main display when Home Assistant asks for one, not while the Mac is locked.")
+                }
+                if model.screenshot {
+                    PermissionRow(title: "Screen recording", reason: "Needed for screenshots. macOS asks again from time to time.",
+                                  state: model.screenPermission, action: ScreenshotHelper.openPermission)
+                }
+            } header: {
+                Text("Screenshot")
+            } footer: {
+                Footnote("Anyone with access to your MQTT broker can request the picture and see everything on the screen. It is not stored on the Mac or the broker.")
             }
             Section {
                 Label("These features use ways that Apple does not officially support. After a macOS update they may stop working or behave differently. Use at your own risk.",
@@ -711,10 +742,12 @@ struct SecurityPane: View {
         }
         .formStyle(.grouped)
         .task { await model.refreshServicePermissions() }
+        .task { await model.refreshScreenPermission() }
         // Coming back from System Settings: show what was just allowed or turned off there.
         .onReceive(NotificationCenter.default.publisher(for: NSApplication.didBecomeActiveNotification)) { _ in
             Task {
                 await model.refreshNotificationPermission()
+                await model.refreshScreenPermission()
                 await model.refreshServicePermissions()
             }
         }
@@ -725,7 +758,9 @@ private struct PermissionRow: View {
     let title: LocalizedStringKey
     let reason: LocalizedStringKey
     var state: PermissionStatus.State? = nil
-    let url: String
+    var url = ""
+    /// Instead of opening the address.
+    var action: (() -> Void)? = nil
 
     var body: some View {
         HStack {
@@ -745,7 +780,7 @@ private struct PermissionRow: View {
                 EmptyView()
             }
             Button("Open") {
-                if let target = URL(string: url) { NSWorkspace.shared.open(target) }
+                if let action { action() } else if let target = URL(string: url) { NSWorkspace.shared.open(target) }
             }
         }
     }

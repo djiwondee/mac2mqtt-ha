@@ -20,6 +20,7 @@ public enum Command: Equatable, Sendable {
     case app(String)
     case media(MediaPlaybackCommand)
     case snapshot
+    case screenshot
     case cameraStream(Bool)
     /// Opens Software Update on the Mac. Installing stays with the person in front of it.
     case openSoftwareUpdate
@@ -80,6 +81,9 @@ public enum Command: Equatable, Sendable {
         case "snapshot":
             guard features.snapshots else { throw Rejected(description: "\(name): camera snapshots are turned off in the settings") }
             return try expect("snapshot", as: .snapshot)
+        case "screenshot":
+            guard features.screenshot else { throw Rejected(description: "\(name): screenshots are turned off in the settings") }
+            return try expect("screenshot", as: .screenshot)
         case "camera_stream":
             // Home Assistant can only switch the stream within what was allowed on the Mac itself.
             guard features.cameraStream else { throw Rejected(description: "\(name): the camera stream is turned off in the settings") }
@@ -156,6 +160,7 @@ extension Command {
         case .app(let name): "app \(name)"
         case .media(let command): "media_playback \(command.rawValue)"
         case .snapshot: "snapshot"
+        case .screenshot: "screenshot"
         case .cameraStream(let on): "camera_stream \(on ? "on" : "off")"
         case .openSoftwareUpdate: "open Software Update"
         case .checkUpdates: "check for macOS updates"

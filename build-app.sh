@@ -176,7 +176,8 @@ sign "${APP_DIR}/Contents/Resources/libMac2MQTTNowPlaying.dylib"
 # Without a signature macOS does not remember the camera permission for the service.
 sign --identifier "${BUNDLE_ID}.daemon" "${APP_DIR}/Contents/Resources/mac2mqtt-had"
 # Without a signature macOS does not let the app send notifications.
-sign "${APP_DIR}"
+# The hardened runtime keeps other programs from loading code into the app and using its permission to record the screen.
+sign --options runtime "${APP_DIR}"
 
 if [[ "${IDENTITY}" == "-" ]]; then
   codesign --verify --strict "${APP_DIR}"

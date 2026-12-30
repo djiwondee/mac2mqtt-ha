@@ -9,6 +9,8 @@ public struct Features: Equatable, Sendable {
     public var lock = true
     public var media = true
     public var snapshots = false
+    /// Whether Home Assistant may take a picture of the screen.
+    public var screenshot = false
     /// Whether the camera stream is allowed in the settings; adds its switch and sensors.
     public var cameraStream = false
     /// Whether waking over the network is on; adds the "Wake port" sensor.
@@ -37,6 +39,7 @@ public struct Features: Equatable, Sendable {
         lock = config.lockEnabled
         media = config.mediaEnabled
         snapshots = config.snapshotsEnabled
+        screenshot = config.screenshotEnabled
         cameraStream = config.streamEnabled
         networkWake = config.networkWakeEnabled
         backup = hasBackupDisk && config.timeMachineEnabled

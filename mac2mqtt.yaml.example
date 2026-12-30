@@ -61,6 +61,11 @@ camera:
     # allowedClients:            # IP addresses that may connect; default: anyone with the password
     #   - "192.168.1.10"
 
+# Lets Home Assistant take a picture of the main display. Anyone with access to the broker can request it
+# and see what is on the screen. macOS asks for the permission to record the screen.
+screenshot:
+  enabled: false
+
 # Wake over the network: accepts a magic packet for this Mac on this UDP port while it sleeps
 # and wakes it fully. For Macs whose network card does not wake on one (Wi-Fi only).
 wake:

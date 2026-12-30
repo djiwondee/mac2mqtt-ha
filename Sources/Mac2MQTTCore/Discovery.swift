@@ -64,6 +64,7 @@ public struct Discovery {
     private var optionalPlatforms: [String: String] {
         ["battery": "sensor", "plugged_in": "binary_sensor", "charging": "binary_sensor",
          "app": "select", "screensaver": "select", "snapshot": "image", "take_snapshot": "button",
+         Screenshot.imageKey: "image", Screenshot.buttonKey: "button", Screenshot.lastResultKey: "sensor",
          "camera_stream": "switch", "camera_stream_clients": "sensor", "camera_stream_url": "sensor",
          "wake_port": "sensor", "brightness": "number", "lock_screen": "button",
          "media_playing": "binary_sensor", "media_title": "sensor", "media_artist": "sensor", "media_app": "sensor",
@@ -276,6 +277,16 @@ public struct Discovery {
                 "image_topic": status("snapshot"), "content_type": "image/jpeg"
             ])
             button("take_snapshot", "Take snapshot", icon: "mdi:camera-iris", command: "snapshot", press: "snapshot")
+        }
+        if features.screenshot {
+            add(Screenshot.imageKey, "image", "Screenshot", icon: "mdi:monitor-screenshot", [
+                "image_topic": status("screenshot"), "content_type": "image/jpeg"
+            ])
+            button(Screenshot.buttonKey, "Take screenshot", icon: "mdi:monitor-screenshot", command: "screenshot", press: "screenshot")
+            add(Screenshot.lastResultKey, "sensor", "Last screenshot", icon: "mdi:monitor-eye", [
+                "state_topic": status(Screenshot.lastResultKey), "device_class": "enum",
+                "options": Screenshot.Result.allCases.map(language.name(of:))
+            ])
         }
         if features.cameraStream {
             toggle("camera_stream", "Camera stream", icon: "mdi:cctv", state: "camera_stream", command: "camera_stream", on: "on", off: "off")
