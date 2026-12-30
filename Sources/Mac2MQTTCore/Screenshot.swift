@@ -23,7 +23,32 @@ public enum Screenshot {
 
     /// What Home Assistant sees of the last attempt.
     public enum Result: String, CaseIterable, Sendable {
-        case ready, succeeded, locked, displayOff, notAllowed, failed
+        case ready, succeeded, locked, displayOff, noWindow, notAllowed, failed
+    }
+
+    /// What is in the picture. Chosen on the Mac only, never over MQTT.
+    public enum Area: String, CaseIterable, Codable, Sendable {
+        case screen, frontApp, allowedApps
+    }
+
+    /// A window as macOS lists it, from the front to the back.
+    public struct Window: Equatable, Sendable {
+        public let id: UInt32, pid: Int32, layer: Int, alpha: Double
+        public let width: Double, height: Double
+
+        public init(id: UInt32, pid: Int32, layer: Int, alpha: Double, width: Double, height: Double) {
+            (self.id, self.pid, self.layer, self.alpha, self.width, self.height) = (id, pid, layer, alpha, width, height)
+        }
+    }
+
+    /// The front normal window of the app: no menu, no symbol in the menu bar, no invisible helper window.
+    public static func frontWindow(of pid: Int32, in windows: [Window]) -> UInt32? {
+        windows.first { $0.pid == pid && $0.layer == 0 && $0.alpha > 0 && $0.width >= 50 && $0.height >= 50 }?.id
+    }
+
+    /// Exactly these apps: a helper with a longer bundle ID is another app.
+    public static func isAllowed(_ bundleID: String, in apps: [String]) -> Bool {
+        apps.contains { $0.caseInsensitiveCompare(bundleID) == .orderedSame }
     }
 
     public struct Encoding: Equatable, Sendable {
@@ -61,6 +86,21 @@ public enum Screenshot {
                         // Without a session there is no display to record either.
                         onConsole: session?[kCGSessionOnConsoleKey as String] as? Bool ?? false,
                         displayAsleep: CGDisplayIsAsleep(CGMainDisplayID()) != 0)
+    }
+}
+
+/// What the service asks for. It goes through the socket: arguments can be read, and set, by any program.
+public struct ScreenshotRequest: Codable, Equatable, Sendable {
+    public let area: Screenshot.Area
+    /// Bundle IDs, for .allowedApps.
+    public let apps: [String]
+    /// The app in front before this one was started, for .frontApp.
+    public let frontApp: Int32?
+
+    public init(area: Screenshot.Area, apps: [String] = [], frontApp: Int32? = nil) {
+        self.area = area
+        self.apps = apps
+        self.frontApp = frontApp
     }
 }
 
@@ -127,6 +167,7 @@ extension Language {
         case .succeeded: self == .german ? "Erfolgreich" : "Succeeded"
         case .locked: self == .german ? "Gesperrt" : "Locked"
         case .displayOff: self == .german ? "Display aus" : "Display off"
+        case .noWindow: self == .german ? "Kein Fenster" : "No window"
         case .notAllowed: self == .german ? "Keine Berechtigung" : "Not allowed"
         case .failed: self == .german ? "Fehlgeschlagen" : "Failed"
         }

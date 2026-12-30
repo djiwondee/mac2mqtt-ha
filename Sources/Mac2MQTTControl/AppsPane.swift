@@ -14,6 +14,7 @@ struct AppsPane: View {
                 VStack(alignment: .leading, spacing: 6) {
                     Footnote("Start: Home Assistant can open the app. Its selection has the order of this list.")
                     Footnote("Monitor: Home Assistant sees whether the app is running and whether it is in front. Apps you do not monitor are never named.")
+                    Footnote("Screenshot: windows of the app can be in a screenshot when the capture area under Security is Allowed apps only.")
                     Footnote("An app without a tick is not saved. It is gone from this list the next time you open the settings.")
                 }
             }

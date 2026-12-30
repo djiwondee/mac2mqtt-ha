@@ -107,6 +107,20 @@ public struct AppConfig: Codable, Equatable, Sendable {
         public init(brightness: Bool? = nil) { self.brightness = brightness }
     }
 
+    public struct ScreenshotSettings: Codable, Equatable, Sendable {
+        public var enabled: Bool?
+        /// A Screenshot.Area. Kept as text, so that a typing error is noticed instead of showing the whole screen.
+        public var area: String?
+        /// Bundle IDs of the apps that may be in the picture with the area allowedApps.
+        public var apps: [String]?
+
+        public init(enabled: Bool? = nil, area: String? = nil, apps: [String]? = nil) {
+            self.enabled = enabled
+            self.area = area
+            self.apps = apps
+        }
+    }
+
     /// A feature that is on unless it is turned off here on the Mac.
     public struct Feature: Codable, Equatable, Sendable {
         public var enabled: Bool?
@@ -144,12 +158,12 @@ public struct AppConfig: Codable, Equatable, Sendable {
     public var timeMachine: Feature?
     public var softwareUpdates: SoftwareUpdates?
     /// Pictures of the screen for Home Assistant. Off unless allowed.
-    public var screenshot: Feature?
+    public var screenshot: ScreenshotSettings?
 
     public init(computerName: String, mqtt: MQTT, topics: Topics,
                 homeAssistant: HomeAssistant? = nil, apps: [String]? = nil, appMonitor: [String]? = nil, shortcuts: [Shortcut]? = nil, camera: Camera? = nil, wake: Wake? = nil,
                 display: Display? = nil, lock: Feature? = nil, media: Feature? = nil, timeMachine: Feature? = nil, softwareUpdates: SoftwareUpdates? = nil,
-                screenshot: Feature? = nil) {
+                screenshot: ScreenshotSettings? = nil) {
         self.computerName = computerName
         self.mqtt = mqtt
         self.topics = topics
@@ -179,7 +193,7 @@ public struct AppConfig: Codable, Equatable, Sendable {
             + "user \(user), password \(hasPassword ? "set" : "none"), topics \(baseTopic), "
             + "discovery \(discoveryEnabled ? "on (\(discoveryPrefix))" : "off"), language \(language.rawValue), "
             + "area \(area), camera \(snapshotsEnabled ? "on" : "off"), stream \(streamEnabled ? "allowed" : "off"), "
-            + "screenshot \(screenshotEnabled ? "on" : "off"), "
+            + "screenshot \(screenshotEnabled ? "on (\(screenshotArea?.rawValue ?? "unknown area"))" : "off"), "
             + "network wake \(networkWakeEnabled ? "on (UDP \(networkWakePort))" : "off"), "
             + "brightness \(brightnessEnabled ? "on" : "off"), lock \(lockEnabled ? "on" : "off"), media \(mediaEnabled ? "on" : "off"), "
             + "time machine \(timeMachineEnabled ? "on" : "off"), macOS updates \(softwareUpdatesEnabled ? "on" : "off"), "
@@ -199,6 +213,12 @@ public struct AppConfig: Codable, Equatable, Sendable {
     public var mediaEnabled: Bool { media?.enabled ?? true }
     /// Whether Home Assistant may take a picture of the screen.
     public var screenshotEnabled: Bool { screenshot?.enabled ?? false }
+    /// The whole screen if nothing is set; nil if the value is unknown, then there must be no picture.
+    public var screenshotArea: Screenshot.Area? {
+        guard let area = screenshot?.area else { return .screen }
+        return Screenshot.Area(rawValue: area.trimmingCharacters(in: .whitespaces))
+    }
+    public var screenshotApps: [String] { (screenshot?.apps ?? []).map { $0.trimmingCharacters(in: .whitespaces) }.filter { !$0.isEmpty } }
     /// Whether Home Assistant sees what Time Machine is doing.
     public var timeMachineEnabled: Bool { timeMachine?.enabled ?? false }
     /// Whether Home Assistant sees the updates macOS offers, and may open Software Update.

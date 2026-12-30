@@ -17,7 +17,9 @@ enum ScreenshotHelper {
         // Whatever hangs, nothing of this stays behind.
         DispatchQueue.global().asyncAfter(deadline: .now() + Screenshot.timeLimit) { exit(1) }
         guard arguments.indices.contains(index + 1), let socket = try? LocalSocket.connect(to: arguments[index + 1]),
-              isService(socket) else {
+              isService(socket),
+              let data = try? socket.readAll(maxLength: 100_000, until: Date().addingTimeInterval(5)),
+              let request = try? JSONDecoder().decode(ScreenshotRequest.self, from: data) else {
             AppLog.write("Screenshot refused: it was not requested by the service", .warning)
             exit(1)
         }
@@ -25,7 +27,7 @@ enum ScreenshotHelper {
         let app = NSApplication.shared
         app.setActivationPolicy(.prohibited)
         Task {
-            let answer = await take()
+            let answer = await take(request)
             do { try socket.write(answer.data) } catch { exit(1) }
             exit(0)
         }
@@ -41,11 +43,12 @@ enum ScreenshotHelper {
         return code == 0 && text.split(whereSeparator: \.isNewline).contains { $0.trimmingCharacters(in: .whitespaces) == "pid = \(partner)" }
     }
 
-    private static func take() async -> ScreenshotAnswer {
+    private static func take(_ request: ScreenshotRequest) async -> ScreenshotAnswer {
         if let obstacle = Screenshot.currentObstacle() { return ScreenshotAnswer(obstacle) }
         guard CGPreflightScreenCaptureAccess() else { return ScreenshotAnswer(.notAllowed) }
         do {
-            let image = try await mainDisplay()
+            guard let filter = try await filter(for: request) else { return ScreenshotAnswer(.noWindow) }
+            let image = try await picture(filter)
             // Locked in the meantime: the picture could show the lock screen with its notifications.
             if let obstacle = Screenshot.currentObstacle() { return ScreenshotAnswer(obstacle) }
             guard let jpeg = Screenshot.firstFitting({ encode(image, $0) }) else {
@@ -61,11 +64,42 @@ enum ScreenshotHelper {
         }
     }
 
-    private static func mainDisplay() async throws -> CGImage {
+    /// nil if there is no window to show. Never falls back to more than was asked for.
+    private static func filter(for request: ScreenshotRequest) async throws -> SCContentFilter? {
         let content = try await SCShareableContent.excludingDesktopWindows(false, onScreenWindowsOnly: true)
         let main = CGMainDisplayID()
         guard let display = content.displays.first(where: { $0.displayID == main }) else { throw SCStreamError(.noDisplayList) }
-        let filter = SCContentFilter(display: display, excludingWindows: [])
+        switch request.area {
+        case .screen:
+            return SCContentFilter(display: display, excludingWindows: [])
+        case .frontApp:
+            guard let pid = request.frontApp, let id = Screenshot.frontWindow(of: pid, in: windowsFromTheFront()),
+                  let window = content.windows.first(where: { $0.windowID == id }) else { return nil }
+            return SCContentFilter(desktopIndependentWindow: window)
+        case .allowedApps:
+            let apps = content.applications.filter { Screenshot.isAllowed($0.bundleIdentifier, in: request.apps) }
+            let pids = Set(apps.map(\.processID))
+            guard content.windows.contains(where: { window in
+                window.isOnScreen && window.windowLayer == 0 && window.frame.intersects(display.frame)
+                    && window.owningApplication.map { pids.contains($0.processID) } ?? false
+            }) else { return nil }
+            return SCContentFilter(display: display, including: apps, exceptingWindows: [])
+        }
+    }
+
+    /// ScreenCaptureKit does not promise an order, this list does.
+    private static func windowsFromTheFront() -> [Screenshot.Window] {
+        let list = CGWindowListCopyWindowInfo([.optionOnScreenOnly, .excludeDesktopElements], kCGNullWindowID) as? [[String: Any]] ?? []
+        return list.compactMap { entry in
+            guard let id = entry[kCGWindowNumber as String] as? UInt32, let pid = entry[kCGWindowOwnerPID as String] as? Int32,
+                  let layer = entry[kCGWindowLayer as String] as? Int, let bounds = entry[kCGWindowBounds as String] as? NSDictionary,
+                  let frame = CGRect(dictionaryRepresentation: bounds) else { return nil }
+            return .init(id: id, pid: pid, layer: layer, alpha: entry[kCGWindowAlpha as String] as? Double ?? 1,
+                         width: frame.width, height: frame.height)
+        }
+    }
+
+    private static func picture(_ filter: SCContentFilter) async throws -> CGImage {
         let scale = CGFloat(filter.pointPixelScale)
         let size = Screenshot.size(ofDisplay: (Int(filter.contentRect.width * scale), Int(filter.contentRect.height * scale)),
                                    maxWidth: Screenshot.encodings[0].width)
@@ -73,6 +107,10 @@ enum ScreenshotHelper {
         configuration.width = size.width
         configuration.height = size.height
         configuration.showsCursor = false
+        configuration.backgroundColor = .black
+        configuration.ignoreShadowsSingleWindow = true
+        // Otherwise macOS squeezes the window behind an attached dialog into a picture of the dialog's size.
+        if #available(macOS 14.2, *) { configuration.includeChildWindows = false }
         return try await SCScreenshotManager.captureImage(contentFilter: filter, configuration: configuration)
     }
 

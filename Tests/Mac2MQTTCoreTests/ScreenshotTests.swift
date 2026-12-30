@@ -18,7 +18,7 @@ import Yams
         #expect(image["content_type"] as? String == "image/jpeg" && image["image_encoding"] == nil)
         #expect(button["platform"] as? String == "button" && button["name"] as? String == "Screenshot aufnehmen")
         #expect(button["command_topic"] as? String == "b/m/command/screenshot" && button["payload_press"] as? String == "screenshot")
-        #expect(last["options"] as? [String] == ["Bereit", "Erfolgreich", "Gesperrt", "Display aus", "Keine Berechtigung", "Fehlgeschlagen"])
+        #expect(last["options"] as? [String] == ["Bereit", "Erfolgreich", "Gesperrt", "Display aus", "Kein Fenster", "Keine Berechtigung", "Fehlgeschlagen"])
     }
 
     @Test func offByDefaultAndRemovedAgain() throws {
@@ -42,6 +42,39 @@ import Yams
         #expect(try YAMLDecoder().decode(AppConfig.self, from: try YAMLEncoder().encode(on)) == on)
         #expect(throws: Command.Rejected.self) { try parse(off, "screenshot") }
         for payload in ["", "snapshot", "/tmp/x.jpg"] { #expect(throws: Command.Rejected.self) { try parse(on, payload) } }
+    }
+
+    @Test func areaIsNeverGuessed() throws {
+        func area(_ yaml: String) throws -> AppConfig {
+            try YAMLDecoder().decode(AppConfig.self, from: "computerName: m\nmqtt: {host: h, port: 1883, useTLS: false, keepAliveSeconds: 30}\ntopics: {base: b}\nscreenshot: {enabled: true\(yaml)}\n")
+        }
+        #expect(try area("").screenshotArea == .screen)
+        for known in Screenshot.Area.allCases { #expect(try area(", area: \(known.rawValue)").screenshotArea == known) }
+        for wrong in ["frontapp", "''", "5", "all"] { #expect(try area(", area: \(wrong)").screenshotArea == nil, "\(wrong)") }
+        #expect(try area(", area: allowedApps, apps: [' com.apple.iCal ', '']").screenshotApps == ["com.apple.iCal"])
+        #expect(try area(", area: nope").logSummary(hasPassword: false).contains("screenshot on (unknown area)"))
+    }
+
+    @Test func frontWindowIsANormalOneOfThatApp() {
+        func window(_ id: UInt32, _ pid: Int32, layer: Int = 0, alpha: Double = 1, size: Double = 500) -> Screenshot.Window {
+            .init(id: id, pid: pid, layer: layer, alpha: alpha, width: size, height: size)
+        }
+        let all = [window(1, 7, layer: 25), window(2, 8), window(3, 7, alpha: 0), window(4, 7, size: 20), window(5, 7), window(6, 7)]
+        #expect(Screenshot.frontWindow(of: 7, in: all) == 5)
+        #expect(Screenshot.frontWindow(of: 9, in: all) == nil)
+        #expect(Screenshot.frontWindow(of: 7, in: Array(all.prefix(4))) == nil)
+    }
+
+    @Test func onlyExactlyTheAllowedApps() {
+        #expect(Screenshot.isAllowed("com.apple.ical", in: ["com.apple.iCal"]))
+        #expect(!Screenshot.isAllowed("com.apple.iCal.helper", in: ["com.apple.iCal"]))
+        #expect(!Screenshot.isAllowed("", in: []))
+    }
+
+    @Test func requestSurvivesTheSocket() throws {
+        let request = ScreenshotRequest(area: .allowedApps, apps: ["a.b"], frontApp: 5)
+        #expect(try JSONDecoder().decode(ScreenshotRequest.self, from: JSONEncoder().encode(request)) == request)
+        #expect(throws: (any Error).self) { try JSONDecoder().decode(ScreenshotRequest.self, from: Data(#"{"area":"all","apps":[]}"#.utf8)) }
     }
 
     @Test func neverLargerThanTheDisplay() {
@@ -95,7 +128,7 @@ import Yams
         let received = try LocalSocket.listening { socket, path in
             folder = (path as NSString).deletingLastPathComponent
             #expect(try FileManager.default.attributesOfItem(atPath: folder)[.posixPermissions] as? Int == 0o700)
-            DispatchQueue.global().async { try? LocalSocket.connect(to: path).write(sent) }
+            Thread.detachNewThread { try? LocalSocket.connect(to: path).write(sent) }
             return try socket.accept(until: Date() + 5).readAll(maxLength: 1_000_000, until: Date() + 5)
         }
         #expect(received == sent)

@@ -51,3 +51,15 @@ private func merge(_ apps: [String], _ monitored: [String]) -> [AppEntry] {
         #expect(safari.isSameApp(as: .init(name: "safari", bundleID: nil, start: true, monitor: false)))
     }
 }
+
+@Suite struct AppEntryScreenshotTests {
+    @Test func ticksStayIndependent() {
+        let rows = AppEntry.merge(apps: ["Mail"], monitored: ["com.b"], screenshot: ["com.apple.mail", "COM.B", "com.c"],
+                                  bundleID: { $0 == "Mail" ? "com.apple.mail" : nil }, name: { _ in nil })
+        #expect(rows == [AppEntry(name: "Mail", bundleID: "com.apple.mail", start: true, monitor: false, screenshot: true),
+                         AppEntry(name: "com.b", bundleID: "COM.B", start: false, monitor: true, screenshot: true),
+                         AppEntry(name: "com.c", bundleID: "com.c", start: false, monitor: false, screenshot: true)])
+        #expect(rows.startable == ["Mail"] && rows.monitored == ["COM.B"] && rows.pictured == ["com.apple.mail", "COM.B", "com.c"])
+        #expect(!AppEntry(name: "x", bundleID: nil, start: false, monitor: false).isSaved)
+    }
+}

@@ -260,7 +260,7 @@ Whether the Mac is announced, its name, the area and the language of the entity 
 <img width="932" height="1095" alt="Screenshot 2026-12-22 at 08 19 56" src="https://github.com/user-attachments/assets/81eb4186-1c02-4c8f-9f17-b1d33a00af89" />
 
 ### Apps
-One list of apps with two ticks. *Start* lets Home Assistant open the app; its *App* selection has the order of this list. *Monitor* shows Home Assistant whether the app is running, see [Monitored apps](#monitored-apps). An app without a tick is not saved. An app that is not found on this Mac stays on the list, but cannot be monitored.
+One list of apps with three ticks. *Start* lets Home Assistant open the app; its *App* selection has the order of this list. *Monitor* shows Home Assistant whether the app is running, see [Monitored apps](#monitored-apps). *Screenshot* allows its windows in a screenshot of the allowed apps, see [Screenshots](#screenshots). An app without a tick is not saved. An app that is not found on this Mac stays on the list, but can only be started.
 
 Below it is the list of your shortcuts, see [Shortcuts](#shortcuts). It is read each time you open this section and starts with the shortcuts you have allowed. The search field only filters what you see; hidden shortcuts keep their ticks. An allowed shortcut that is no longer in the Shortcuts app is marked *Not found*.
 
@@ -361,6 +361,8 @@ timeMachine:
 | `softwareUpdates.enabled` | `true` shows the updates of macOS in Home Assistant; off by default. See [macOS updates](#macos-updates) |
 | `timeMachine.enabled` | `true` shows the state of Time Machine in Home Assistant; off by default. See [Time Machine](#time-machine) |
 | `screenshot.enabled` | `true` lets Home Assistant take a picture of the screen; off by default. See [Screenshots](#screenshots) |
+| `screenshot.area` | `screen` (default), `frontApp` or `allowedApps`. With any other value no picture is taken |
+| `screenshot.apps` | Bundle IDs of the apps that may be in the picture with `allowedApps`; empty means none, the default |
 | `camera.snapshots` | `true` lets Home Assistant take a picture with the Mac's camera; off by default |
 | `camera.device` | Optional; the camera for snapshots and the stream. Without it the built-in camera is used. If the chosen camera is not connected, nothing is taken |
 | `camera.stream.enabled` | `true` lets Home Assistant switch the camera stream on; off by default. See [Camera stream](#camera-stream) |
@@ -403,7 +405,7 @@ Home Assistant takes care of these by itself. They are useful for other MQTT cli
 | `status/backup_finished_at` | end of the last run the service has seen, ISO 8601, or `None` |
 | `status/snapshot` | the last camera picture as binary JPEG, not retained |
 | `status/screenshot` | the last picture of the screen as binary JPEG, not retained; needs `screenshot.enabled` |
-| `status/last_screenshot` | `Ready`, `Succeeded`, `Locked`, `Display off`, `Not allowed`, `Failed`, or their German names |
+| `status/last_screenshot` | `Ready`, `Succeeded`, `Locked`, `Display off`, `No window`, `Not allowed`, `Failed`, or their German names |
 | `status/camera_stream` | `true` while the stream is switched on |
 | `status/camera_stream_clients` | number of clients receiving the picture |
 | `status/camera_stream_url` | the stream's RTSP address |
@@ -459,8 +461,17 @@ Take a picture in an automation and wait for it:
 
 Turn on **Allow screenshots from Home Assistant** under *Security* in the settings and allow *Screen Recording* when macOS asks. The Mac then gets a *Take screenshot* button, a *Screenshot* image and the sensor *Last screenshot* in Home Assistant.
 
-- **Privacy.** The picture shows everything on the main display, including messages and open documents. Anyone who can write to the command topic on your broker can request it, and anyone who can read the state topics can see it. Use a broker password, and TLS if you do not trust the network.
-- **Only on request.** There is one picture per press, at most one every 5 seconds, of the main display only. It is never stored on the Mac or the broker. After a restart of Home Assistant the image is empty until the next screenshot. Home Assistant or your phone may keep a picture you send in a notification.
+- **Privacy.** The picture can show messages and open documents. *Allowed apps only* shows the least. Anyone who can write to the command topic on your broker can request it, and anyone who can read the state topics can see it. Use a broker password, and TLS if you do not trust the network.
+- **Only on request.** There is one picture per press, at most one every 5 seconds. It is never stored on the Mac or the broker. After a restart of Home Assistant the image is empty until the next screenshot. Home Assistant or your phone may keep a picture you send in a notification.
+- **What is in the picture.** Choose the *Capture area* below the switch. It can only be changed on the Mac, not from Home Assistant.
+
+  | Capture area | The picture shows |
+  |---|---|
+  | *Entire screen* (default) | everything on the main display |
+  | *App in front* | only the front window of the active app, on any display. If a dialog is in front, it shows the dialog. This can be any app, also your mail or a password manager |
+  | *Allowed apps only* | the windows of the apps you tick under *Screenshot* in [Apps & Shortcuts](#apps), on the main display. Everything else is black, including the desktop, notifications, menu bar and Dock |
+
+  With *Allowed apps only*, a window of an allowed app is shown even where another window covers it. Minimised windows and windows on another desktop are missing. If there is no window to show, there is no picture, and *Last screenshot* says *No window*.
 - **Not while locked.** With a locked screen, a display that is off, or another user at the Mac there is no picture. *Last screenshot* says why. While a screen saver runs without locking the Mac, the picture shows the screen saver.
 - **macOS asks again.** From time to time macOS asks whether the app may continue to record the screen. Until you answer at the Mac, screenshots can fail.
 - **Managed Macs.** On a Mac managed by a company, the company can forbid screen recording.
@@ -870,6 +881,7 @@ The log names the reason, for example missing permission or no camera. Check *Sy
 - *Not allowed*: turn on Mac2MQTT-HA under *System Settings → Privacy & Security → Screen & System Audio Recording* (*Screen Recording* on macOS 14). *Security* in the settings shows a tick when it is allowed.
 - *Failed*: look at the Mac, macOS may be asking whether the app may continue to record the screen. If you moved the app, open it once.
 - *Locked* or *Display off*: unlock the Mac or turn the display on. Pictures of the lock screen are never taken.
+- *No window*: the app in front has no window, or no app you ticked under *Screenshot* has one on the main display.
 - Nothing happens when you press the button twice in a row: there is at most one picture every 5 seconds.
 
 ### The camera stream shows no picture

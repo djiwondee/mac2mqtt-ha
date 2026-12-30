@@ -1,4 +1,4 @@
-import Foundation
+import AppKit
 import Mac2MQTTCore
 
 /// Has the app take a picture of the screen, on a queue of its own so that other commands never wait for it.
@@ -9,9 +9,16 @@ final class ScreenshotTaker: @unchecked Sendable {
     private let queue = DispatchQueue(label: "mac2mqtt-had.screenshot", qos: .userInitiated)
     private let lock = NSLock()
     private var gate = ScreenshotGate()
+    /// nil if the settings name an unknown area.
+    private let area: Screenshot.Area?
+    private let apps: [String]
     private let onResult: (ScreenshotAnswer) -> Void
 
-    init(onResult: @escaping (ScreenshotAnswer) -> Void) { self.onResult = onResult }
+    init(area: Screenshot.Area?, apps: [String], onResult: @escaping (ScreenshotAnswer) -> Void) {
+        self.area = area
+        self.apps = apps
+        self.onResult = onResult
+    }
 
     /// Returns at once.
     func take() throws {
@@ -40,10 +47,17 @@ final class ScreenshotTaker: @unchecked Sendable {
         guard let app = AppLocation.read(fromDirectory: supportDir), FileManager.default.fileExists(atPath: app) else {
             throw ShellError.failed("the app was not found, open it once")
         }
+        guard let area else { throw ShellError.failed("unknown screenshot.area in mac2mqtt.yaml") }
+        // Before the app is started. NSWorkspace keeps this up to date on the main thread.
+        let front = area == .frontApp ? DispatchQueue.main.sync { NSWorkspace.shared.frontmostApplication?.processIdentifier } : nil
+        let request = try JSONEncoder().encode(ScreenshotRequest(area: area, apps: apps, frontApp: front))
         let deadline = Date().addingTimeInterval(Screenshot.timeLimit)
         return try LocalSocket.listening { socket, path in
             _ = try runProcess("/usr/bin/open", ["-n", "-g", "-j", app, "--args", Screenshot.argument, path])
-            let data = try socket.accept(until: deadline).readAll(maxLength: ScreenshotAnswer.maxLength, until: deadline)
+            let app = try socket.accept(until: deadline)
+            try app.write(request)
+            app.finishWriting()
+            let data = try app.readAll(maxLength: ScreenshotAnswer.maxLength, until: deadline)
             guard let answer = ScreenshotAnswer(data: data) else { throw ShellError.failed("the app gave no usable answer") }
             return answer
         }
@@ -56,6 +70,7 @@ private extension Screenshot.Result {
         case .ready, .succeeded: rawValue
         case .locked: "the screen is locked"
         case .displayOff: "the display is off"
+        case .noWindow: "no window to show, see the capture area in the settings"
         case .notAllowed: "the app may not record the screen, see System Settings > Privacy & Security"
         case .failed: "failed"
         }

@@ -86,6 +86,9 @@ public final class LocalSocket {
         }
     }
 
+    /// The partner has everything now; an answer can still come.
+    public func finishWriting() { shutdown(descriptor, SHUT_WR) }
+
     private func wait(until deadline: Date) throws {
         while true {
             var entry = pollfd(fd: descriptor, events: Int16(POLLIN), revents: 0)

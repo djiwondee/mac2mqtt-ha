@@ -7,13 +7,13 @@ Headings use the version exactly as in `VERSION`, from v2.2.0 on with a leading 
 ## v2.8.0-beta.2
 
 **New**
-- **Screenshots:** Home Assistant can take a picture of the Mac's main display with the button *Take screenshot*. The picture appears in the image *Screenshot*, and *Last screenshot* says whether it worked. Off until you turn it on under *Security* and allow screen recording on the Mac. There is no picture while the Mac is locked or its display is off.
+- **Screenshots:** Home Assistant can take a picture of the Mac's main display with the button *Take screenshot*. The picture appears in the image *Screenshot*, and *Last screenshot* says whether it worked. You choose whether it shows the entire screen, only the front window of the active app, or only the apps you allow under *Apps & Shortcuts*. Off until you turn it on under *Security* and allow screen recording on the Mac. There is no picture while the Mac is locked or its display is off.
 
 **Changed**
 - The app no longer lets other programs load their own code into it, so that they cannot use its permission to record the screen.
 
 **Please note**
-- Anyone with access to your MQTT broker can request a screenshot and see everything on the screen. The picture is not stored on the Mac or the broker.
+- Anyone with access to your MQTT broker can request a screenshot and see everything in it. The picture is not stored on the Mac or the broker.
 - macOS asks from time to time whether the app may continue to record the screen. Screenshots can fail until you answer.
 
 ## v2.7.0

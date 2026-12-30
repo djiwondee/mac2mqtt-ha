@@ -2,7 +2,7 @@ import AppKit
 import Mac2MQTTCore
 import UniformTypeIdentifiers
 
-/// Editable list of apps with a tick for starting and one for monitoring. The order is also the one
+/// Editable list of apps with ticks for starting, monitoring and screenshots. The order is also the one
 /// of the selection in Home Assistant.
 final class AppListView: NSView, NSTableViewDataSource, NSTableViewDelegate {
     private static let dragType = NSPasteboard.PasteboardType("io.github.djiwondee.mac2mqtt-ha.app-row")
@@ -26,13 +26,14 @@ final class AppListView: NSView, NSTableViewDataSource, NSTableViewDelegate {
     private var tickChanging = false
 
     private enum Column: String, CaseIterable {
-        case app, start, monitor
+        case app, start, monitor, screenshot
 
         var title: String {
             switch self {
             case .app: String(localized: "App")
             case .start: String(localized: "Start")
             case .monitor: String(localized: "Monitor")
+            case .screenshot: String(localized: "Screenshot")
             }
         }
     }
@@ -180,6 +181,7 @@ final class AppListView: NSView, NSTableViewDataSource, NSTableViewDelegate {
         switch Column(rawValue: table.tableColumns[column].identifier.rawValue) {
         case .start: entries[row].start = sender.state == .on
         case .monitor: entries[row].monitor = sender.state == .on
+        case .screenshot: entries[row].screenshot = sender.state == .on
         default: break
         }
         tickChanging = false
@@ -198,6 +200,10 @@ final class AppListView: NSView, NSTableViewDataSource, NSTableViewDelegate {
             let cell = tick(entry.monitor, String(localized: "Monitor \(entry.name)"), enabled: entry.bundleID != nil)
             if entry.bundleID == nil { cell.toolTip = String(localized: "This app was not found on this Mac, so it cannot be monitored.") }
             return cell
+        case .screenshot:
+            let cell = tick(entry.screenshot, String(localized: "Allow \(entry.name) in screenshots"), enabled: entry.bundleID != nil)
+            if entry.bundleID == nil { cell.toolTip = String(localized: "This app was not found on this Mac, so it cannot be in a screenshot.") }
+            return cell
         default: return nameCell(entry)
         }
     }
@@ -213,7 +219,7 @@ final class AppListView: NSView, NSTableViewDataSource, NSTableViewDelegate {
         name.font = .systemFont(ofSize: 12)
         name.lineBreakMode = .byTruncatingMiddle
         // Grey: not saved, see the note below the list.
-        name.textColor = entry.start || entry.monitor ? .labelColor : .tertiaryLabelColor
+        name.textColor = entry.isSaved ? .labelColor : .tertiaryLabelColor
         cell.textField = name
         cell.imageView = icon
         for view in [icon, name] {

@@ -41,6 +41,7 @@ final class SettingsModel {
             guard appEntries != oldValue else { return }
             config.apps = appEntries.startable
             config.appMonitor = appEntries.monitored.isEmpty ? nil : appEntries.monitored
+            changeScreenshot { $0.apps = appEntries.pictured.isEmpty ? nil : appEntries.pictured }
         }
     }
     /// The rows under Shortcuts; nil until macOS has named the shortcuts.
@@ -58,7 +59,7 @@ final class SettingsModel {
          onCheckForUpdates: @escaping () -> Void, showInMenuBar: Bool) {
         self.config = config
         self.applied = config
-        self.appEntries = AppEntry.merge(apps: config.apps ?? [], monitored: config.monitoredAppIDs,
+        self.appEntries = AppEntry.merge(apps: config.apps ?? [], monitored: config.monitoredAppIDs, screenshot: config.screenshotApps,
                                          bundleID: InstalledApps.bundleID, name: InstalledApps.name(bundleID:))
         self.showInMenuBar = showInMenuBar
         self.status = status
@@ -637,11 +638,21 @@ extension SettingsModel {
     var screenshot: Bool {
         get { config.screenshotEnabled }
         set {
-            config.screenshot = newValue ? AppConfig.Feature(enabled: true) : nil
+            changeScreenshot { $0.enabled = newValue ? true : nil }
             guard newValue else { return }
             ScreenshotHelper.requestPermission()   // while somebody is at the Mac
             Task { await refreshScreenPermission() }
         }
+    }
+    /// nil if the file holds something else; then there is no picture until one is chosen.
+    var screenshotArea: Screenshot.Area? {
+        get { config.screenshotArea }
+        set { changeScreenshot { $0.area = newValue == .screen ? nil : newValue?.rawValue } }
+    }
+    private func changeScreenshot(_ change: (inout AppConfig.ScreenshotSettings) -> Void) {
+        var settings = config.screenshot ?? .init()
+        change(&settings)
+        config.screenshot = settings == .init() ? nil : settings
     }
     func refreshScreenPermission() async {
         guard screenshot else { return }
@@ -676,12 +687,26 @@ struct SecurityPane: View {
             Section {
                 Toggle(isOn: $model.screenshot) {
                     Text("Allow screenshots from Home Assistant")
-                    Text("Takes a picture of the main display when Home Assistant asks for one, not while the Mac is locked.")
+                    Text("Takes a picture when Home Assistant asks for one, not while the Mac is locked.")
+                }
+                Picker("Capture area", selection: $model.screenshotArea) {
+                    Text("Entire screen").tag(Screenshot.Area?.some(.screen))
+                    Text("App in front").tag(Screenshot.Area?.some(.frontApp))
+                    Text("Allowed apps only").tag(Screenshot.Area?.some(.allowedApps))
+                }
+                .disabled(!model.screenshot)
+                if model.screenshot, model.screenshotArea == nil {
+                    Label("The capture area in the settings file is unknown, so there are no screenshots. Choose one here.", systemImage: "exclamationmark.triangle")
+                } else if model.screenshot, model.screenshotArea == .allowedApps, model.config.screenshotApps.isEmpty {
+                    Label("No app is allowed yet, so there are no screenshots. Tick Screenshot for your apps under Apps & Shortcuts.", systemImage: "exclamationmark.triangle")
                 }
             } header: {
                 Text("Screenshot")
             } footer: {
-                Footnote("Anyone with access to your MQTT broker can request the picture and see everything on the screen. It is not stored on the Mac or the broker.")
+                VStack(alignment: .leading, spacing: 6) {
+                    Footnote("Entire screen shows the main display. App in front shows only the front window of the active app. Allowed apps only shows their windows on the main display and leaves the rest black, even if another window covers them.")
+                    Footnote("Anyone with access to your MQTT broker can request the picture and see everything in it. It is not stored on the Mac or the broker.")
+                }
             }
             Section {
                 Label("These features use ways that Apple does not officially support. After a macOS update they may stop working or behave differently. Use at your own risk.",

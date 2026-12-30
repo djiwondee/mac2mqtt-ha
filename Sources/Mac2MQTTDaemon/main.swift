@@ -1251,7 +1251,7 @@ final class Daemon: NSObject, CocoaMQTTDelegate, @unchecked Sendable {
 
     private func startScreenshots() {
         guard config.screenshotEnabled else { return }
-        screenshotTaker = ScreenshotTaker { [weak self, workQueue] answer in
+        screenshotTaker = ScreenshotTaker(area: config.screenshotArea, apps: config.screenshotApps) { [weak self, workQueue] answer in
             workQueue.async { [weak self] in
                 guard let self else { return }
                 self.screenshotResult = answer.result
