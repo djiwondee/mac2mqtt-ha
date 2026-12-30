@@ -678,10 +678,6 @@ struct SecurityPane: View {
                     Text("Allow screenshots from Home Assistant")
                     Text("Takes a picture of the main display when Home Assistant asks for one, not while the Mac is locked.")
                 }
-                if model.screenshot {
-                    PermissionRow(title: "Screen recording", reason: "Needed for screenshots. macOS asks again from time to time.",
-                                  state: model.screenPermission, action: ScreenshotHelper.openPermission)
-                }
             } header: {
                 Text("Screenshot")
             } footer: {
@@ -728,6 +724,10 @@ struct SecurityPane: View {
                     PermissionRow(title: "Camera", reason: "macOS asks when the camera is used for the first time.",
                                   state: model.servicePermissions?.camera,
                                   url: "x-apple.systempreferences:com.apple.preference.security?Privacy_Camera")
+                }
+                if model.screenshot {
+                    PermissionRow(title: "Screen recording", reason: "Needed for screenshots. macOS asks again from time to time.",
+                                  state: model.screenPermission, action: ScreenshotHelper.openPermission)
                 }
                 if model.lockScreen {
                     PermissionRow(title: "Accessibility", reason: "Only if locking the screen has to fall back to the keyboard shortcut.",

@@ -193,7 +193,7 @@ If it does not print `Signature OK`, download the app again from *Releases*. Ver
 | Automation | shutting down, and resuming playback in some players after *Say* |
 | Accessibility | only if *Lock screen* has to fall back to the keyboard shortcut, see below |
 
-You can change them later under *System Settings → Notifications* and *System Settings → Privacy & Security*. *Security* in the settings shows which of them the service has: a tick for allowed, an orange mark for not allowed, a dashed circle for not allowed yet, and nothing where macOS gives no answer (for *Automation* while System Events is not running). For *Local network* the tick means that the service has reached a broker in your network. After a lost connection the mark is orange only if macOS reports the local network as blocked; otherwise there is none until the service is connected again.
+You can change them later under *System Settings → Notifications* and *System Settings → Privacy & Security*. *Security* in the settings shows which of them the service, or the app for *Screen recording*, has: a tick for allowed, an orange mark for not allowed, a dashed circle for not allowed yet, and nothing where macOS gives no answer (for *Automation* while System Events is not running). For *Local network* the tick means that the service has reached a broker in your network. After a lost connection the mark is orange only if macOS reports the local network as blocked; otherwise there is none until the service is connected again.
 
 ### Unsupported features
 

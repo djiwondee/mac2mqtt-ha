@@ -4,7 +4,7 @@ Each section becomes the release notes of its version on GitHub. Write for peopl
 
 Headings use the version exactly as in `VERSION`, from v2.2.0 on with a leading `v` (`## v2.2.0-beta.1`). A final release such as v2.2.0 also collects the sections of its betas (v2.2.0-beta.1, v2.2.0-beta.2, ...), so its release notes list everything since the last final release. Its own section only needs what changed after the last beta, and can be left out if nothing did.
 
-## v2.8.0-beta.1
+## v2.8.0-beta.2
 
 **New**
 - **Screenshots:** Home Assistant can take a picture of the Mac's main display with the button *Take screenshot*. The picture appears in the image *Screenshot*, and *Last screenshot* says whether it worked. Off until you turn it on under *Security* and allow screen recording on the Mac. There is no picture while the Mac is locked or its display is off.
