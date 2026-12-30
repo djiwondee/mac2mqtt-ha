@@ -1,7 +1,7 @@
 import Mac2MQTTCore
 import SwiftUI
 
-/// What Home Assistant sees of the system itself: macOS updates and Time Machine.
+/// What Home Assistant sees of the system itself: macOS updates and Time Machine; and waking it.
 struct SystemPane: View {
     @Bindable var model: SettingsModel
 
@@ -33,6 +33,16 @@ struct SystemPane: View {
                     Footnote("Unsupported feature: it reads the state with a command that Apple does not document. After a macOS update it may stop working. Use at your own risk.")
                     Footnote("The end of a run does not say whether the backup was successful.")
                 }
+            }
+            Section {
+                Toggle("Wake over the network", isOn: $model.networkWake)
+                if model.networkWake {
+                    CommitField("Port", text: $model.networkWakePort)
+                }
+            } header: {
+                Text("Waking")
+            } footer: {
+                Footnote("For a Mac whose network card does not wake on a magic packet, such as a MacBook with Wi-Fi only. The service then accepts a magic packet for this Mac on this UDP port while the Mac sleeps, and wakes it. Use it with the “Wake a Mac” blueprint. Whether this also works on battery is decided by “Wake for network access” in System Settings.")
             }
         }
         .formStyle(.grouped)

@@ -192,6 +192,7 @@ struct CameraPane: View {
                     }
                 }
             }
+            ScreenshotSection(model: model)
         }
         .formStyle(.grouped)
         .onAppear {

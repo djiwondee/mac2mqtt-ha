@@ -201,8 +201,11 @@ func macModel() -> String {
 }
 
 enum SettingsPane: String, CaseIterable, Identifiable, Hashable {
-    case overview, connection, homeAssistant, apps, system, camera, security, about
+    case overview, connection, homeAssistant, apps, camera, system, security, about
     var id: Self { self }
+
+    /// The sidebar, with some space between the groups: state, connection, what Home Assistant may do, protection and the app itself.
+    static let groups: [[SettingsPane]] = [[.overview], [.connection, .homeAssistant], [.apps, .camera, .system], [.security, .about]]
 
     var title: LocalizedStringKey {
         switch self {
@@ -211,7 +214,7 @@ enum SettingsPane: String, CaseIterable, Identifiable, Hashable {
         case .homeAssistant: "Home Assistant"
         case .apps: "Apps & Shortcuts"
         case .system: "System"
-        case .camera: "Camera"
+        case .camera: "Camera & Screenshot"
         case .security: "Security"
         case .about: "About"
         }
@@ -271,11 +274,17 @@ struct SettingsView: View {
 
     var body: some View {
         NavigationSplitView {
-            List(SettingsPane.allCases, selection: Binding<SettingsPane?>(get: { pane }, set: { if let new = $0 { pane = new } })) { pane in
-                Label { Text(pane.title) } icon: { SettingsIcon(symbol: pane.symbol, color: pane.color) }
-                    .tag(pane)
+            List(selection: Binding<SettingsPane?>(get: { pane }, set: { if let new = $0 { pane = new } })) {
+                ForEach(SettingsPane.groups, id: \.self) { group in
+                    Section {
+                        ForEach(group) { pane in
+                            Label { Text(pane.title) } icon: { SettingsIcon(symbol: pane.symbol, color: pane.color) }
+                                .tag(pane)
+                        }
+                    }
+                }
             }
-            .navigationSplitViewColumnWidth(190)
+            .navigationSplitViewColumnWidth(210)
         } detail: {
             Group {
                 switch pane {
@@ -605,16 +614,6 @@ struct HomeAssistantPane: View {
             } footer: {
                 Footnote("The area is only used when Home Assistant creates the device. Entity IDs follow the computer name and the language of the names.")
             }
-            Section {
-                Toggle("Wake over the network", isOn: $model.networkWake)
-                if model.networkWake {
-                    CommitField("Port", text: $model.networkWakePort)
-                }
-            } header: {
-                Text("Waking")
-            } footer: {
-                Footnote("For a Mac whose network card does not wake on a magic packet, such as a MacBook with Wi-Fi only. The service then accepts a magic packet for this Mac on this UDP port while the Mac sleeps, and wakes it. Use it with the “Wake a Mac” blueprint. Whether this also works on battery is decided by “Wake for network access” in System Settings.")
-            }
         }
         .formStyle(.grouped)
     }
@@ -683,30 +682,6 @@ struct SecurityPane: View {
                       systemImage: "checkmark.shield")
             } header: {
                 Text("Commands")
-            }
-            Section {
-                Toggle(isOn: $model.screenshot) {
-                    Text("Allow screenshots from Home Assistant")
-                    Text("Takes a picture when Home Assistant asks for one, not while the Mac is locked.")
-                }
-                Picker("Capture area", selection: $model.screenshotArea) {
-                    Text("Entire screen").tag(Screenshot.Area?.some(.screen))
-                    Text("App in front").tag(Screenshot.Area?.some(.frontApp))
-                    Text("Allowed apps only").tag(Screenshot.Area?.some(.allowedApps))
-                }
-                .disabled(!model.screenshot)
-                if model.screenshot, model.screenshotArea == nil {
-                    Label("The capture area in the settings file is unknown, so there are no screenshots. Choose one here.", systemImage: "exclamationmark.triangle")
-                } else if model.screenshot, model.screenshotArea == .allowedApps, model.config.screenshotApps.isEmpty {
-                    Label("No app is allowed yet, so there are no screenshots. Tick Screenshot for your apps under Apps & Shortcuts.", systemImage: "exclamationmark.triangle")
-                }
-            } header: {
-                Text("Screenshot")
-            } footer: {
-                VStack(alignment: .leading, spacing: 6) {
-                    Footnote("Entire screen shows the main display. App in front shows only the front window of the active app. Allowed apps only shows their windows on the main display and leaves the rest black, even if another window covers them.")
-                    Footnote("Anyone with access to your MQTT broker can request the picture and see everything in it. It is not stored on the Mac or the broker.")
-                }
             }
             Section {
                 Label("These features use ways that Apple does not officially support. After a macOS update they may stop working or behave differently. Use at your own risk.",

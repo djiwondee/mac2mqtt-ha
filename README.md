@@ -264,14 +264,14 @@ One list of apps with three ticks. *Start* lets Home Assistant open the app; its
 
 Below it is the list of your shortcuts, see [Shortcuts](#shortcuts). It is read each time you open this section and starts with the shortcuts you have allowed. The search field only filters what you see; hidden shortcuts keep their ticks. An allowed shortcut that is no longer in the Shortcuts app is marked *Not found*.
 
-### System
-The switches for [macOS updates](#macos-updates) and [Time Machine](#time-machine).
+### Camera & Screenshot
+Which camera to use, snapshots, and the camera stream with its address, user name, password, quality and allowed clients. Below it, the switch for [screenshots](#screenshots) and the *Capture area*.
 
-### Camera
-Which camera to use, snapshots, and the camera stream with its address, user name, password, quality and allowed clients. 
+### System
+The switches for [macOS updates](#macos-updates), [Time Machine](#time-machine) and [Wake over the network](#waking-the-mac-from-sleep).
 
 ### Security
-The switch for [screenshots](#screenshots), the switches for the [unsupported features](#unsupported-features), and the macOS permissions with their state and a button to each in System Settings.
+The switches for the [unsupported features](#unsupported-features), and the macOS permissions with their state and a button to each in System Settings.
 
 ### About
 Shows version, update check, whether betas are offered, and whether the app shows its symbol in the menu bar. Links lead to the instructions, the release notes of all versions, the issue tracker and the license.
@@ -440,7 +440,7 @@ Anything else is rejected, and so are retained commands.
 
 Turn on **Allow camera snapshots from Home Assistant** in the settings and answer the question macOS asks. The Mac then gets a *Take snapshot* button and a *Camera snapshot* image in Home Assistant. Pressing the button takes one picture, which arrives after a few seconds. The green light next to the camera is on while that happens.
 
-- The camera chosen under *Camera* is used, by default the built-in one. An iPhone is never used as a camera.
+- The camera chosen under *Camera & Screenshot* is used, by default the built-in one. An iPhone is never used as a camera.
 - Anyone who can write to the command topic on your broker can take a picture, and anyone who can read the state topics can see it. Use a broker password, and TLS if you do not trust the network.
 - The picture does not stay on the broker. After a restart of Home Assistant the image is therefore empty until the next snapshot.
 
@@ -459,7 +459,7 @@ Take a picture in an automation and wait for it:
 
 ### Screenshots
 
-Turn on **Allow screenshots from Home Assistant** under *Security* in the settings and allow *Screen Recording* when macOS asks. The Mac then gets a *Take screenshot* button, a *Screenshot* image and the sensor *Last screenshot* in Home Assistant.
+Turn on **Allow screenshots from Home Assistant** under *Camera & Screenshot* in the settings and allow *Screen Recording* when macOS asks. The Mac then gets a *Take screenshot* button, a *Screenshot* image and the sensor *Last screenshot* in Home Assistant.
 
 - **Privacy.** The picture can show messages and open documents. *Allowed apps only* shows the least. Anyone who can write to the command topic on your broker can request it, and anyone who can read the state topics can see it. Use a broker password, and TLS if you do not trust the network.
 - **Only on request.** There is one picture per press, at most one every 5 seconds. It is never stored on the Mac or the broker. After a restart of Home Assistant the image is empty until the next screenshot. Home Assistant or your phone may keep a picture you send in a notification.
@@ -508,7 +508,7 @@ The Mac can show its camera as a live video in Home Assistant, for example as pa
 
 <img width="932" height="1090" alt="Screenshot 2026-12-22 at 08 20 22" src="https://github.com/user-attachments/assets/a1e90d24-74ce-416d-8256-762ce82de395" />
 
-1. In the settings under *Camera*, choose the camera and turn on **Allow the live stream from Home Assistant**. A random password is created and kept in the keychain.
+1. In the settings under *Camera & Screenshot*, choose the camera and turn on **Allow the live stream from Home Assistant**. A random password is created and kept in the keychain.
 2. In Home Assistant, add the integration *Generic Camera* once: enter the **URL** from the settings as *Stream source*, the **user name** and **password** below it, set *Authentication* to **digest** and *RTSP transport protocol* to **TCP**. Leave *Still image URL* empty.
 3. Switch the stream on with the *Camera stream* switch of the Mac's device. Home Assistant then shows the picture.
 
@@ -529,7 +529,7 @@ A sleeping Mac is not connected to the broker, so no MQTT command can wake it. H
 On the Mac, turn on *Wake for network access* under *System Settings → Energy* (on a MacBook: *Battery → Options*). Then there are two ways, and the blueprint below uses both:
 
 - **Classic Wake-on-LAN** goes to the network card. It is the way for a Mac on Ethernet and also wakes a Mac that is completely off the network while it sleeps.
-- **Wake over the network** goes to the Mac2MQTT-HA service. It is the way for a MacBook with Wi-Fi only. Such a Mac can keep Wi-Fi connected while it sleeps, and the service keeps running, but its Wi-Fi card ignores a magic packet. Turn it on under *Home Assistant → Waking* in the settings. The service then accepts a magic packet for this Mac on a UDP port (40009 unless you change it), but only from the local network and only if it carries this Mac's MAC address; anything else is dropped. Repeated packets wake it at most once every 10 seconds. It wakes the Mac fully and reports the port as the *Wake port* sensor.
+- **Wake over the network** goes to the Mac2MQTT-HA service. It is the way for a MacBook with Wi-Fi only. Such a Mac can keep Wi-Fi connected while it sleeps, and the service keeps running, but its Wi-Fi card ignores a magic packet. Turn it on under *System → Waking* in the settings. The service then accepts a magic packet for this Mac on a UDP port (40009 unless you change it), but only from the local network and only if it carries this Mac's MAC address; anything else is dropped. Repeated packets wake it at most once every 10 seconds. It wakes the Mac fully and reports the port as the *Wake port* sensor.
 
 A classic magic packet wakes the Mac only in the background: the display stays off, and without anything else to do the Mac goes back to sleep after a short while. The service notices such a wake, connects and reports the Mac as online, so that *Display wake* can wake it fully. Timed wakes that macOS does for maintenance every few hours are left alone, so the Mac does not show up in Home Assistant each time.
 

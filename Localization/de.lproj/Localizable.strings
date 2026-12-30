@@ -93,6 +93,7 @@
 "Power" = "Strom";
 "Notifications and apps" = "Mitteilungen und Apps";
 "Camera" = "Kamera";
+"Camera & Screenshot" = "Kamera & Screenshot";
 "Network" = "Netzwerk";
 "Other" = "Weitere";
 "Sensor" = "Sensor";
@@ -288,6 +289,6 @@
 "The capture area in the settings file is unknown, so there are no screenshots. Choose one here." = "Der Aufnahmebereich in der Einstellungsdatei ist unbekannt, deshalb gibt es keine Screenshots. Wähle hier einen aus.";
 "No app is allowed yet, so there are no screenshots. Tick Screenshot for your apps under Apps & Shortcuts." = "Noch ist keine App erlaubt, deshalb gibt es keine Screenshots. Setze unter „Apps & Kurzbefehle“ das Häkchen „Screenshot“ bei deinen Apps.";
 "Entire screen shows the main display. App in front shows only the front window of the active app. Allowed apps only shows their windows on the main display and leaves the rest black, even if another window covers them." = "„Ganzer Bildschirm“ zeigt den Hauptbildschirm. „App im Vordergrund“ zeigt nur das vorderste Fenster der aktiven App. „Nur erlaubte Apps“ zeigt deren Fenster auf dem Hauptbildschirm, auch wenn ein anderes Fenster sie verdeckt; der Rest bleibt schwarz.";
-"Screenshot: windows of the app can be in a screenshot when the capture area under Security is Allowed apps only." = "Screenshot: Fenster der App können auf einem Screenshot sein, wenn unter „Sicherheit“ der Aufnahmebereich „Nur erlaubte Apps“ gewählt ist.";
+"Screenshot: windows of the app can be in a screenshot when the capture area under Camera & Screenshot is Allowed apps only." = "Screenshot: Fenster der App können auf einem Screenshot sein, wenn unter „Kamera & Screenshot“ der Aufnahmebereich „Nur erlaubte Apps“ gewählt ist.";
 "Allow %@ in screenshots" = "%@ in Screenshots erlauben";
 "This app was not found on this Mac, so it cannot be in a screenshot." = "Diese App wurde auf diesem Mac nicht gefunden und kann deshalb nicht auf einem Screenshot sein.";
