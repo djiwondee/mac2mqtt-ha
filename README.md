@@ -51,7 +51,7 @@ A few ideas for automations in Home Assistant, all with the standard entities:
 
 ### Entities in Home Assistant
 
-<img width="932" height="1095" alt="Screenshot 2026-12-22 at 08 19 34" src="https://github.com/user-attachments/assets/22652344-5873-4099-99ce-39f81016b4f3" />
+<img width="932" height="1130" alt="Screenshot 1 Overview" src="https://github.com/user-attachments/assets/2d6c2786-4780-48a6-a27c-400adbea7a79" />
 
 | Type | Entities |
 |---|---|
@@ -69,6 +69,8 @@ A few ideas for automations in Home Assistant, all with the standard entities:
 The entity names are in English or German. The app takes the language of the Mac when you first set it up and keeps it from then on, so the entities in Home Assistant stay the same when someone changes the system language. You can change it under *Home Assistant* in the settings.
 
 ### Monitored apps
+
+<img width="932" height="1130" alt="Screenshot 4 App and Shortcuts" src="https://github.com/user-attachments/assets/9f171571-f5ad-45d2-ac7b-60705a9511bc" />
 
 Home Assistant can show whether certain apps are running, for example to switch on a light while a video call app is open. Nothing is monitored until you tick *Monitor* for an app under *Apps & Shortcuts* in the settings.
 
@@ -98,6 +100,8 @@ The service tells shortcuts apart by their identifier, not by their name. A new 
 Shortcuts that iCloud syncs are available on each of your Macs. Allow them on every Mac that should run them; each one gets its own entities.
 
 ### macOS updates
+
+<img width="932" height="1130" alt="Screenshot 7 System" src="https://github.com/user-attachments/assets/65d28fbe-089c-4cfe-850b-525e2a36d813" />
 
 Home Assistant can show the updates macOS offers for this Mac. Turn it on under *System* in the settings; it is off by default.
 
@@ -182,7 +186,7 @@ If it does not print `Signature OK`, download the app again from *Releases*. Ver
 
 ### Permissions
 
-<img width="932" height="1130" alt="Screenshot 2026-12-23 at 14 20 14" src="https://github.com/user-attachments/assets/a7574bc9-406c-403f-9f58-d7a2066d14dc" />
+<img width="932" height="1130" alt="Screenshot 8 Security" src="https://github.com/user-attachments/assets/b4395eea-f028-4b73-8fd0-69d0176c0861" />
 
 | Permission | Needed for |
 |---|---|
@@ -232,7 +236,7 @@ With *Display brightness* turned on, the service remembers the brightness before
 
 ### Updates
 
-<img width="932" height="712" alt="Screenshot 2026-12-23 at 14 19 17" src="https://github.com/user-attachments/assets/9652cafd-a256-4f7d-b45a-e15f0bee2483" />
+<img width="935" height="704" alt="Screenshot 9 About" src="https://github.com/user-attachments/assets/80b27461-6d7e-452d-8eba-ba7769b74f3f" />
 
 The app looks for a new release once a day and tells you with a notification. Click it, or choose **Check for Updates…** in the menu or under *About*, to see what is new and install it. A small window shows the download and the install, and you can cancel the download there. The app then replaces itself, restarts and updates the service. If something goes wrong, the window says why and can try again.
 
@@ -252,12 +256,12 @@ Shows this Mac and all entities it creates in Home Assistant, grouped as a dashb
 ### Connection
 The broker settings, sign-in, TLS and the topic base. The password goes to the keychain.
 
-<img width="932" height="1095" alt="Screenshot 2026-12-22 at 08 19 40" src="https://github.com/user-attachments/assets/2e851b00-73a4-488e-82c4-8b6816e491c4" />
+<img width="932" height="1130" alt="Screenshot 2 Connection" src="https://github.com/user-attachments/assets/fcfb1cc2-cbad-4812-86f7-143f1f188118" />
 
 ### Home Assistant
 Whether the Mac is announced, its name, the area and the language of the entity names. 
 
-<img width="932" height="1095" alt="Screenshot 2026-12-22 at 08 19 56" src="https://github.com/user-attachments/assets/81eb4186-1c02-4c8f-9f17-b1d33a00af89" />
+<img width="932" height="1130" alt="Screenshot 3 Home Assistant" src="https://github.com/user-attachments/assets/811242aa-6167-4cbc-b950-9a781f56d359" />
 
 ### Apps
 One list of apps with three ticks. *Start* lets Home Assistant open the app; its *App* selection has the order of this list. *Monitor* shows Home Assistant whether the app is running, see [Monitored apps](#monitored-apps). *Screenshot* allows its windows in a screenshot of the allowed apps, see [Screenshots](#screenshots). An app without a tick is not saved. An app that is not found on this Mac stays on the list, but can only be started.
@@ -265,7 +269,14 @@ One list of apps with three ticks. *Start* lets Home Assistant open the app; its
 Below it is the list of your shortcuts, see [Shortcuts](#shortcuts). It is read each time you open this section and starts with the shortcuts you have allowed. The search field only filters what you see; hidden shortcuts keep their ticks. An allowed shortcut that is no longer in the Shortcuts app is marked *Not found*.
 
 ### Camera & Screenshot
-Which camera to use, snapshots, and the camera stream with its address, user name, password, quality and allowed clients. Below it, the switch for [screenshots](#screenshots) and the *Capture area*.
+
+<img width="932" height="1130" alt="Screenshot 5 Camera and Screenshot" src="https://github.com/user-attachments/assets/ea7eca14-772e-416a-8daf-2ef4a428b8a6" />
+
+Which camera to use, snapshots, and the camera stream with its address, user name, password, quality and allowed clients.
+
+Below it, the switch for [screenshots](#screenshots) and the *Capture area*.
+
+<img width="595" height="208" alt="image" src="https://github.com/user-attachments/assets/a7ed4549-feb8-48c8-baa0-e7424a449ed7" />
 
 ### System
 The switches for [macOS updates](#macos-updates), [Time Machine](#time-machine) and [Wake over the network](#waking-the-mac-from-sleep).
