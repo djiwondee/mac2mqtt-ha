@@ -90,7 +90,8 @@ swift build
 - Add tests (above all for discovery payloads, the command parser and core logic).
 - Release notes (`.github/release-footer.md`) do not mention the original (decided by the user, 2026-12-22); the credit stays in LICENSE and README.
 - Write `CHANGELOG.md` for people who use the app, not for developers; one section `## <VERSION>` per version.
-- The README is English only, without videos, and without a direct comparison with the original. Its screenshots (`<img>` tags with `github.com/user-attachments` URLs, added by the user on GitHub) stay exactly where they are on every README edit. Replace or move one only when the screen it shows changes or a new feature changes that part of the README, and ask the user for a new screenshot then.
+- `README.md` is a short start page (decided by the user, 2026-12-31): what the app does, quickstart, security, links. Details go into the pages in `docs/`, each fact in one place. Keep the README headings *Quickstart*, *Troubleshooting* and *License and credits*: the app, the release notes and the issue forms link to them.
+- README and `docs/` are English only, without videos, and without a direct comparison with the original. Their screenshots (`<img>` tags with `github.com/user-attachments` URLs, added by the user on GitHub; the settings sections are in `docs/settings.md`, the overview also in the README) stay exactly where they are on every edit. Replace or move one only when the screen it shows changes or a new feature changes that part of the page, and ask the user for a new screenshot then.
 - Put open decisions to the user before implementing them.
 
 ## Branches
